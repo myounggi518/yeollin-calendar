@@ -10,7 +10,7 @@ const CATALOG_CACHE_MS = 10 * 60 * 1000;
 const ID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 const normId = (s) => String(s || '').replace(/-/g, '').toLowerCase();
 
-module.exports = function createGear({ notionRequest, key, AppError }) {
+module.exports = function createGear({ notionRequest, key, AppError, onChange }) {
   async function queryAll(ds, body) {
     const out = []; let cursor;
     for (let i = 0; i < 20; i++) {
@@ -226,5 +226,8 @@ module.exports = function createGear({ notionRequest, key, AppError }) {
     });
   }
 
-  return { getCatalog, listRows, listRowsFor, sourceCounts, searchSources, saveRow, saveMany, resetEvent, isId: (s) => ID_RE.test(String(s || '')), normId };
+  // 저장·초기화 뒤: 반출목록 수 캐시를 비우고 알림 (행사 카드의 📦✅·🎬✅ 표시 갱신용)
+  const changed = () => { srcAt = 0; if (typeof onChange === 'function') { try { onChange(); } catch (e) {} } };
+  const after = (fn) => async (...a) => { try { return await fn(...a); } finally { changed(); } };
+  return { getCatalog, listRows, listRowsFor, sourceCounts, searchSources, saveRow: after(saveRow), saveMany: after(saveMany), resetEvent: after(resetEvent), isId: (s) => ID_RE.test(String(s || '')), normId };
 };

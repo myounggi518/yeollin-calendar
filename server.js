@@ -258,7 +258,8 @@ async function setStruct(name, date, checked) {
 }
 
 // ── 반출장비 (일정별 가져갈 장비) ─────────────────────────────────────
-const gear = require('./gear')({ notionRequest, key: NOTION_WRITE_KEY, AppError });
+let fileCount = null;
+const gear = require('./gear')({ notionRequest, key: NOTION_WRITE_KEY, AppError, onChange: () => fileCount && fileCount.soon() });
 
 // ── 반출목록 재고 제한 (스피커·무선 세트·유선마이크) ─────────────────────
 // GEAR_STOCK=all 이면 모든 일정에서 켜짐. 아니면 화면 주소에 &stock=1 이 붙은 곳(테스트페이지)에서만 켜짐.
@@ -282,7 +283,7 @@ const daySync = require('./days-sync')({
 });
 if (NOTION_WRITE_KEY && process.env.DAY_SYNC !== 'off') daySync.start(Number(process.env.DAY_SYNC_MS) || 60 * 1000);
 // 사전미팅·현장사진 하위 페이지 제목에 파일 개수 표시 (2분마다). 끄려면 FILE_COUNT=off
-const fileCount = require('./file-count')({ notionRequest, key: NOTION_WRITE_KEY, sources: [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID] });
+fileCount = require('./file-count')({ notionRequest, key: NOTION_WRITE_KEY, sources: [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID], gearCounts: () => gear.sourceCounts() });
 if (NOTION_WRITE_KEY && process.env.FILE_COUNT !== 'off') fileCount.start(Number(process.env.FILE_COUNT_MS) || 2 * 60 * 1000);
 // 행사 자료 모아 보기 (날별 근무 줄에서도 상위 행사의 파일이 바로 보이게) — 읽기만 함
 const files = require('./files')({ notionRequest, keys: [NOTION_API_KEY, NOTION_WRITE_KEY] });

@@ -8,6 +8,7 @@
  * - 하위 페이지가 마지막으로 고쳐진 시각이 그대로면 다시 세지 않습니다(요청 수 절약).
  * - 같은 숫자를 행사의 「자료」 칸에도 적습니다 (예: "📂 자료 25 · 📷 사진 12"). 오늘·내일·주간일정 카드의 「자료표시」 공식이
  *   이 칸을 보여 주고, 날별 근무 줄은 상위 행사의 칸을 따라 보여 줍니다. 숫자가 바뀔 때만 적습니다.
+ * - 같은 칸 맨 앞에 반출목록 작성 표시: 음향 반출목록이 있으면 「📦✅」, 영상이면 「🎬✅」 (없으면 표시 안 함).
  * 쓰기는 이 두 하위 페이지의 제목과 행사의 「자료」 칸뿐입니다. 페이지 내용은 건드리지 않습니다.
  */
 const TITLE = '일정명 / Tasks', DATE = '날짜', KIND = '구분', BADGE = '자료';
@@ -25,7 +26,7 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toI
 const toDate = (s) => (!s ? null : s.length === 10 ? s : kstDate(Date.parse(s)));
 const titleFor = (k, n) => (n > 0 ? `${k.base} · ${n}${k.unit}` : k.base);
 
-module.exports = function createFileCount({ notionRequest, key, sources, log = console }) {
+module.exports = function createFileCount({ notionRequest, key, sources, gearCounts, log = console }) {
   const subsByEvent = new Map();   // 행사 id → { edited, subs: [{ id, kind }] }
   const seen = new Map();          // 하위 페이지 id → 마지막으로 센 때의 last_edited_time
   const counts = new Map();        // 하위 페이지 id → 마지막으로 센 파일 수
@@ -103,12 +104,20 @@ module.exports = function createFileCount({ notionRequest, key, sources, log = c
   }
 
   // 행사 「자료」 칸: "📋25 📷12" (없는 쪽은 빼고, 둘 다 없으면 빈칸). 칸이 없는 DB(테스트 등)는 건너뜀
-  async function syncBadge(ev, subs) {
+  // 반출목록이 적힌 화면은 앞에 「📦✅」(음향)·「🎬✅」(영상) — 안 적힌 쪽은 표시 안 함
+  async function syncBadge(ev, subs, gc) {
     const prop = ev.properties && ev.properties[BADGE];
     if (!prop || prop.type !== 'rich_text') return;
     const icon = { 사전미팅: '📂 자료 ', 행사현장사진: '📷 사진 ' };
-    const want = subs.map((s) => [s, counts.get(s.id) || 0]).filter(([, c]) => c > 0)
+    const eid = String(ev.id).replace(/-/g, '').toLowerCase();
+    const gear = gc ? [gc['음향'] && gc['음향'][eid] ? '📦✅' : '', gc['영상'] && gc['영상'][eid] ? '🎬✅' : ''].filter(Boolean).join(' ') : null;
+    const files = subs.map((s) => [s, counts.get(s.id) || 0]).filter(([, c]) => c > 0)
       .map(([s, c]) => `${icon[s.kind.prefix]}${c}`).join(' · ');
+    let want;
+    if (gear === null) {   // 반출 수를 못 읽었으면 지금 적힌 반출 표시는 그대로 둠
+      const old = (plain(prop.rich_text).match(/^((?:📦✅|🎬✅)(?: (?:📦✅|🎬✅))?)/) || [])[1] || '';
+      want = [old, files].filter(Boolean).join(' · ');
+    } else want = [gear, files].filter(Boolean).join(' · ');
     if (plain(prop.rich_text) === want) return;
     await notionRequest('PATCH', `/v1/pages/${ev.id}`, { properties: { [BADGE]: { rich_text: want ? [{ type: 'text', text: { content: want } }] : [] } } }, key);
     log.log(`자료 표시: ${plain(prop.rich_text) || '(없음)'} → ${want || '(없음)'}`);
@@ -119,6 +128,8 @@ module.exports = function createFileCount({ notionRequest, key, sources, log = c
     running = (async () => {
       let n = 0;
       const alive = new Set();
+      let gc = null;
+      if (gearCounts) { try { gc = await gearCounts(); } catch (e) { log.error('반출 표시: 반출목록 조회 실패:', e.code || e.message); } }
       for (const ds of sources) {
         let events;
         try { events = await queryEvents(ds); }
@@ -128,7 +139,7 @@ module.exports = function createFileCount({ notionRequest, key, sources, log = c
           try {
             const subs = await subsOf(ev);
             for (const s of subs) if (await syncSub(s)) n++;
-            await syncBadge(ev, subs);
+            await syncBadge(ev, subs, gc);
           }
           catch (e) { log.error('파일 개수 표시 실패:', ev.id, e.code || e.message); }
         }
@@ -140,9 +151,13 @@ module.exports = function createFileCount({ notionRequest, key, sources, log = c
     return running;
   }
 
+  // 반출목록 저장 직후 빨리 반영 (10초 모아서 한 번)
+  let soonT = null;
+  function soon() { if (soonT) return; soonT = setTimeout(() => { soonT = null; syncAll().catch(() => {}); }, 10 * 1000); if (soonT.unref) soonT.unref(); }
+
   function start(intervalMs = 2 * 60 * 1000) {
     setTimeout(() => syncAll().catch(() => {}), 20 * 1000).unref();
     setInterval(() => syncAll().catch(() => {}), intervalMs).unref();
   }
-  return { syncAll, start, titleFor };
+  return { syncAll, start, soon, titleFor };
 };

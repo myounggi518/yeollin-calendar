@@ -88,7 +88,7 @@ module.exports = function createDaySync({ notionRequest, writeKey, sources, base
         { type: 'mention', mention: { page: { id: ev.id } } },
         ...rt(' 의 하루입니다. 반출목록·자료·게시물은 행사 페이지 한 곳에 모아 두고, 아래에 똑같이 보여 줍니다.'),
       ] } },
-      { type: 'toggle', toggle: { rich_text: link('📦 음향장비 반출목록', `${baseUrl}/gear?event=${id}`), children: [{ type: 'embed', embed: { url: `${baseUrl}/gear?event=${id}` } }] } },
+      { type: 'toggle', toggle: { rich_text: link('🔊 음향장비 반출목록', `${baseUrl}/gear?event=${id}`), children: [{ type: 'embed', embed: { url: `${baseUrl}/gear?event=${id}` } }] } },
       { type: 'toggle', toggle: { rich_text: link('🎬 영상장비 반출목록', `${baseUrl}/vgear?event=${id}`), children: [{ type: 'embed', embed: { url: `${baseUrl}/vgear?event=${id}` } }] } },
       { type: 'embed', embed: { url: `${baseUrl}/files?event=${id}` } },
     ];

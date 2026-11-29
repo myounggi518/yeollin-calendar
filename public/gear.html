@@ -130,7 +130,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
 </head>
 <body>
 <div class="top bar">
-  <h1 id="ttl">📦 음향장비 반출목록</h1>
+  <h1 id="ttl">🔊 음향장비 반출목록</h1>
   <select id="event" aria-label="일정 선택"><option>불러오는 중…</option></select>
   <b id="evname" hidden></b>
   <span class="sum" id="sum"></span>
@@ -255,7 +255,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
   };
   const LAYOUT = VIDEO ? V_LAYOUT : A_LAYOUT, ORDER = VIDEO ? V_ORDER : A_ORDER;
   const OPEN = VIDEO ? 'vled' : 'main', TITLE = VIDEO ? '영상장비 반출목록' : '음향장비 반출목록';
-  document.title = TITLE; $('ttl').textContent = (VIDEO ? '🎬 ' : '📦 ') + TITLE;
+  document.title = TITLE; $('ttl').textContent = (VIDEO ? '🎬 ' : '🔊 ') + TITLE;
   const has = (r) => r.qty > 0 || r.box > 0;
   for (const col of LAYOUT) for (const b of col) if (ORDER[b.k]) b.order = (g) => { const i = ORDER[b.k].indexOf(g.name); return i < 0 ? 999 : i; };
   const BLOCKS = LAYOUT.flat();
@@ -351,7 +351,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
         // 일정 페이지 안에 붙인 화면: 행사가 정해져 있으므로 선택칸 대신 행사 이름만 표시
         sel.value = want; sel.hidden = true; $('ttl').hidden = true;
         const ev = events.find((e) => e.id === want);
-        $('evname').textContent = `${VIDEO ? '🎬' : '📦'} ${fmtDate(ev.startDate)}${ev.endDate !== ev.startDate ? '~' + fmtDate(ev.endDate) : ''} ${ev.title}`;
+        $('evname').textContent = `${VIDEO ? '🎬' : '🔊'} ${fmtDate(ev.startDate)}${ev.endDate !== ev.startDate ? '~' + fmtDate(ev.endDate) : ''} ${ev.title}`;
         $('evname').hidden = false;
       }
       if (sel.value) await openEvent(sel.value); else { status('위에서 일정을 고르면 그 일정의 준비목록이 열립니다.'); render(); }

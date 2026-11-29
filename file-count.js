@@ -8,7 +8,7 @@
  * - 하위 페이지가 마지막으로 고쳐진 시각이 그대로면 다시 세지 않습니다(요청 수 절약).
  * - 같은 숫자를 행사의 「자료」 칸에도 적습니다 (예: "📂 자료 25 · 📷 사진 12"). 오늘·내일·주간일정 카드의 「자료표시」 공식이
  *   이 칸을 보여 주고, 날별 근무 줄은 상위 행사의 칸을 따라 보여 줍니다. 숫자가 바뀔 때만 적습니다.
- * - 같은 칸 맨 앞에 반출목록 작성 표시: 음향 반출목록이 있으면 「📦✅」, 영상이면 「🎬✅」 (없으면 표시 안 함).
+ * - 같은 칸 맨 앞에 반출목록 작성 표시: 음향 반출목록이 있으면 「🔊✅」, 영상이면 「🎬✅」 (없으면 표시 안 함).
  * 쓰기는 이 두 하위 페이지의 제목과 행사의 「자료」 칸뿐입니다. 페이지 내용은 건드리지 않습니다.
  */
 const TITLE = '일정명 / Tasks', DATE = '날짜', KIND = '구분', BADGE = '자료';
@@ -104,18 +104,18 @@ module.exports = function createFileCount({ notionRequest, key, sources, gearCou
   }
 
   // 행사 「자료」 칸: "📋25 📷12" (없는 쪽은 빼고, 둘 다 없으면 빈칸). 칸이 없는 DB(테스트 등)는 건너뜀
-  // 반출목록이 적힌 화면은 앞에 「📦✅」(음향)·「🎬✅」(영상) — 안 적힌 쪽은 표시 안 함
+  // 반출목록이 적힌 화면은 앞에 「🔊✅」(음향)·「🎬✅」(영상) — 안 적힌 쪽은 표시 안 함
   async function syncBadge(ev, subs, gc) {
     const prop = ev.properties && ev.properties[BADGE];
     if (!prop || prop.type !== 'rich_text') return;
     const icon = { 사전미팅: '📂 자료 ', 행사현장사진: '📷 사진 ' };
     const eid = String(ev.id).replace(/-/g, '').toLowerCase();
-    const gear = gc ? [gc['음향'] && gc['음향'][eid] ? '📦✅' : '', gc['영상'] && gc['영상'][eid] ? '🎬✅' : ''].filter(Boolean).join(' ') : null;
+    const gear = gc ? [gc['음향'] && gc['음향'][eid] ? '🔊✅' : '', gc['영상'] && gc['영상'][eid] ? '🎬✅' : ''].filter(Boolean).join(' ') : null;
     const files = subs.map((s) => [s, counts.get(s.id) || 0]).filter(([, c]) => c > 0)
       .map(([s, c]) => `${icon[s.kind.prefix]}${c}`).join(' · ');
     let want;
     if (gear === null) {   // 반출 수를 못 읽었으면 지금 적힌 반출 표시는 그대로 둠
-      const old = (plain(prop.rich_text).match(/^((?:📦✅|🎬✅)(?: (?:📦✅|🎬✅))?)/) || [])[1] || '';
+      const old = (plain(prop.rich_text).match(/^((?:🔊✅|📦✅|🎬✅)(?: (?:🔊✅|📦✅|🎬✅))?)/) || [])[1] || '';
       want = [old, files].filter(Boolean).join(' · ');
     } else want = [gear, files].filter(Boolean).join(' · ');
     if (plain(prop.rich_text) === want) return;

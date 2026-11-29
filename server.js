@@ -353,7 +353,7 @@ async function notifyGear(ev, screen, name, count, test, hide) {
   lastNotify.set(k, Date.now());
   const [y, m, d] = ev.startDate.split('-').map(Number);
   const w = '일월화수목금토'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  const icon = screen === '영상' ? '🎬' : '📦';
+  const icon = screen === '영상' ? '🎬' : '🔊';
   const head = hide
     ? `${test ? '[테스트] ' : ''}${icon} ${m}/${d}(${w}) ${ev.title} · 작성자 ${name} · ${screen}장비 반출목록 확인 바랍니다`
     : `${test ? '[테스트] ' : ''}${icon} ${m}/${d}(${w}) ${ev.title} — ${screen}장비 반출목록 작성 완료 · 작성자 ${name}${count ? ` · ${count}종` : ''}`;

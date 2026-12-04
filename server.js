@@ -47,6 +47,7 @@ const GEAR_HTML = fs.readFileSync(path.join(__dirname, 'public', 'gear.html'));
 const DAYS_HTML = fs.readFileSync(path.join(__dirname, 'public', 'days.html'));
 const ALERT_HTML = fs.readFileSync(path.join(__dirname, 'public', 'alert.html'));
 const FILES_HTML = fs.readFileSync(path.join(__dirname, 'public', 'files.html'));
+const VOTE_HTML = fs.readFileSync(path.join(__dirname, 'public', 'vote.html'));
 
 // ── 공통 도구 ───────────────────────────────────────────────────────
 class AppError extends Error { constructor(code) { super(code); this.code = code; } }
@@ -69,6 +70,8 @@ const ERRORS = {
   ALREADY_SENT:      [429, '방금 알림을 보냈습니다. 1분 뒤에 다시 보낼 수 있어요.'],
   STRUCT_DISABLED:   [503, '구조물 체크 기능이 아직 설정되지 않았습니다. 관리자에게 알려 주세요.'],
   STRUCT_NOT_ALLOWED:[400, '근무한 날(오늘까지)에만 구조물 체크를 할 수 있습니다.'],
+  VOTE_CLOSED:       [409, '마감된 투표입니다.'],
+  VOTE_DUP:          [409, '이미 있는 선택지입니다.'],
   NOT_FOUND:         [404, '페이지를 찾을 수 없습니다.'],
   STOCK_OVER:        [409, '재고현황의 숫자를 넘어서면 선택할 수 없습니다.'],
 };
@@ -386,6 +389,14 @@ async function notifyGear(ev, screen, name, count, test, hide) {
     throw e;
   }
 }
+// ── 🗳️ 투표 게시판 ──
+const vote = require('./vote')({
+  notionRequest, writeKey: NOTION_WRITE_KEY, readKey: NOTION_API_KEY, staff: NOTIFY_STAFF, AppError,
+  baseUrl: (process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || 'https://yeollin-calendar.onrender.com').replace(/\/$/, ''),
+  commentVersion: COMMENT_EDIT_VERSION, hideMs: NOTIFY_HIDE_MS,
+});
+if (NOTION_WRITE_KEY && process.env.VOTE_CHECK !== 'off') vote.start(Number(process.env.VOTE_CHECK_MS) || 5 * 60 * 1000);
+
 // ── 재고 부족 알림 버튼 (장비리스트 페이지에 embed): 그 페이지에 댓글 + 직원 전체 멘션 → 1분 뒤 멘션 지움 ──
 // 허용된 페이지만 (아무 페이지에나 댓글을 달 수 없게)
 const ALERT_PAGES = {
@@ -638,6 +649,38 @@ async function handle(req, res) {
       const code = e instanceof AppError ? e.code : (e && e.code) || 'NOTION_ERROR';
       if (!(e instanceof AppError)) console.error('자료 보기 실패:', e.code || e.message);
       return sendError(res, ERRORS[code] ? code : 'NOTION_ERROR');
+    }
+  }
+
+  // ── 🗳️ 투표 게시판 ──
+  if (req.method === 'GET' && ['/vote', '/vote.html'].includes(url.pathname)) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(VOTE_HTML);
+  }
+  if (url.pathname.startsWith('/api/vote')) {
+    if (limited(`vote:${ip}`, 90, 60 * 1000)) return sendError(res, 'TOO_MANY');
+    if (!NOTION_WRITE_KEY) return sendError(res, 'NOT_CONFIGURED');
+    if (AUTH_ENABLED && !verifyToken(req)) return sendError(res, 'AUTH_REQUIRED');
+    try {
+      if (req.method === 'GET' && url.pathname === '/api/vote') return sendJson(res, 200, await vote.list());
+      if (req.method === 'POST') {
+        const body = (await readJson(req, 16 * 1024)) || {};
+        const name = String(body.name || '').trim().slice(0, 30);
+        if (!vote.authors.includes(name)) return sendError(res, 'BAD_REQUEST');
+        if (url.pathname === '/api/vote/cast') return sendJson(res, 200, await vote.cast(vote.normId(body.option), name));
+        if (url.pathname === '/api/vote/option') { await vote.addOption(vote.normId(body.poll), body.title); return sendJson(res, 200, { ok: true }); }
+        if (url.pathname === '/api/vote/create') {
+          if (limited(`votecreate:${ip}`, 5, 60 * 1000)) return sendError(res, 'TOO_MANY');
+          const r = await vote.create({ title: body.title, options: body.options, deadline: body.deadline, name });
+          console.log(`새 투표: ${body.title} by ${name}`);
+          return sendJson(res, 200, r);
+        }
+      }
+      return sendError(res, 'NOT_FOUND');
+    } catch (e) {
+      const code = e instanceof AppError ? e.code : 'NOTION_ERROR';
+      if (!(e instanceof AppError)) console.error('Unexpected:', e);
+      return sendError(res, code);
     }
   }
 

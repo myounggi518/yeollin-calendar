@@ -1,0 +1,215 @@
+'use strict';
+/*
+ * 🗳️ 투표 게시판 — 「🗳️ 투표 목록」(주제·마감일·만든 사람·결과 알림)과
+ * 「🗳️ 투표 선택지」(선택지·투표(관계)·투표한 사람(사람)) 두 DB를 씁니다.
+ * 두 DB 모두 쓰기 키(NOTION_WRITE_KEY) 통합이 연결되어 있어야 합니다.
+ * - 1인 1표: 같은 투표에서 다른 선택지를 누르면 앞에 고른 표는 자동 취소, 같은 걸 다시 누르면 취소
+ * - 마감일이 지나면(그날 밤 12시) 투표를 막고, 결과를 직원 모두에게 알림(멘션 댓글 → 1분 뒤 멘션 지움)
+ * - 새 투표를 만들면 직원 모두에게 알림
+ * VOTE_NOTIFY=all 이 아니면(테스트 중) 알림은 만든 사람 본인에게만 갑니다.
+ */
+const POLLS_DS = process.env.VOTE_POLLS_DS || '42cd2f7f-5131-81db-ac6c-000be7960f21';
+const OPTIONS_DS = process.env.VOTE_OPTIONS_DS || '42cd2f7f-5131-8154-8e06-000bfce434a2';
+const NOTIFY_ALL = process.env.VOTE_NOTIFY === 'all';
+const CACHE_MS = 10 * 1000;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const ID_RE = /^[0-9a-f]{32}$/;
+const normId = (s) => String(s || '').replace(/-/g, '').toLowerCase();
+const plain = (arr) => (arr || []).map((x) => x.plain_text).join('').trim();
+const todayKst = () => new Date(Date.now() + KST_OFFSET_MS).toISOString().slice(0, 10);
+const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+
+module.exports = function createVote({ notionRequest, writeKey, readKey, staff, AppError, baseUrl, commentVersion, hideMs }) {
+  const idOf = Object.fromEntries(staff.map(([n, id]) => [n, normId(id)]));
+  const nameOf = Object.fromEntries(staff.map(([n, id]) => [normId(id), n]));
+  const authors = staff.filter((x) => !x[2]).map(([n]) => n);
+
+  async function queryAll(ds, body) {
+    const out = []; let cursor;
+    for (let i = 0; i < 10; i++) {
+      const b = { page_size: 100, ...body }; if (cursor) b.start_cursor = cursor;
+      const d = await notionRequest('POST', `/v1/data_sources/${ds}/query`, b, writeKey);
+      out.push(...(d.results || []));
+      if (!d.has_more) break;
+      cursor = d.next_cursor;
+    }
+    return out;
+  }
+
+  const pollOf = (p) => {
+    const pr = p.properties || {};
+    const deadline = pr['마감일']?.date?.start ? pr['마감일'].date.start.slice(0, 10) : '';
+    return {
+      id: normId(p.id), title: plain(pr['주제']?.title) || '(제목 없음)', deadline,
+      creator: plain(pr['만든 사람']?.rich_text), notified: !!pr['결과 알림']?.checkbox,
+      created: p.created_time, closed: !!deadline && deadline < todayKst(), options: [],
+    };
+  };
+  const optionOf = (p) => {
+    const pr = p.properties || {};
+    const ids = (pr['투표한 사람']?.people || []).map((u) => normId(u.id));
+    return {
+      id: normId(p.id), title: plain(pr['선택지']?.title) || '(이름 없음)',
+      poll: normId(pr['투표']?.relation?.[0]?.id), voterIds: ids,
+      voters: ids.map((i) => nameOf[i] || '다른 사람'), created: p.created_time,
+    };
+  };
+
+  let cache = null, cacheAt = 0, inflight = null;
+  const invalidate = () => { cache = null; };
+  async function load() {
+    if (cache && Date.now() - cacheAt < CACHE_MS) return cache;
+    if (inflight) return inflight;
+    inflight = (async () => {
+      const [pp, oo] = await Promise.all([
+        queryAll(POLLS_DS, { sorts: [{ timestamp: 'created_time', direction: 'descending' }] }),
+        queryAll(OPTIONS_DS, { sorts: [{ timestamp: 'created_time', direction: 'ascending' }] }),
+      ]);
+      const polls = pp.map(pollOf);
+      const byId = Object.fromEntries(polls.map((p) => [p.id, p]));
+      for (const o of oo.map(optionOf)) if (byId[o.poll]) byId[o.poll].options.push(o);
+      cache = { polls }; cacheAt = Date.now();
+      return cache;
+    })().finally(() => { inflight = null; });
+    return inflight;
+  }
+  const publicPoll = (p) => ({
+    id: p.id, title: p.title, deadline: p.deadline, creator: p.creator, closed: p.closed,
+    options: p.options.map((o) => ({ id: o.id, title: o.title, voters: o.voters })),
+  });
+  async function list() {
+    const d = await load();
+    return { names: authors, today: todayKst(), polls: d.polls.map(publicPoll) };
+  }
+
+  // 투표는 한 줄로 세워 처리 (동시에 눌러도 1인 1표가 깨지지 않게)
+  let chain = Promise.resolve();
+  const locked = (fn) => { const job = chain.then(fn, fn); chain = job.catch(() => {}); return job; };
+
+  function cast(optionId, name) {
+    return locked(async () => {
+      const uid = idOf[name];
+      if (!uid || !ID_RE.test(optionId)) throw new AppError('BAD_REQUEST');
+      invalidate();
+      const d = await load();
+      const poll = d.polls.find((p) => p.options.some((o) => o.id === optionId));
+      if (!poll) throw new AppError('BAD_REQUEST');
+      if (poll.closed) throw new AppError('VOTE_CLOSED');
+      const target = poll.options.find((o) => o.id === optionId);
+      const had = target.voterIds.includes(uid);
+      const changes = [];
+      for (const o of poll.options) {
+        const has = o.voterIds.includes(uid);
+        const want = o.id === optionId ? !had : false;
+        if (has !== want) changes.push([o, want ? [...o.voterIds, uid] : o.voterIds.filter((x) => x !== uid)]);
+      }
+      for (const [o, ids] of changes) {
+        await notionRequest('PATCH', `/v1/pages/${o.id}`, { properties: { '투표한 사람': { people: ids.map((id) => ({ id })) } } }, writeKey);
+      }
+      invalidate();
+      return { voted: !had };
+    });
+  }
+
+  async function addOption(pollId, title) {
+    title = clean(title, 60);
+    if (!ID_RE.test(pollId) || !title) throw new AppError('BAD_REQUEST');
+    const d = await load();
+    const poll = d.polls.find((p) => p.id === pollId);
+    if (!poll) throw new AppError('BAD_REQUEST');
+    if (poll.closed) throw new AppError('VOTE_CLOSED');
+    if (poll.options.some((o) => o.title === title)) throw new AppError('VOTE_DUP');
+    if (poll.options.length >= 30) throw new AppError('BAD_REQUEST');
+    await notionRequest('POST', '/v1/pages', {
+      parent: { type: 'data_source_id', data_source_id: OPTIONS_DS },
+      properties: { '선택지': { title: [{ text: { content: title } }] }, '투표': { relation: [{ id: pollId }] } },
+    }, writeKey);
+    invalidate();
+  }
+
+  // ── 알림: 투표 페이지에 댓글 + 멘션 → hideMs 뒤 멘션 지움 ──
+  async function notify(pageId, head, creator) {
+    const targets = NOTIFY_ALL ? staff : staff.filter(([n]) => n === creator);
+    if (!targets.length) return;
+    const rich = [{ type: 'text', text: { content: head + '\n' } }];
+    targets.forEach(([, id], i) => {
+      rich.push({ type: 'mention', mention: { type: 'user', user: { id } } });
+      if (i < targets.length - 1) rich.push({ type: 'text', text: { content: ' ' } });
+    });
+    let c, key = readKey;
+    for (const k of [readKey, writeKey].filter(Boolean)) {
+      try { c = await notionRequest('POST', '/v1/comments', { parent: { page_id: pageId }, rich_text: rich }, k); key = k; break; }
+      catch (e) { if (k === writeKey || !readKey) throw e; }
+    }
+    if (c && c.id) setTimeout(() => {
+      notionRequest('PATCH', `/v1/comments/${c.id}`, { rich_text: [{ type: 'text', text: { content: head } }] }, key, 0, commentVersion)
+        .catch((e) => console.error('투표 알림 댓글 수정 실패:', e.code || e.message));
+    }, hideMs);
+  }
+  const md = (s) => { const [, m, d] = s.split('-').map(Number); const w = '일월화수목금토'[new Date(Date.UTC(+s.slice(0, 4), m - 1, d)).getUTCDay()]; return `${m}/${d}(${w})`; };
+
+  async function create({ title, options, deadline, name }) {
+    title = clean(title, 80);
+    const opts = [...new Set((Array.isArray(options) ? options : []).map((o) => clean(o, 60)).filter(Boolean))].slice(0, 30);
+    if (!title || opts.length < 2 || !authors.includes(name)) throw new AppError('BAD_REQUEST');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(deadline || '')) || deadline < todayKst()) throw new AppError('BAD_REQUEST');
+    const page = await notionRequest('POST', '/v1/pages', {
+      parent: { type: 'data_source_id', data_source_id: POLLS_DS },
+      icon: { type: 'emoji', emoji: '🗳️' },
+      properties: {
+        '주제': { title: [{ text: { content: title } }] },
+        '마감일': { date: { start: deadline } },
+        '만든 사람': { rich_text: [{ text: { content: name } }] },
+      },
+      children: [{ object: 'block', type: 'embed', embed: { url: `${baseUrl}/vote` } }],
+    }, writeKey);
+    const pid = normId(page.id);
+    // 페이지 안 embed 주소를 이 투표 전용으로 고침 (만들 때는 아직 ID를 몰라서)
+    try {
+      const kids = await notionRequest('GET', `/v1/blocks/${pid}/children?page_size=10`, null, writeKey);
+      const emb = (kids.results || []).find((b) => b.type === 'embed');
+      if (emb) await notionRequest('PATCH', `/v1/blocks/${emb.id}`, { embed: { url: `${baseUrl}/vote?poll=${pid}` } }, writeKey);
+    } catch (e) { console.error('투표 페이지 embed 주소 수정 실패:', e.code || e.message); }
+    for (const o of opts) {
+      await notionRequest('POST', '/v1/pages', {
+        parent: { type: 'data_source_id', data_source_id: OPTIONS_DS },
+        properties: { '선택지': { title: [{ text: { content: o } }] }, '투표': { relation: [{ id: pid }] } },
+      }, writeKey);
+    }
+    invalidate();
+    let notified = true;
+    try { await notify(pid, `🗳️ 새 투표: ${title} · 마감 ${md(deadline)} · 만든 사람 ${name} · 참여 바랍니다`, name); }
+    catch (e) { notified = false; console.error('새 투표 알림 실패:', e.code || e.message); }
+    return { id: pid, notified };
+  }
+
+  // ── 마감된 투표 결과 알림 (5분마다 확인) ──
+  let checking = false;
+  async function checkClosed() {
+    if (checking) return; checking = true;
+    try {
+      invalidate();
+      const d = await load();
+      for (const p of d.polls.filter((x) => x.closed && !x.notified)) {
+        const ranked = [...p.options].sort((a, b) => b.voterIds.length - a.voterIds.length);
+        const top = ranked[0] ? ranked[0].voterIds.length : 0;
+        const total = p.options.reduce((s, o) => s + o.voterIds.length, 0);
+        const winners = top ? ranked.filter((o) => o.voterIds.length === top).map((o) => o.title) : [];
+        const lines = ranked.slice(0, 5).map((o) => `${o.title} ${o.voterIds.length}표`).join(' · ');
+        const head = total
+          ? `🗳️ 투표 마감: ${p.title} → 🏆 ${winners.join(', ')} (${top}표) · 결과 ${lines} · 총 ${total}명 참여`
+          : `🗳️ 투표 마감: ${p.title} · 참여한 사람이 없습니다`;
+        try {
+          await notify(p.id, head, p.creator);
+          await notionRequest('PATCH', `/v1/pages/${p.id}`, { properties: { '결과 알림': { checkbox: true } } }, writeKey);
+          console.log(`투표 결과 알림: ${p.title}`);
+        } catch (e) { console.error('투표 결과 알림 실패:', p.title, e.code || e.message); }
+      }
+      invalidate();
+    } catch (e) { console.error('투표 마감 확인 실패:', e.code || e.message); }
+    finally { checking = false; }
+  }
+  const start = (ms) => { setTimeout(checkClosed, 30 * 1000).unref(); setInterval(checkClosed, ms).unref(); };
+
+  return { list, cast, addOption, create, start, checkClosed, normId, authors };
+};

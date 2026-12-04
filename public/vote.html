@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>🗳️ 투표 게시판</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#15243b;background:#f4f7fb;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+body{margin:0;padding:12px 12px 40px}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input{font:inherit}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.top h1{font-size:20px;margin:0;flex:1;min-width:140px}
+.me{background:#fff;border:1px solid #d6dfeb;border-radius:999px;padding:6px 12px;font-size:14px}
+.new{background:#2f6fde;color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:700;font-size:15px}
+.card{background:#fff;border-radius:16px;padding:16px 14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(20,40,80,.08)}
+.card.closed{background:#f7f8fa}
+.ptitle{font-size:22px;font-weight:800;line-height:1.3;margin:0 0 6px;word-break:keep-all}
+.meta{font-size:13px;color:#5b6b82;margin-bottom:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.badge{border-radius:6px;padding:2px 7px;font-weight:700;font-size:12px}
+.b-open{background:#e3f0ff;color:#1f5fc4}.b-soon{background:#fff0d9;color:#b35c00}.b-closed{background:#e9ecf1;color:#56637a}
+.opt{position:relative;display:block;width:100%;text-align:left;border:2px solid #dbe3ee;background:#fff;border-radius:12px;padding:12px 12px;margin-bottom:8px;overflow:hidden;min-height:52px}
+.opt .fill{position:absolute;left:0;top:0;bottom:0;background:#e6efff;transition:width .3s;z-index:0}
+.opt.mine{border-color:#2f6fde}.opt.mine .fill{background:#cfe0ff}
+.opt.win .fill{background:#ffe9b8}.opt.win.mine .fill{background:#ffdf91}
+.opt .row{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.opt .name{font-size:17px;font-weight:700;word-break:keep-all}
+.opt .cnt{font-size:16px;font-weight:800;white-space:nowrap;color:#2f4a70}
+.opt .who{position:relative;z-index:1;font-size:12.5px;color:#5b6b82;margin-top:4px}
+.opt:disabled{cursor:default;opacity:1}
+.addopt{display:flex;gap:6px;margin-top:4px}
+.addopt input{flex:1;min-width:0;border:1px solid #cfd8e5;border-radius:10px;padding:9px 10px;font-size:15px}
+.addopt button{border:0;background:#e9eef6;border-radius:10px;padding:0 12px;font-weight:700}
+.hint{font-size:12.5px;color:#7a879a;margin-top:6px}
+details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:8px 2px;list-style:none}
+.empty{text-align:center;color:#7a879a;padding:30px 0}
+.msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#15243b;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center;z-index:50}
+.msg.on{opacity:.95}
+.sheet{position:fixed;inset:0;background:rgba(10,20,40,.45);display:none;align-items:flex-end;justify-content:center;z-index:40}
+.sheet.on{display:flex}
+.panel{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px 24px;max-height:92vh;overflow:auto}
+.panel h2{font-size:19px;margin:0 0 12px}
+.panel label{display:block;font-size:13px;font-weight:700;color:#5b6b82;margin:12px 0 5px}
+.panel input{width:100%;border:1px solid #cfd8e5;border-radius:10px;padding:11px 12px;font-size:16px;margin-bottom:6px}
+.names{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.names button{border:1px solid #cfd8e5;background:#fff;border-radius:10px;padding:12px 4px;font-size:15px;font-weight:700}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns button{flex:1;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px}
+.ok{background:#2f6fde;color:#fff}.cancel{background:#e9eef6;color:#15243b}
+.link{background:none;border:0;color:#2f6fde;font-weight:700;padding:4px 0;font-size:14px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>🗳️ 투표 게시판</h1>
+  <button class="me" id="meBtn">👤 이름 선택</button>
+  <button class="new" id="newBtn">➕ 새 투표</button>
+</div>
+<div id="only" style="display:none;margin-bottom:8px"><a class="link" id="allLink" href="#" target="_self">← 전체 투표 보기</a></div>
+<div id="list"><div class="empty">불러오는 중…</div></div>
+
+<div class="sheet" id="nameSheet"><div class="panel">
+  <h2>👤 내 이름을 골라 주세요</h2>
+  <div class="hint" style="margin:-6px 0 12px">한 번 고르면 이 휴대폰이 기억해요.</div>
+  <div class="names" id="names"></div>
+  <div class="btns"><button class="cancel" id="nameCancel">닫기</button></div>
+</div></div>
+
+<div class="sheet" id="newSheet"><div class="panel">
+  <h2>➕ 새 투표 만들기</h2>
+  <label>투표 주제</label>
+  <input id="nTitle" maxlength="80" placeholder="예) 12월 회식 장소">
+  <label>선택지 (2개 이상)</label>
+  <div id="nOpts"></div>
+  <button class="link" id="nMore">＋ 선택지 더 넣기</button>
+  <label>마감일 (이날 밤 12시에 마감)</label>
+  <input id="nDeadline" type="date">
+  <div class="hint">만들면 직원 모두에게 새 투표 알림이 가고, 마감되면 결과 알림이 갑니다. 한 사람당 1표예요.</div>
+  <div class="btns"><button class="cancel" id="nCancel">취소</button><button class="ok" id="nOk">만들기</button></div>
+</div></div>
+
+<div class="msg" id="msg"></div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const onlyPoll = (params.get('poll') || '').replace(/-/g, '').toLowerCase();
+  let data = null, me = '', busy = false;
+  try { me = localStorage.getItem('voteWho') || localStorage.getItem('gearWho') || ''; } catch (e) {}
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let msgT;
+  const toast = (t) => { const m = $('msg'); m.textContent = t; m.classList.add('on'); clearTimeout(msgT); msgT = setTimeout(() => m.classList.remove('on'), 2600); };
+  async function api(path, body) {
+    const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || '잠시 후 다시 시도해 주세요.');
+    return d;
+  }
+  const md = (s) => { const [y, m, d] = s.split('-').map(Number); return `${m}/${d}(${'일월화수목금토'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`; };
+  const dday = (s, today) => Math.round((Date.UTC(...s.split('-').map((v, i) => i === 1 ? v - 1 : +v)) - Date.UTC(...today.split('-').map((v, i) => i === 1 ? v - 1 : +v))) / 864e5);
+
+  function setMe(n) { me = n; try { localStorage.setItem('voteWho', n); } catch (e) {} $('meBtn').textContent = '👤 ' + n; }
+  function askName(then) {
+    const box = $('names'); box.innerHTML = '';
+    (data ? data.names : []).forEach((n) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { setMe(n); $('nameSheet').classList.remove('on'); render(); if (then) then(); }; box.appendChild(b); });
+    $('nameSheet').classList.add('on');
+  }
+  $('meBtn').onclick = () => askName();
+  $('nameCancel').onclick = () => $('nameSheet').classList.remove('on');
+
+  function pollHtml(p) {
+    const total = p.options.reduce((s, o) => s + o.voters.length, 0);
+    const max = Math.max(0, ...p.options.map((o) => o.voters.length));
+    const opts = p.closed ? [...p.options].sort((a, b) => b.voters.length - a.voters.length) : p.options;
+    let badge = '';
+    if (p.closed) badge = '<span class="badge b-closed">마감</span>';
+    else if (p.deadline) { const d = dday(p.deadline, data.today); badge = d === 0 ? '<span class="badge b-soon">오늘 마감</span>' : `<span class="badge ${d <= 2 ? 'b-soon' : 'b-open'}">D-${d}</span>`; }
+    return `<div class="card ${p.closed ? 'closed' : ''}">
+      <h2 class="ptitle">${esc(p.title)}</h2>
+      <div class="meta">${badge}${p.deadline ? `<span>마감 ${md(p.deadline)}</span>` : ''}<span>· ${total}명 참여</span>${p.creator ? `<span>· 만든 사람 ${esc(p.creator)}</span>` : ''}</div>
+      ${opts.map((o) => {
+        const n = o.voters.length, pct = total ? Math.round(n / total * 100) : 0;
+        const mine = me && o.voters.includes(me), win = p.closed && n > 0 && n === max;
+        return `<button class="opt ${mine ? 'mine' : ''} ${win ? 'win' : ''}" data-opt="${o.id}" ${p.closed ? 'disabled' : ''}>
+          <span class="fill" style="width:${pct}%"></span>
+          <span class="row"><span class="name">${win ? '🏆 ' : ''}${mine ? '✅ ' : ''}${esc(o.title)}</span><span class="cnt">${n}표${total ? ` · ${pct}%` : ''}</span></span>
+          ${n ? `<div class="who">${o.voters.map(esc).join(', ')}</div>` : ''}
+        </button>`;
+      }).join('')}
+      ${p.closed ? '' : `<div class="addopt"><input maxlength="60" placeholder="선택지 추가" data-add="${p.id}"><button data-addbtn="${p.id}">추가</button></div>
+      <div class="hint">누르면 투표 · 다시 누르면 취소 · 1인 1표</div>`}
+    </div>`;
+  }
+
+  function render() {
+    if (!data) return;
+    if (me && !data.names.includes(me)) me = '';
+    $('meBtn').textContent = me ? '👤 ' + me : '👤 이름 선택';
+    let polls = data.polls;
+    if (onlyPoll) { polls = polls.filter((p) => p.id === onlyPoll); $('only').style.display = ''; }
+    const open = polls.filter((p) => !p.closed), closed = polls.filter((p) => p.closed);
+    let html = open.map(pollHtml).join('');
+    if (!open.length && !onlyPoll) html += '<div class="empty">진행 중인 투표가 없어요.<br>「➕ 새 투표」로 만들어 보세요.</div>';
+    if (closed.length) html += onlyPoll ? closed.map(pollHtml).join('') : `<details class="closedlist"><summary>📁 마감된 투표 ${closed.length}개 ▾</summary>${closed.map(pollHtml).join('')}</details>`;
+    if (onlyPoll && !polls.length) html = '<div class="empty">투표를 찾을 수 없어요.</div>';
+    const keep = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.add;
+    const keepVal = keep ? document.activeElement.value : '';
+    const wasOpen = document.querySelector('details.closedlist[open]');
+    $('list').innerHTML = html;
+    if (wasOpen) { const d = document.querySelector('details.closedlist'); if (d) d.open = true; }
+    if (keep) { const i = document.querySelector(`[data-add="${keep}"]`); if (i) { i.value = keepVal; i.focus(); } }
+  }
+
+  async function refresh() {
+    try { data = await api('/api/vote'); render(); }
+    catch (e) { if (!data) $('list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  }
+
+  $('list').addEventListener('click', async (ev) => {
+    const ob = ev.target.closest('[data-opt]');
+    if (ob && !ob.disabled) {
+      if (!me) return askName();
+      if (busy) return; busy = true;
+      // 화면 먼저 바꿔서 바로 반응하게
+      const p = data.polls.find((x) => x.options.some((o) => o.id === ob.dataset.opt));
+      const had = p.options.find((o) => o.id === ob.dataset.opt).voters.includes(me);
+      p.options.forEach((o) => { o.voters = o.voters.filter((v) => v !== me); if (o.id === ob.dataset.opt && !had) o.voters.push(me); });
+      render();
+      try { const r = await api('/api/vote/cast', { option: ob.dataset.opt, name: me }); toast(r.voted ? '✅ 투표했어요' : '투표를 취소했어요'); }
+      catch (e) { toast(e.message); }
+      finally { busy = false; refresh(); }
+      return;
+    }
+    const ab = ev.target.closest('[data-addbtn]');
+    if (ab) {
+      if (!me) return askName();
+      const inp = document.querySelector(`[data-add="${ab.dataset.addbtn}"]`);
+      const t = inp.value.trim(); if (!t) return inp.focus();
+      ab.disabled = true;
+      try { await api('/api/vote/option', { poll: ab.dataset.addbtn, title: t, name: me }); inp.value = ''; toast('선택지를 추가했어요'); }
+      catch (e) { toast(e.message); }
+      finally { ab.disabled = false; refresh(); }
+    }
+  });
+  $('list').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.dataset.add) { const b = document.querySelector(`[data-addbtn="${ev.target.dataset.add}"]`); if (b) b.click(); } });
+
+  // ── 새 투표 ──
+  const addOptInput = (v = '') => { const i = document.createElement('input'); i.maxLength = 60; i.placeholder = `선택지 ${$('nOpts').children.length + 1}`; i.value = v; $('nOpts').appendChild(i); return i; };
+  $('newBtn').onclick = () => {
+    if (!me) return askName(() => $('newBtn').click());
+    $('nTitle').value = ''; $('nOpts').innerHTML = ''; addOptInput(); addOptInput(); addOptInput();
+    const d = new Date(Date.now() + 9 * 3600e3 + 7 * 864e5).toISOString().slice(0, 10);
+    $('nDeadline').value = d; if (data) $('nDeadline').min = data.today;
+    $('newSheet').classList.add('on'); setTimeout(() => $('nTitle').focus(), 50);
+  };
+  $('nMore').onclick = () => addOptInput().focus();
+  $('nCancel').onclick = () => $('newSheet').classList.remove('on');
+  $('nOk').onclick = async () => {
+    const title = $('nTitle').value.trim();
+    const options = [...$('nOpts').querySelectorAll('input')].map((i) => i.value.trim()).filter(Boolean);
+    const deadline = $('nDeadline').value;
+    if (!title) return toast('투표 주제를 적어 주세요');
+    if (new Set(options).size < 2) return toast('선택지를 2개 이상 적어 주세요');
+    if (!deadline || (data && deadline < data.today)) return toast('마감일을 오늘 이후로 골라 주세요');
+    $('nOk').disabled = true; $('nOk').textContent = '만드는 중…';
+    try {
+      const r = await api('/api/vote/create', { title, options, deadline, name: me });
+      $('newSheet').classList.remove('on');
+      toast(r.notified ? '🗳️ 투표를 만들고 알림을 보냈어요' : '🗳️ 투표를 만들었어요 (알림은 실패)');
+    } catch (e) { toast(e.message); }
+    finally { $('nOk').disabled = false; $('nOk').textContent = '만들기'; refresh(); }
+  };
+
+  $('allLink').onclick = (e) => { e.preventDefault(); location.href = location.pathname; };
+  refresh();
+  setInterval(() => { if (!busy && !document.querySelector('.sheet.on')) refresh(); }, 20000);
+})();
+</script>
+</body>
+</html>

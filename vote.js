@@ -41,8 +41,9 @@ const rt = (t) => (t ? chunks(t).map((c) => ({ text: { content: c } })) : []);
 const chunks = (t) => { const a = []; for (let i = 0; i < t.length; i += 1900) a.push(t.slice(i, i + 1900)); return a; };
 
 module.exports = function createVote({ notionRequest, writeKey, readKey, staff, AppError, baseUrl, commentVersion, hideMs }) {
-  const idOf = Object.fromEntries(staff.map(([n, id]) => [n, normId(id)]));
-  const authors = staff.filter((x) => !x[2]).map(([n]) => n);
+  // 투표할 수 있는 사람 (이름 고르기 목록) — 명기님 지정 순서 (2026-12-04)
+  const authors = (process.env.VOTE_NAMES || '정성훈,양정모,이득영,안준용,정명기,조인기,정덕수,윤상묵,김상연,김광헌,이영범,김영인')
+    .split(',').map((x) => x.trim()).filter(Boolean);
 
   async function queryAll(ds, body) {
     const out = []; let cursor;
@@ -110,7 +111,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   function cast(optionId, name) {
     return locked(async () => {
       const uid = name;   // 투표자는 이름 글자로 저장 (사람 속성은 통합 권한 문제로 쓰지 않음)
-      if (!idOf[name] || !ID_RE.test(optionId)) throw new AppError('BAD_REQUEST');
+      if (!authors.includes(name) || !ID_RE.test(optionId)) throw new AppError('BAD_REQUEST');
       invalidate();
       const d = await load();
       const poll = d.polls.find((p) => p.options.some((o) => o.id === optionId));

@@ -56,6 +56,9 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
 .info .lks{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .info .lks a{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1.5px solid #f0c66a;color:#7a4700;text-decoration:none;font-weight:800;font-size:14.5px;border-radius:999px;padding:8px 13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .info .lks a:active{background:#fff3d6}
+.remind{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#eef4ff;border-radius:12px;padding:10px 12px;margin-top:10px}
+.remind .lt{font-size:13px;color:#3a4c6b;line-height:1.4}
+.remind button{flex:0 0 auto;border:0;background:#2f6fde;color:#fff;border-radius:10px;padding:9px 12px;font-weight:800;font-size:14px}
 .addinfo{display:inline-block;margin:-4px 0 10px;background:#fff7e0;border:1px dashed #f0c66a;color:#8a5200;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
 .panel textarea{width:100%;border:1px solid #cfd8e5;border-radius:10px;padding:11px 12px;font-size:16px;font:inherit;min-height:84px;resize:vertical;margin-bottom:6px}
 .lrow{display:flex;gap:6px}.lrow input:first-child{flex:0 0 34%}.lrow input{margin-bottom:6px}
@@ -195,7 +198,8 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
         </button>`;
       }).join('')}
       ${p.closed ? '' : `<div class="addopt"><input maxlength="60" placeholder="선택지 추가" data-add="${p.id}"><button data-addbtn="${p.id}">추가</button></div>
-      <div class="hint">누르면 투표 · 다시 누르면 취소 · 1인 1표</div>`}
+      <div class="hint">누르면 투표 · 다시 누르면 취소 · 1인 1표</div>
+      ${p.left && p.left.length ? `<div class="remind"><div class="lt">⏳ 아직 안 한 사람 <b>${p.left.length}명</b><br>${p.left.map(esc).join(', ')}</div><button data-remind="${p.id}">📣 투표 부탁</button></div>` : '<div class="remind"><div class="lt">🎉 모두 투표했어요!</div></div>'}`}
     </div>`;
   }
 
@@ -236,6 +240,16 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
       try { const r = await api('/api/vote/cast', { option: ob.dataset.opt, name: me }); toast(r.voted ? '✅ 투표했어요' : '투표를 취소했어요'); }
       catch (e) { toast(e.message); }
       finally { busy = false; refresh(); }
+      return;
+    }
+    const rb = ev.target.closest('[data-remind]');
+    if (rb) {
+      if (!me) return askName();
+      if (rb.dataset.armed !== '1') { rb.dataset.armed = '1'; rb.textContent = '한 번 더 누르면 보내요'; setTimeout(() => { rb.dataset.armed = ''; rb.textContent = '📣 투표 부탁'; }, 4000); return; }
+      rb.disabled = true;
+      try { const r = await api('/api/vote/remind', { poll: rb.dataset.remind, name: me }); toast(`📣 ${r.left}명에게 투표 부탁 알림을 보냈어요`); }
+      catch (e) { toast(e.message); }
+      finally { rb.disabled = false; }
       return;
     }
     const ib = ev.target.closest('[data-info]');

@@ -104,6 +104,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     return inflight;
   }
   const publicPoll = (p) => ({
+    left: authors.filter((n) => !p.options.some((o) => o.voterIds.includes(n))),
     id: p.id, title: p.title, deadline: p.deadline, creator: p.creator, closed: p.closed, desc: p.desc, links: p.links,
     options: p.options.map((o) => ({ id: o.id, title: o.title, voters: o.voters })),
   });
@@ -173,8 +174,8 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   }
 
   // ── 알림: 투표 페이지에 댓글 + 멘션 → hideMs 뒤 멘션 지움 ──
-  async function notify(pageId, head, creator) {
-    const targets = NOTIFY_ALL ? notifyStaff : notifyStaff.filter(([n]) => n === creator);
+  async function notify(pageId, head, creator, only) {
+    const targets = only || (NOTIFY_ALL ? notifyStaff : notifyStaff.filter(([n]) => n === creator));
     if (!targets.length) return;
     const rich = [{ type: 'text', text: { content: head + '\n' } }];
     targets.forEach(([, id], i) => {
@@ -231,6 +232,27 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     return { id: pid, notified };
   }
 
+  // ── 📣 투표 부탁: 아직 안 한 사람에게만 알림 (투표마다 10분에 한 번) ──
+  const lastRemind = new Map();
+  async function remind(pollId, name) {
+    if (!ID_RE.test(pollId)) throw new AppError('BAD_REQUEST');
+    invalidate();
+    const d = await load();
+    const p = d.polls.find((x) => x.id === pollId);
+    if (!p) throw new AppError('BAD_REQUEST');
+    if (p.closed) throw new AppError('VOTE_CLOSED');
+    if (Date.now() - (lastRemind.get(pollId) || 0) < 10 * 60 * 1000) throw new AppError('VOTE_REMIND_WAIT');
+    const voted = new Set(p.options.flatMap((o) => o.voterIds));
+    const left = authors.filter((n) => !voted.has(n) && n !== name);
+    if (!left.length) throw new AppError('VOTE_ALL_DONE');
+    lastRemind.set(pollId, Date.now());
+    const targets = notifyStaff.filter(([n]) => left.includes(n));
+    const head = `📣 투표 부탁드립니다: ${p.title}${p.deadline ? ` · 마감 ${md(p.deadline)}` : ''} · ${name}님 요청 · 아직 안 하신 분 참여 바랍니다`;
+    try { await notify(p.id, head, name, NOTIFY_ALL ? targets : null); }
+    catch (e) { lastRemind.delete(pollId); throw e; }
+    return { sent: NOTIFY_ALL ? targets.length : 1, left: left.length };
+  }
+
   // ── 마감된 투표 결과 알림 (5분마다 확인) ──
   let checking = false;
   async function checkClosed() {
@@ -259,5 +281,5 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   }
   const start = (ms) => { setTimeout(checkClosed, 30 * 1000).unref(); setInterval(checkClosed, ms).unref(); };
 
-  return { list, cast, addOption, create, editInfo, start, checkClosed, normId, authors };
+  return { list, cast, addOption, create, editInfo, remind, start, checkClosed, normId, authors };
 };

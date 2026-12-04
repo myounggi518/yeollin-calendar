@@ -1,7 +1,7 @@
 'use strict';
 /*
  * 🗳️ 투표 게시판 — 「🗳️ 투표 목록」(주제·마감일·만든 사람·결과 알림)과
- * 「🗳️ 투표 선택지」(선택지·투표(관계)·투표한 사람(사람)) 두 DB를 씁니다.
+ * 「🗳️ 투표 선택지」(선택지·투표(관계)·투표자(이름 글자)·득표) 두 DB를 씁니다.
  * 두 DB 모두 쓰기 키(NOTION_WRITE_KEY) 통합이 연결되어 있어야 합니다.
  * - 1인 1표: 같은 투표에서 다른 선택지를 누르면 앞에 고른 표는 자동 취소, 같은 걸 다시 누르면 취소
  * - 마감일이 지나면(그날 밤 12시) 투표를 막고, 결과를 직원 모두에게 알림(멘션 댓글 → 1분 뒤 멘션 지움)
@@ -21,7 +21,6 @@ const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().
 
 module.exports = function createVote({ notionRequest, writeKey, readKey, staff, AppError, baseUrl, commentVersion, hideMs }) {
   const idOf = Object.fromEntries(staff.map(([n, id]) => [n, normId(id)]));
-  const nameOf = Object.fromEntries(staff.map(([n, id]) => [normId(id), n]));
   const authors = staff.filter((x) => !x[2]).map(([n]) => n);
 
   async function queryAll(ds, body) {
@@ -47,11 +46,11 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   };
   const optionOf = (p) => {
     const pr = p.properties || {};
-    const ids = (pr['투표한 사람']?.people || []).map((u) => normId(u.id));
+    const names = plain(pr['투표자']?.rich_text).split(',').map((x) => x.trim()).filter(Boolean);
     return {
       id: normId(p.id), title: plain(pr['선택지']?.title) || '(이름 없음)',
-      poll: normId(pr['투표']?.relation?.[0]?.id), voterIds: ids,
-      voters: ids.map((i) => nameOf[i] || '다른 사람'), created: p.created_time,
+      poll: normId(pr['투표']?.relation?.[0]?.id), voterIds: names,
+      voters: names, created: p.created_time,
     };
   };
 
@@ -88,8 +87,8 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
 
   function cast(optionId, name) {
     return locked(async () => {
-      const uid = idOf[name];
-      if (!uid || !ID_RE.test(optionId)) throw new AppError('BAD_REQUEST');
+      const uid = name;   // 투표자는 이름 글자로 저장 (사람 속성은 통합 권한 문제로 쓰지 않음)
+      if (!idOf[name] || !ID_RE.test(optionId)) throw new AppError('BAD_REQUEST');
       invalidate();
       const d = await load();
       const poll = d.polls.find((p) => p.options.some((o) => o.id === optionId));
@@ -104,7 +103,10 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
         if (has !== want) changes.push([o, want ? [...o.voterIds, uid] : o.voterIds.filter((x) => x !== uid)]);
       }
       for (const [o, ids] of changes) {
-        await notionRequest('PATCH', `/v1/pages/${o.id}`, { properties: { '투표한 사람': { people: ids.map((id) => ({ id })) } } }, writeKey);
+        await notionRequest('PATCH', `/v1/pages/${o.id}`, { properties: {
+          '투표자': { rich_text: ids.length ? [{ text: { content: ids.join(', ') } }] : [] },
+          '득표': { number: ids.length },
+        } }, writeKey);
       }
       invalidate();
       return { voted: !had };

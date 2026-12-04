@@ -72,6 +72,7 @@ const ERRORS = {
   STRUCT_NOT_ALLOWED:[400, '근무한 날(오늘까지)에만 구조물 체크를 할 수 있습니다.'],
   VOTE_CLOSED:       [409, '마감된 투표입니다.'],
   VOTE_DUP:          [409, '이미 있는 선택지입니다.'],
+  VOTE_NOT_OWNER:    [403, '투표를 만든 사람만 고칠 수 있어요.'],
   NOT_FOUND:         [404, '페이지를 찾을 수 없습니다.'],
   STOCK_OVER:        [409, '재고현황의 숫자를 넘어서면 선택할 수 없습니다.'],
 };
@@ -669,9 +670,10 @@ async function handle(req, res) {
         if (!vote.authors.includes(name)) return sendError(res, 'BAD_REQUEST');
         if (url.pathname === '/api/vote/cast') return sendJson(res, 200, await vote.cast(vote.normId(body.option), name));
         if (url.pathname === '/api/vote/option') { await vote.addOption(vote.normId(body.poll), body.title); return sendJson(res, 200, { ok: true }); }
+        if (url.pathname === '/api/vote/info') { await vote.editInfo(vote.normId(body.poll), name, body.desc, body.links); return sendJson(res, 200, { ok: true }); }
         if (url.pathname === '/api/vote/create') {
           if (limited(`votecreate:${ip}`, 5, 60 * 1000)) return sendError(res, 'TOO_MANY');
-          const r = await vote.create({ title: body.title, options: body.options, deadline: body.deadline, name });
+          const r = await vote.create({ title: body.title, options: body.options, deadline: body.deadline, name, desc: body.desc, links: body.links });
           console.log(`새 투표: ${body.title} by ${name}`);
           return sendJson(res, 200, r);
         }

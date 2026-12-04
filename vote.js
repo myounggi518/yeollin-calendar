@@ -18,6 +18,27 @@ const normId = (s) => String(s || '').replace(/-/g, '').toLowerCase();
 const plain = (arr) => (arr || []).map((x) => x.plain_text).join('').trim();
 const todayKst = () => new Date(Date.now() + KST_OFFSET_MS).toISOString().slice(0, 10);
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+const cleanText = (s, n) => String(s || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
+// 링크: [{label, url}] ↔ 노션 글자 「이름 | 주소」 한 줄에 하나
+function cleanLinks(list) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list : []) {
+    let url = clean(x && x.url, 800);
+    if (!url) continue;
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) continue; url = u.href; } catch { continue; }
+    out.push({ label: clean(x.label, 30).replace(/\|/g, '/'), url });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+const linksToText = (links) => links.map((l) => `${l.label} | ${l.url}`).join('\n');
+const textToLinks = (t) => String(t || '').split('\n').map((line) => {
+  const i = line.lastIndexOf(' | ');
+  return i >= 0 ? { label: line.slice(0, i).trim(), url: line.slice(i + 3).trim() } : { label: '', url: line.trim() };
+}).filter((l) => /^https?:\/\//i.test(l.url));
+const rt = (t) => (t ? chunks(t).map((c) => ({ text: { content: c } })) : []);
+const chunks = (t) => { const a = []; for (let i = 0; i < t.length; i += 1900) a.push(t.slice(i, i + 1900)); return a; };
 
 module.exports = function createVote({ notionRequest, writeKey, readKey, staff, AppError, baseUrl, commentVersion, hideMs }) {
   const idOf = Object.fromEntries(staff.map(([n, id]) => [n, normId(id)]));
@@ -41,6 +62,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     return {
       id: normId(p.id), title: plain(pr['주제']?.title) || '(제목 없음)', deadline,
       creator: plain(pr['만든 사람']?.rich_text), notified: !!pr['결과 알림']?.checkbox,
+      desc: (pr['설명']?.rich_text || []).map((x) => x.plain_text).join(''), links: textToLinks((pr['링크']?.rich_text || []).map((x) => x.plain_text).join('')),
       created: p.created_time, closed: !!deadline && deadline < todayKst(), options: [],
     };
   };
@@ -73,7 +95,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     return inflight;
   }
   const publicPoll = (p) => ({
-    id: p.id, title: p.title, deadline: p.deadline, creator: p.creator, closed: p.closed,
+    id: p.id, title: p.title, deadline: p.deadline, creator: p.creator, closed: p.closed, desc: p.desc, links: p.links,
     options: p.options.map((o) => ({ id: o.id, title: o.title, voters: o.voters })),
   });
   async function list() {
@@ -129,6 +151,18 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     invalidate();
   }
 
+  // 설명·링크 고치기 (만든 사람만)
+  async function editInfo(pollId, name, desc, links) {
+    if (!ID_RE.test(pollId)) throw new AppError('BAD_REQUEST');
+    const d = await load();
+    const poll = d.polls.find((p) => p.id === pollId);
+    if (!poll) throw new AppError('BAD_REQUEST');
+    if (poll.creator !== name) throw new AppError('VOTE_NOT_OWNER');
+    desc = cleanText(desc, 1500); links = cleanLinks(links);
+    await notionRequest('PATCH', `/v1/pages/${pollId}`, { properties: { '설명': { rich_text: rt(desc) }, '링크': { rich_text: rt(linksToText(links)) } } }, writeKey);
+    invalidate();
+  }
+
   // ── 알림: 투표 페이지에 댓글 + 멘션 → hideMs 뒤 멘션 지움 ──
   async function notify(pageId, head, creator) {
     const targets = NOTIFY_ALL ? staff : staff.filter(([n]) => n === creator);
@@ -150,8 +184,9 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   }
   const md = (s) => { const [, m, d] = s.split('-').map(Number); const w = '일월화수목금토'[new Date(Date.UTC(+s.slice(0, 4), m - 1, d)).getUTCDay()]; return `${m}/${d}(${w})`; };
 
-  async function create({ title, options, deadline, name }) {
+  async function create({ title, options, deadline, name, desc, links }) {
     title = clean(title, 80);
+    desc = cleanText(desc, 1500); links = cleanLinks(links);
     const opts = [...new Set((Array.isArray(options) ? options : []).map((o) => clean(o, 60)).filter(Boolean))].slice(0, 30);
     if (!title || opts.length < 2 || !authors.includes(name)) throw new AppError('BAD_REQUEST');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(deadline || '')) || deadline < todayKst()) throw new AppError('BAD_REQUEST');
@@ -162,6 +197,8 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
         '주제': { title: [{ text: { content: title } }] },
         '마감일': { date: { start: deadline } },
         '만든 사람': { rich_text: [{ text: { content: name } }] },
+        '설명': { rich_text: rt(desc) },
+        '링크': { rich_text: rt(linksToText(links)) },
       },
       children: [{ object: 'block', type: 'embed', embed: { url: `${baseUrl}/vote` } }],
     }, writeKey);
@@ -213,5 +250,5 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   }
   const start = (ms) => { setTimeout(checkClosed, 30 * 1000).unref(); setInterval(checkClosed, ms).unref(); };
 
-  return { list, cast, addOption, create, start, checkClosed, normId, authors };
+  return { list, cast, addOption, create, editInfo, start, checkClosed, normId, authors };
 };

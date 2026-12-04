@@ -44,6 +44,14 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   // 투표할 수 있는 사람 (이름 고르기 목록) — 명기님 지정 순서 (2026-12-04)
   const authors = (process.env.VOTE_NAMES || '정성훈,양정모,이득영,안준용,정명기,조인기,정덕수,윤상묵,김상연,김광헌,이영범,김영인')
     .split(',').map((x) => x.trim()).filter(Boolean);
+  // 투표 알림 받는 노션 계정 (투표자 12명 + 회사 계정). 반출목록 알림 명단과 따로 — 정성훈·김광헌 포함 (명기님 요청 2026-12-04)
+  const VOTE_IDS = {
+    '정성훈': '406d872b-594c-81a4-b006-000257167e7c', '김광헌': '408d872b-594c-817c-929a-00021399fd79',
+    '이득영': 'ee67a09c-194e-4359-87c0-52824f1f049c',
+    ...Object.fromEntries(staff.map(([n, id]) => [n, id])),
+  };
+  const notifyStaff = [...authors.filter((n) => VOTE_IDS[n]).map((n) => [n, VOTE_IDS[n]]),
+    ...staff.filter((x) => x[2]).map(([n, id]) => [n, id])];   // 회사 계정(열린기획)도 받음
 
   async function queryAll(ds, body) {
     const out = []; let cursor;
@@ -166,7 +174,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
 
   // ── 알림: 투표 페이지에 댓글 + 멘션 → hideMs 뒤 멘션 지움 ──
   async function notify(pageId, head, creator) {
-    const targets = NOTIFY_ALL ? staff : staff.filter(([n]) => n === creator);
+    const targets = NOTIFY_ALL ? notifyStaff : notifyStaff.filter(([n]) => n === creator);
     if (!targets.length) return;
     const rich = [{ type: 'text', text: { content: head + '\n' } }];
     targets.forEach(([, id], i) => {

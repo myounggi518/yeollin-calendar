@@ -23,6 +23,12 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
     return out;
   }
   const plain = (arr) => (arr || []).map((x) => x.plain_text).join('').trim();
+  // 노션에서 미리 걸러 받기 (읽는 줄 수를 줄여 빠르게): 화면(음향/영상) · 수량이 적힌 줄
+  const screenFilter = (screen) => (screen === '영상'
+    ? { property: '구분', select: { equals: '영상' } }
+    : { or: [{ property: '구분', select: { equals: '음향' } }, { property: '구분', select: { is_empty: true } }] });
+  const hasQty = { or: [{ property: '수량', number: { greater_than: 0 } }, { property: 'BOX', number: { greater_than: 0 } }] };
+  const RECENT_DAYS = 150;   // 카드 표시·예전 불러오기용: 최근 150일 안에 만든 반출 줄만
 
   let catalog = null, catalogAt = 0, catalogInflight = null;
   async function getCatalog() {
@@ -80,7 +86,8 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
   let srcCache = null, srcAt = 0;
   async function sourceCounts() {
     if (srcCache && Date.now() - srcAt < 60 * 1000) return srcCache;
-    const rows = (await queryAll(GEAR_DS, {})).map(rowOf);
+    const since = new Date(Date.now() - RECENT_DAYS * 864e5).toISOString();
+    const rows = (await queryAll(GEAR_DS, { filter: { and: [{ timestamp: 'created_time', created_time: { on_or_after: since } }, hasQty] } })).map(rowOf);
     const out = { '음향': {}, '영상': {} };   // 화면별 { 일정ID: 품목 수 }
     for (const r of rows) {
       if (!r.ev || !(r.qty > 0 || r.box > 0)) continue;
@@ -98,7 +105,9 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
     const hit = recentCache.get(ck);
     if (hit && Date.now() - hit.at < 30 * 1000) return hit.list;
     const body = { sorts: [{ property: '일정명', direction: 'descending' }] };
-    if (q) body.filter = { property: '일정명', rich_text: { contains: q } };
+    const conds = [screenFilter(screen), hasQty];
+    if (q) conds.push({ property: '일정명', rich_text: { contains: q } });
+    body.filter = { and: conds };
     const byEv = new Map();
     let cursor;
     for (let i = 0; i < 20; i++) {   // 최대 2,000줄

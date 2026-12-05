@@ -176,7 +176,7 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
     if (syncing || !fixes.length) return;
     syncing = true;
     try {
-      for (const f of fixes.slice(0, 60)) {
+      for (const f of fixes.slice(0, 300)) {
         const cells = f.cells.map((t) => (t ? [{ type: 'text', text: { content: t } }] : []));
         let ok = false;
         for (const key of keys.filter(Boolean).slice().reverse()) {

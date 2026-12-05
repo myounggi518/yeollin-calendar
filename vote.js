@@ -72,6 +72,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     return {
       id: normId(p.id), title: plain(pr['주제']?.title) || '(제목 없음)', deadline,
       creator: plain(pr['만든 사람']?.rich_text), notified: !!pr['결과 알림']?.checkbox,
+      notifyTo: plain(pr['알림 대상']?.rich_text).split(',').map((x) => x.trim()).filter(Boolean),
       desc: (pr['설명']?.rich_text || []).map((x) => x.plain_text).join(''), links: textToLinks((pr['링크']?.rich_text || []).map((x) => x.plain_text).join('')),
       created: p.created_time, closed: !!deadline && deadline < todayKst(), options: [],
     };
@@ -106,7 +107,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   }
   const publicPoll = (p) => ({
     left: authors.filter((n) => !p.options.some((o) => o.voterIds.includes(n))),
-    id: p.id, title: p.title, deadline: p.deadline, creator: p.creator, closed: p.closed, desc: p.desc, links: p.links,
+    id: p.id, title: p.title, deadline: p.deadline, creator: p.creator, closed: p.closed, desc: p.desc, links: p.links, notifyTo: p.notifyTo,
     options: p.options.map((o) => ({ id: o.id, title: o.title, voters: o.voters })),
   });
   async function list() {
@@ -174,6 +175,10 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     invalidate();
   }
 
+  const pick = (names) => {
+    const want = new Set((Array.isArray(names) ? names : []).map((x) => String(x).trim()));
+    return notifyStaff.filter(([n]) => want.has(n) && authors.includes(n));
+  };
   // ── 알림: 투표 페이지에 댓글 + 멘션 → hideMs 뒤 멘션 지움 ──
   async function notify(pageId, head, creator, only) {
     const targets = only || (NOTIFY_ALL ? notifyStaff : notifyStaff.filter(([n]) => n === creator));
@@ -196,7 +201,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   }
   const md = (s) => { const [, m, d] = s.split('-').map(Number); const w = '일월화수목금토'[new Date(Date.UTC(+s.slice(0, 4), m - 1, d)).getUTCDay()]; return `${m}/${d}(${w})`; };
 
-  async function create({ title, options, deadline, name, desc, links }) {
+  async function create({ title, options, deadline, name, desc, links, notify: notifyNames }) {
     title = clean(title, 80);
     desc = cleanText(desc, 1500); links = cleanLinks(links);
     const opts = [...new Set((Array.isArray(options) ? options : []).map((o) => clean(o, 60)).filter(Boolean))].slice(0, 30);
@@ -210,6 +215,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
         '마감일': { date: { start: deadline } },
         '만든 사람': { rich_text: [{ text: { content: name } }] },
         '설명': { rich_text: rt(desc) },
+        '알림 대상': { rich_text: rt(pick(notifyNames).map(([n]) => n).join(', ')) },
         '링크': { rich_text: rt(linksToText(links)) },
       },
       children: [{ object: 'block', type: 'embed', embed: { url: `${baseUrl}/vote` } }],
@@ -228,27 +234,30 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
       }, writeKey);
     }
     invalidate();
-    let notified = true;
-    try { await notify(pid, `🗳️ 새 투표: ${title} · 마감 ${md(deadline)} · 만든 사람 ${name} · 참여 바랍니다`, name); }
-    catch (e) { notified = false; console.error('새 투표 알림 실패:', e.code || e.message); }
+    // 만든 사람이 고른 사람에게만 알림 (2026-12-05 명기님 요청)
+    const chosen = pick(notifyNames);
+    let notified = 0;
+    if (chosen.length) {
+      try { await notify(pid, `🗳️ 새 투표: ${title} · 마감 ${md(deadline)} · 만든 사람 ${name} · 참여 바랍니다`, name, NOTIFY_ALL ? chosen : null); notified = NOTIFY_ALL ? chosen.length : 1; }
+      catch (e) { notified = -1; console.error('새 투표 알림 실패:', e.code || e.message); }
+    }
     return { id: pid, notified };
   }
 
   // ── 📣 투표 부탁: 아직 안 한 사람에게만 알림 (투표마다 10분에 한 번) ──
   const lastRemind = new Map();
-  async function remind(pollId, name) {
+  async function remind(pollId, name, toNames) {
     if (!ID_RE.test(pollId)) throw new AppError('BAD_REQUEST');
     invalidate();
     const d = await load();
     const p = d.polls.find((x) => x.id === pollId);
     if (!p) throw new AppError('BAD_REQUEST');
     if (p.closed) throw new AppError('VOTE_CLOSED');
-    if (Date.now() - (lastRemind.get(pollId) || 0) < 10 * 60 * 1000) throw new AppError('VOTE_REMIND_WAIT');
-    const voted = new Set(p.options.flatMap((o) => o.voterIds));
-    const left = authors.filter((n) => !voted.has(n) && n !== name);
-    if (!left.length) throw new AppError('VOTE_ALL_DONE');
+    if (Date.now() - (lastRemind.get(pollId) || 0) < 3 * 60 * 1000) throw new AppError('VOTE_REMIND_WAIT');
+    const targets = pick(toNames);   // 부탁할 때 고른 사람에게만
+    if (!targets.length) throw new AppError('VOTE_NO_TARGET');
+    const left = targets.map(([n]) => n);
     lastRemind.set(pollId, Date.now());
-    const targets = notifyStaff.filter(([n]) => left.includes(n));
     const head = `📣 투표 부탁드립니다: ${p.title}${p.deadline ? ` · 마감 ${md(p.deadline)}` : ''} · ${name}님 요청 · 아직 안 하신 분 참여 바랍니다`;
     try { await notify(p.id, head, name, NOTIFY_ALL ? targets : null); }
     catch (e) { lastRemind.delete(pollId); throw e; }
@@ -272,7 +281,8 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
           ? `🗳️ 투표 마감: ${p.title} → 🏆 ${winners.join(', ')} (${top}표) · 결과 ${lines} · 총 ${total}명 참여`
           : `🗳️ 투표 마감: ${p.title} · 참여한 사람이 없습니다`;
         try {
-          await notify(p.id, head, p.creator);
+          const to = p.notifyTo.length ? pick(p.notifyTo) : notifyStaff;   // 처음 고른 사람에게 (예전 투표는 모두)
+          if (to.length) await notify(p.id, head, p.creator, NOTIFY_ALL ? to : null);
           await notionRequest('PATCH', `/v1/pages/${p.id}`, { properties: { '결과 알림': { checkbox: true } } }, writeKey);
           console.log(`투표 결과 알림: ${p.title}`);
         } catch (e) { console.error('투표 결과 알림 실패:', p.title, e.code || e.message); }

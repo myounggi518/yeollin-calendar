@@ -62,6 +62,24 @@ const ALIAS = {
   'BETA98 H/C(WL)': 'BETA98 H/C (무선용)',
 };
 const CACHE_MS = 10 * 60 * 1000;
+// 「📋 반출목록 기준 재고표」 (열린기획 장비리스트 맨 아래) — 반출목록 수량 제한의 기준 (명기님 결정 2026-12-05)
+//  - 표 제목(###) = 반출목록 칸, 줄 = 품목(반출목록 이름 그대로). 품목·순서는 반출목록 쪽(코드)이 정하고 이 표는 「수량」만 읽음
+//  - 재고현황에 같은 이름이 있는 품목(🔗 자동) = 재고현황 수량을 그대로 쓰고, 이 표의 숫자도 서버가 맞춰 고침
+//  - 이름이 다르거나 여러 줄을 합친 품목·재고현황에 없는 품목(✏️ 직접) = 이 표에 적힌 숫자
+//  - 빈칸·0 = 제한 없음(「남음」 표시 없음). 가장 최근 연도 칸 기준
+const BASE_PAGE = process.env.GEAR_BASE_PAGE || '42dd2f7f513181b5961dcb0d8a81ee7b';
+// 기준 재고표의 표 제목 → 반출목록 분류 (gear.html 칸과 같음)
+const BASE_HEAD = {
+  'MAIN SPEAKER + AMP': ['메인', '앰프'], 'Mon SPEAKER': ['모니터'], '스피커선': ['스피커선'],
+  'Console · local · DSP · stage BOX · 광케이블': ['콘솔'], '무선 마이크': ['무선'], '유선 마이크 + D.I box': ['마이크', 'DI'],
+  '인이어': ['인이어'], '퍼스널 및 네트워크 용품': ['퍼스널'], '무전기 + 인터컴': ['무전기'], '전기시스템 + 메인선': ['전기'],
+  '32A 케이블': ['32A'], '멀티 케이블': ['멀티'], 'XLR 및 랜선': ['XLR'], '전원선': ['전원'], '마이크 & 스피커 스탠드': ['스탠드'],
+  '우천·고정·프로텍터용품': ['우천'], '기타 항목 (스플리터·호이스트 등)': ['기타'], '구조물 및 기타물품': ['구조물'],
+  'LED': ['LED'], 'CONSOLE': ['영상콘솔'], 'PROCESSOR': ['PROCESSOR'], 'OPTI': ['OPTI'],
+  'CABLE · Gloshine power': ['Gloshine power'], 'CABLE · Dicolor power': ['Dicolor power'], 'CABLE · Gloshine VA': ['Gloshine VA'],
+  'POWER PACK': ['POWER PACK'], 'LAN': ['LAN'], 'OPTI CABLE': ['OPTI CABLE'], 'HDMI': ['HDMI'], 'SDI': ['SDI'],
+  'ETC': ['영상ETC'], '노트북': ['노트북'], 'MONITOR': ['MONITOR'], 'TV': ['TV'],
+};
 const norm = (s) => String(s || '').toLowerCase().replace(/[*×]/g, 'x').replace(/[\s\-()/·"″'”]/g, '');
 const normHead = (s) => norm(String(s || '').replace(/\(.*?\)/g, ''));
 
@@ -141,6 +159,33 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
     }
     return tables;
   }
+  // 기준 재고표 → [{ head, rows: [[칸...]], ids: [줄 블록 id] }] (첫 줄 = 머리글)
+  async function readBase(key) {
+    const tables = []; let head = '';
+    for (const b of await children(BASE_PAGE, key)) {
+      if (/^heading_[123]$/.test(b.type)) { head = plain(b[b.type].rich_text).trim(); continue; }
+      if (b.type !== 'table') continue;
+      const rs = (await children(b.id, key)).filter((x) => x.type === 'table_row');
+      tables.push({ head, rows: rs.map((x) => x.table_row.cells.map(plain)), ids: rs.map((x) => x.id) });
+    }
+    return tables;
+  }
+  // 🔗 자동 품목: 재고현황 수량이 기준 재고표 숫자와 다르면 표 칸을 고쳐 둠 (보기용 — 실패해도 제한은 재고현황 값으로 걸림)
+  let syncing = false;
+  async function syncBase(fixes) {
+    if (syncing || !fixes.length) return;
+    syncing = true;
+    try {
+      for (const f of fixes.slice(0, 60)) {
+        const cells = f.cells.map((t) => (t ? [{ type: 'text', text: { content: t } }] : []));
+        let ok = false;
+        for (const key of keys.filter(Boolean).slice().reverse()) {
+          try { await notionRequest('PATCH', `/v1/blocks/${f.id}`, { table_row: { cells } }, key); ok = true; break; } catch (e) {}
+        }
+        if (!ok) { console.error('기준 재고표 자동 숫자 고침 실패(권한?):', f.name); break; }
+      }
+    } finally { syncing = false; }
+  }
   // 읽기 키 → 쓰기 키 순서로 시도 (재고현황 페이지에 연결된 쪽으로)
   async function readAll() {
     let lastErr;
@@ -148,6 +193,7 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
       try {
         const res = {};
         for (const pk of Object.keys(PAGES)) res[pk] = await readPage(pk, key);
+        try { res.base = await readBase(key); } catch (e) { console.error('기준 재고표 읽기 실패(재고현황만 사용):', e.code || e.message); res.base = null; }
         return res;
       } catch (e) { lastErr = e; }
     }
@@ -179,8 +225,7 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
 
   // 반출목록 품목 → { key, stock, box? } (제한 없는 품목은 빠짐)
   // detail: true → 근거(어느 재고표 · 표 · 줄 · 칸에서 왔는지)도 붙임
-  async function limits(catalog, detail) {
-    const t = await tables();
+  async function stockLimits(t, catalog, detail) {
     const out = {};
     for (const g of catalog) {
       const spec = CAT[g.cat];
@@ -213,6 +258,66 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
       if (detail) it.src = [{ page: spec.page, table: m[nm].table, row: m[nm].row, col: m[nm].col, qty: m[nm].qty, ...(typeof m[nm].box === 'number' ? { box: m[nm].box, boxCol: m[nm].boxCol } : {}) }];
       out[g.id] = it;
     }
+    return out;
+  }
+
+  // 반출목록 품목 → { key, stock, box? } — 재고현황(🔗 같은 이름)과 기준 재고표(✏️ 직접)를 합침
+  async function limits(catalog, detail) {
+    const t = await tables();
+    const live = await stockLimits(t, catalog, detail);
+    if (!t.base) return live;   // 기준 재고표를 못 읽으면 예전처럼 재고현황만
+    const byCat = {};
+    for (const g of catalog) (byCat[g.cat] ||= {})[norm(g.name)] = g;
+    const out = { ...live }, fixes = [], seen = new Set();
+    for (const tb of t.base) {
+      const cats = BASE_HEAD[tb.head];
+      if (!cats || tb.rows.length < 2) continue;
+      const head = tb.rows[0].map((x) => x.trim());
+      const parsed = parseTable(tb.rows, false, '');
+      tb.rows.forEach((r, i) => {
+        if (!i) return;
+        const nm = norm(String(r[0] || '').replace(/\(비고[^)]*\)/g, ''));
+        if (!nm) return;
+        for (const cat of cats) {
+          const g = (byCat[cat] || {})[nm];
+          if (!g || seen.has(g.id)) continue;
+          seen.add(g.id);
+          const spec = CAT[cat];
+          const auto = live[g.id] && !(spec && spec.sum) && !ALIAS[g.name];
+          if (auto) {
+            const it = live[g.id];
+            if (detail) it.base = 'auto';
+            // 표 숫자 맞추기: 재고현황 칸의 연도와 같은 연도 칸 (연도 없는 「수량」 칸이면 지금 숫자가 있는 칸 → 없으면 가장 최근 연도 칸)
+            const src = (it.src || [])[0] || {};
+            const want = (kind, v) => {
+              const yr = (/^(\d{4})년/.exec((kind === 'box' ? src.boxCol : src.col) || '') || [])[1];
+              const isBox = (h) => /박스|box/i.test(h);
+              const cols = head.map((h, c) => c).filter((c) => /^\d{4}년/.test(head[c]) && isBox(head[c]) === (kind === 'box'));
+              if (!cols.length) return;
+              let c = yr && cols.find((c) => head[c].startsWith(yr + '년'));
+              if (c === undefined || c === '' || c === null) c = cols.find((c) => cellNum(r[c]) !== null);
+              if (c === undefined) c = cols.slice().sort((a, b) => head[b].localeCompare(head[a]))[0];
+              if (cellNum(r[c]) !== v) { r[c] = String(v); return true; }
+            };
+            let ch = false;
+            if (!detail) {   // 근거 보기(detail) 땐 고치지 않음
+              const srcQ = src.qty !== undefined ? src.qty : it.stock;
+              if (want('qty', srcQ)) ch = true;
+              if (typeof it.box === 'number' && want('box', it.box)) ch = true;
+              if (ch) fixes.push({ id: tb.ids[i], cells: r.slice(), name: g.name });
+            }
+            continue;
+          }
+          const p = parsed[nm];
+          if (!p || !(p.qty > 0)) { delete out[g.id]; continue; }   // 빈칸·0 = 제한 없음
+          const it = { key: live[g.id] ? live[g.id].key : `base:${cat}:${nm}`, stock: p.qty };
+          if (p.box > 0) it.box = p.box;
+          if (detail) { it.base = 'manual'; it.src = [{ page: 'base', table: tb.head, row: p.row, col: p.col, qty: p.qty, ...(p.box > 0 ? { box: p.box, boxCol: p.boxCol } : {}) }]; }
+          out[g.id] = it;
+        }
+      });
+    }
+    if (fixes.length) syncBase(fixes).catch(() => {});
     return out;
   }
 

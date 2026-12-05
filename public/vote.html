@@ -62,6 +62,8 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
 .remind button{flex:0 0 auto;border:0;background:#2f6fde;color:#fff;border-radius:10px;padding:9px 12px;font-weight:800;font-size:14px}
 .addinfo{display:inline-block;margin:-4px 0 10px;background:#fff7e0;border:1px dashed #f0c66a;color:#8a5200;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
 .panel textarea{width:100%;border:1px solid #cfd8e5;border-radius:10px;padding:11px 12px;font-size:16px;font:inherit;min-height:84px;resize:vertical;margin-bottom:6px}
+.del{margin-left:auto;background:none;border:1px solid #f1c4c4;color:#c0392b;border-radius:8px;padding:3px 9px;font-size:12.5px;font-weight:700}
+.danger{background:#d64545;color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
 .chip{border:1.5px solid #cfd8e5;background:#fff;border-radius:999px;padding:8px 12px;font-size:14.5px;font-weight:700;color:#56637a}
 .chip.on{background:#2f6fde;border-color:#2f6fde;color:#fff}
@@ -124,6 +126,13 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
   <div class="chipbar"><button class="link" id="rAll">모두 선택</button><button class="link" id="rNone">모두 해제</button></div>
   <div class="chips" id="rWho"></div>
   <div class="btns"><button class="cancel" id="rCancel">취소</button><button class="ok" id="rOk">알림 보내기</button></div>
+</div></div>
+
+<div class="sheet" id="delSheet"><div class="panel">
+  <h2>🗑️ 투표를 삭제할까요?</h2>
+  <div class="hint" id="delText" style="font-size:15px;color:#3a4c6b"></div>
+  <div class="hint">선택지와 투표 기록도 함께 지워져요. 노션 휴지통으로 가서 30일 안에는 되살릴 수 있어요.</div>
+  <div class="btns"><button class="cancel" id="delCancel">취소</button><button class="danger" id="delOk">삭제</button></div>
 </div></div>
 
 <div class="msg" id="msg"></div>
@@ -201,7 +210,14 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
   }
   const chosen = (box) => [...box.querySelectorAll('.chip.on')].map((b) => b.textContent);
   const setAll = (box, v) => box.querySelectorAll('.chip').forEach((b) => b.classList.toggle('on', v));
-  let reminding = null;
+  let reminding = null, deleting = null;
+  $('delCancel').onclick = () => $('delSheet').classList.remove('on');
+  $('delOk').onclick = async () => {
+    $('delOk').disabled = true;
+    try { await api('/api/vote/delete', { poll: deleting, name: me }); $('delSheet').classList.remove('on'); toast('🗑️ 투표를 삭제했어요'); }
+    catch (e) { toast(e.message); }
+    finally { $('delOk').disabled = false; refresh(); }
+  };
   $('rAll').onclick = () => setAll($('rWho'), true);
   $('rNone').onclick = () => setAll($('rWho'), false);
   $('rCancel').onclick = () => $('remindSheet').classList.remove('on');
@@ -223,7 +239,7 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
     else if (p.deadline) { const d = dday(p.deadline, data.today); badge = d === 0 ? '<span class="badge b-soon">오늘 마감</span>' : `<span class="badge ${d <= 2 ? 'b-soon' : 'b-open'}">D-${d}</span>`; }
     return `<div class="card ${p.closed ? 'closed' : ''}">
       <h2 class="ptitle">${esc(p.title)}</h2>
-      <div class="meta">${badge}${p.deadline ? `<span>마감 ${md(p.deadline)}</span>` : ''}<span>· ${total}명 참여</span>${p.creator ? `<span>· 만든 사람 ${esc(p.creator)}</span>` : ''}</div>
+      <div class="meta">${badge}${p.deadline ? `<span>마감 ${md(p.deadline)}</span>` : ''}<span>· ${total}명 참여</span>${p.creator ? `<span>· 만든 사람 ${esc(p.creator)}</span>` : ''}${me && (me === p.creator || (data.admins || []).includes(me)) ? `<button class="del" data-del="${p.id}">🗑️ 삭제</button>` : ''}</div>
       ${infoHtml(p)}
       ${opts.map((o) => {
         const n = o.voters.length, pct = total ? Math.round(n / total * 100) : 0;
@@ -277,6 +293,13 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
       try { const r = await api('/api/vote/cast', { option: ob.dataset.opt, name: me }); toast(r.voted ? '✅ 투표했어요' : '투표를 취소했어요'); }
       catch (e) { toast(e.message); }
       finally { busy = false; refresh(); }
+      return;
+    }
+    const db = ev.target.closest('[data-del]');
+    if (db) {
+      const p = data.polls.find((x) => x.id === db.dataset.del); if (!p) return;
+      deleting = p.id; $('delText').textContent = `「${p.title}」`;
+      $('delSheet').classList.add('on');
       return;
     }
     const rb = ev.target.closest('[data-remind]');

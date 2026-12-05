@@ -74,6 +74,7 @@ const ERRORS = {
   VOTE_DUP:          [409, '이미 있는 선택지입니다.'],
   VOTE_NOT_OWNER:    [403, '투표를 만든 사람만 고칠 수 있어요.'],
   VOTE_REMIND_WAIT:  [429, '방금 투표 부탁 알림을 보냈어요. 3분 뒤에 다시 보낼 수 있어요.'],
+  VOTE_NOT_OWNER_DEL: [403, '투표를 만든 사람만 지울 수 있어요.'],
   VOTE_NO_TARGET:    [400, '알림 받을 사람을 한 명 이상 골라 주세요.'],
   VOTE_ALL_DONE:     [409, '모두 투표했어요! 🎉'],
   NOT_FOUND:         [404, '페이지를 찾을 수 없습니다.'],
@@ -675,6 +676,7 @@ async function handle(req, res) {
         if (!vote.authors.includes(name)) return sendError(res, 'BAD_REQUEST');
         if (url.pathname === '/api/vote/cast') return sendJson(res, 200, await vote.cast(vote.normId(body.option), name));
         if (url.pathname === '/api/vote/option') { await vote.addOption(vote.normId(body.poll), body.title); return sendJson(res, 200, { ok: true }); }
+        if (url.pathname === '/api/vote/delete') { await vote.deletePoll(vote.normId(body.poll), name); return sendJson(res, 200, { ok: true }); }
         if (url.pathname === '/api/vote/remind') return sendJson(res, 200, await vote.remind(vote.normId(body.poll), name, body.to));
         if (url.pathname === '/api/vote/info') { await vote.editInfo(vote.normId(body.poll), name, body.desc, body.links); return sendJson(res, 200, { ok: true }); }
         if (url.pathname === '/api/vote/create') {

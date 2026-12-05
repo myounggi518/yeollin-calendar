@@ -112,7 +112,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   });
   async function list() {
     const d = await load();
-    return { names: authors, today: todayKst(), polls: d.polls.map(publicPoll) };
+    return { names: authors, admins: ADMINS, today: todayKst(), polls: d.polls.map(publicPoll) };
   }
 
   // 투표는 한 줄로 세워 처리 (동시에 눌러도 1인 1표가 깨지지 않게)
@@ -179,6 +179,24 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
     const want = new Set((Array.isArray(names) ? names : []).map((x) => String(x).trim()));
     return notifyStaff.filter(([n]) => want.has(n) && authors.includes(n));
   };
+  // 🗑️ 투표 삭제 (만든 사람 + 관리자 정명기) — 노션 휴지통으로 (30일 안에 되살리기 가능)
+  const ADMINS = (process.env.VOTE_ADMINS || '정명기').split(',').map((x) => x.trim());
+  async function deletePoll(pollId, name) {
+    if (!ID_RE.test(pollId)) throw new AppError('BAD_REQUEST');
+    invalidate();
+    const d = await load();
+    const p = d.polls.find((x) => x.id === pollId);
+    if (!p) throw new AppError('BAD_REQUEST');
+    if (p.creator !== name && !ADMINS.includes(name)) throw new AppError('VOTE_NOT_OWNER_DEL');
+    for (const o of p.options) {
+      try { await notionRequest('PATCH', `/v1/pages/${o.id}`, { in_trash: true }, writeKey); }
+      catch (e) { console.error('선택지 삭제 실패', o.id, e.code || e.message); }
+    }
+    await notionRequest('PATCH', `/v1/pages/${pollId}`, { in_trash: true }, writeKey);
+    invalidate();
+    console.log(`투표 삭제: ${p.title} by ${name}`);
+  }
+
   // ── 알림: 투표 페이지에 댓글 + 멘션 → hideMs 뒤 멘션 지움 ──
   async function notify(pageId, head, creator, only) {
     const targets = only || (NOTIFY_ALL ? notifyStaff : notifyStaff.filter(([n]) => n === creator));
@@ -293,5 +311,5 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
   }
   const start = (ms) => { setTimeout(checkClosed, 30 * 1000).unref(); setInterval(checkClosed, ms).unref(); };
 
-  return { list, cast, addOption, create, editInfo, remind, start, checkClosed, normId, authors };
+  return { list, cast, addOption, create, editInfo, remind, deletePoll, start, checkClosed, normId, authors };
 };

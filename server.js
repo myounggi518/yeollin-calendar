@@ -759,6 +759,12 @@ async function handle(req, res) {
       if (req.method === 'GET' && url.pathname === '/api/gear/staff') {
         return sendJson(res, 200, { names: AUTHORS });
       }
+      // 재고 근거 보기 (읽기만): 반출 품목마다 보유 수량과 어느 재고표 줄에서 왔는지
+      if (req.method === 'GET' && url.pathname === '/api/gear/stock-detail') {
+        const catalog = await gear.getCatalog();
+        const items = await stock.limits(catalog, true);
+        return sendJson(res, 200, { catalog: catalog.map((g) => ({ id: g.id, cat: g.cat, name: g.name, ...(items[g.id] || {}) })) });
+      }
       const eventId = gear.normId(url.searchParams.get('event'));
       if (!gear.isId(eventId)) return sendError(res, 'BAD_REQUEST');
       if (req.method === 'GET' && url.pathname === '/api/gear') {

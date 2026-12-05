@@ -94,14 +94,14 @@ function parseTable(rows, setOnly, prefix) {
   const ym = (h) => { const m = /^(\d{4})년(?:\s*(\d{1,2})월)?/.exec(h); return m ? Number(m[1]) * 100 + Number(m[2] || 0) : 0; };
   const byNew = (cols) => cols.slice().sort((a, b) => ym(head[b]) - ym(head[a]) || b - a);
   qtyCols = byNew(qtyCols); boxCols = byNew(boxCols);
-  const latest = (r, cols) => { let v = null; for (let i = 0; i < cols.length && v === null; i++) v = cellNum(r[cols[i]]); return v; };
+  const latestAt = (r, cols) => { for (const c of cols) { const v = cellNum(r[c]); if (v !== null) return [v, head[c]]; } return [null, '']; };
   for (const r of rows.slice(1)) {
     const name = norm((prefix ? prefix + ' ' : '') + String(r[nameCol] || '').replace(/\(비고[^)]*\)/g, ''));
     if (!name || name in out) continue;
-    const qty = latest(r, qtyCols);
+    const [qty, qh] = latestAt(r, qtyCols);
     if (qty === null) continue;
-    const v = { qty };
-    if (boxCols.length) { const b = latest(r, boxCols); if (b !== null) v.box = b; }
+    const v = { qty, col: qh, row: String(r[nameCol] || '').trim() };
+    if (boxCols.length) { const [b, bh] = latestAt(r, boxCols); if (b !== null) { v.box = b; v.boxCol = bh; } }
     out[name] = v;
   }
   return out;
@@ -172,13 +172,14 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
     for (const tb of t[spec.page] || []) {
       if (spec.head && !normHead(tb.head).startsWith(norm(spec.head))) continue;
       const m = parseTable(tb.rows, spec.setOnly, spec.joinHead ? tb.head : '');
-      for (const [k, v] of Object.entries(m)) if (!(k in out)) out[k] = v;
+      for (const [k, v] of Object.entries(m)) if (!(k in out)) out[k] = { ...v, table: tb.head };
     }
     return (mapsFor[cat] = out);
   }
 
   // 반출목록 품목 → { key, stock, box? } (제한 없는 품목은 빠짐)
-  async function limits(catalog) {
+  // detail: true → 근거(어느 재고표 · 표 · 줄 · 칸에서 왔는지)도 붙임
+  async function limits(catalog, detail) {
     const t = await tables();
     const out = {};
     for (const g of catalog) {
@@ -187,20 +188,20 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
       if (spec.sum) {
         const parts = (SUM[g.cat] || {})[g.name];
         if (!parts) continue;
-        let total = 0, ok = true;
+        let total = 0, ok = true; const src = [];
         for (const part of parts) {
-          if (typeof part === 'number') { total += part; continue; }
+          if (typeof part === 'number') { total += part; src.push({ fixed: part }); continue; }
           const [h, row] = part;
           let v = null;
           for (const tb of t[spec.page] || []) {
             if (!normHead(tb.head).includes(normHead(h))) continue;
             const m = parseTable(tb.rows, false, '');
-            if (norm(row) in m) { v = m[norm(row)].qty; break; }
+            if (norm(row) in m) { v = m[norm(row)].qty; src.push({ page: spec.page, table: tb.head, row: m[norm(row)].row, col: m[norm(row)].col, qty: v }); break; }
           }
           if (v === null) { ok = false; break; }
           total += v;
         }
-        if (ok) out[g.id] = { key: `${spec.page}:${norm(g.name)}`, stock: total };
+        if (ok) out[g.id] = { key: `${spec.page}:${norm(g.name)}`, stock: total, ...(detail ? { src } : {}) };
         continue;
       }
       const m = catMap(t, g.cat);
@@ -209,6 +210,7 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
       // 같은 페이지라도 표(제목)가 다르면 다른 장비 (예: LAN 10m ≠ HDMI 10m). 스피커는 메인·모니터가 같은 재고를 씀
       const it = { key: `${spec.page}:${spec.head ? norm(spec.head) + ':' : ''}${nm}`, stock: m[nm].qty };
       if (typeof m[nm].box === 'number') it.box = m[nm].box;
+      if (detail) it.src = [{ page: spec.page, table: m[nm].table, row: m[nm].row, col: m[nm].col, qty: m[nm].qty, ...(typeof m[nm].box === 'number' ? { box: m[nm].box, boxCol: m[nm].boxCol } : {}) }];
       out[g.id] = it;
     }
     return out;

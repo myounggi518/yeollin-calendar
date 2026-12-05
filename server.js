@@ -349,8 +349,9 @@ async function validStaff(list) {
   return out;
 }
 // 알림 댓글: 멘션으로 알림을 보낸 뒤, NOTIFY_HIDE_MS 뒤에 댓글을 고쳐 멘션(받는 사람)을 지우고 문구만 남김
-// GEAR_NOTIFY_HIDE=all 이면 모든 일정, 아니면 화면 주소에 &nhide=1 이 있는 곳(테스트페이지)만
-const NOTIFY_HIDE_ALL = process.env.GEAR_NOTIFY_HIDE === 'all';
+// 멘션 지우기는 끔 (2026-12-05): 1분 뒤 멘션을 지우면 노션이 미뤄 둔 푸시가 취소돼 일부 직원이 못 받음.
+// 다시 켜려면 GEAR_NOTIFY_HIDE=force
+const NOTIFY_HIDE_ALL = process.env.GEAR_NOTIFY_HIDE === 'force';
 const NOTIFY_HIDE_MS = Number(process.env.GEAR_NOTIFY_HIDE_MS) || 60 * 1000;
 const COMMENT_EDIT_VERSION = '2026-03-11';   // 댓글 수정(PATCH /v1/comments)은 새 API 버전에서 지원
 async function notifyGear(ev, screen, name, count, test, hide) {
@@ -776,7 +777,7 @@ async function handle(req, res) {
         const cal = await getEvents(test);
         const ev = cal.events.find((e) => gear.normId(e.id) === eventId);
         if (!ev) return sendError(res, 'BAD_REQUEST');
-        await notifyGear(ev, screen, name, Math.max(0, Math.min(999, Number(body.count) || 0)), test || body.test === true, NOTIFY_HIDE_ALL || body.hide === true);   // 테스트 DB 일정은 본인에게만
+        await notifyGear(ev, screen, name, Math.max(0, Math.min(999, Number(body.count) || 0)), test || body.test === true, NOTIFY_HIDE_ALL);   // 테스트 DB 일정은 본인에게만
         console.log(`반출목록 알림: ${ev.title} (${screen}) by ${name}`);
         return sendJson(res, 200, { ok: true });
       }

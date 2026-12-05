@@ -269,6 +269,18 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
     const byCat = {};
     for (const g of catalog) (byCat[g.cat] ||= {})[norm(g.name)] = g;
     const out = { ...live }, fixes = [], seen = new Set();
+    // 「근거」 칸 머리표: 🔗 자동 / ✏️ 직접 (뒤에 적힌 설명은 남김, 자동이면 끝의 옛 숫자는 지움)
+    const mark = (r, head, tag, auto) => {
+      const c = head.indexOf('근거');
+      if (c < 0) return false;
+      const old = String(r[c] || '').trim();
+      if (old.startsWith(tag)) return false;
+      let rest = old.replace(/^(🔗 재고현황 자동|✏️ 직접)\s*·?\s*/, '').replace(/^[–-]\s*$/, '');
+      if (auto) rest = rest.replace(/\s*\(박스 칸 비어 있음\)/, '').replace(/\s+\d+$/, '');
+      else if (rest && !rest.startsWith('12/5 계산')) rest = '12/5 계산: ' + rest;
+      r[c] = rest ? `${tag} · ${rest}` : tag;
+      return true;
+    };
     for (const tb of t.base) {
       const cats = BASE_HEAD[tb.head];
       if (!cats || tb.rows.length < 2) continue;
@@ -301,6 +313,7 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
             };
             let ch = false;
             if (!detail) {   // 근거 보기(detail) 땐 고치지 않음
+              if (mark(r, head, '🔗 재고현황 자동', true)) ch = true;
               const srcQ = src.qty !== undefined ? src.qty : it.stock;
               if (want('qty', srcQ)) ch = true;
               if (typeof it.box === 'number' && want('box', it.box)) ch = true;
@@ -310,6 +323,7 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
           }
           const p = parsed[nm];
           if (!p || !(p.qty > 0)) { delete out[g.id]; continue; }   // 빈칸·0 = 제한 없음
+          if (!detail && mark(r, head, '✏️ 직접', false)) fixes.push({ id: tb.ids[i], cells: r.slice(), name: g.name });
           const it = { key: live[g.id] ? live[g.id].key : `base:${cat}:${nm}`, stock: p.qty };
           if (p.box > 0) it.box = p.box;
           if (detail) { it.base = 'manual'; it.src = [{ page: 'base', table: tb.head, row: p.row, col: p.col, qty: p.qty, ...(p.box > 0 ? { box: p.box, boxCol: p.boxCol } : {}) }]; }

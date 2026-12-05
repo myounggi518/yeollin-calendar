@@ -11,9 +11,9 @@ const ID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}
 const normId = (s) => String(s || '').replace(/-/g, '').toLowerCase();
 
 module.exports = function createGear({ notionRequest, key, AppError, onChange }) {
-  async function queryAll(ds, body) {
+  async function queryAll(ds, body, maxPages = 20) {
     const out = []; let cursor;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < maxPages; i++) {
       const b = { page_size: 100, ...body }; if (cursor) b.start_cursor = cursor;
       const d = await notionRequest('POST', `/v1/data_sources/${ds}/query`, b, key);
       out.push(...(d.results || []));
@@ -82,25 +82,55 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
     return out;
   }
 
-  // 반출목록이 적힌 일정들 (화면별, 1분 캐시)
-  let srcCache = null, srcAt = 0;
+  // 최근 반출 줄 모아 두기 (최근 150일 · 수량 있는 줄): 카드 표시·불러오기 목록이 노션을 매번 다 훑지 않게
+  //  1분 지나면 뒤에서 새로 읽고, 그동안은 갖고 있던 것을 바로 씀 (처음 한 번만 기다림)
+  let recent = null, recentAt = 0, recentInflight = null;
+  function loadRecent() {
+    if (recentInflight) return recentInflight;
+    recentInflight = (async () => {
+      const since = new Date(Date.now() - RECENT_DAYS * 864e5).toISOString();
+      const pages = await queryAll(GEAR_DS, { filter: { and: [{ timestamp: 'created_time', created_time: { on_or_after: since } }, hasQty] } }, 60);
+      recent = pages.map((p) => ({ ...rowOf(p), name: plain(p.properties?.['일정명']?.rich_text) }));
+      recentAt = Date.now();
+      return recent;
+    })().finally(() => { recentInflight = null; });
+    return recentInflight;
+  }
+  async function recentRows() {
+    if (!recent) return loadRecent();
+    if (recentAt === 0 && recentInflight) return recentInflight;   // 방금 저장한 내용을 읽는 중이면 기다림
+    if (Date.now() - recentAt > 60 * 1000) loadRecent().catch(() => {});
+    return recent;
+  }
   async function sourceCounts() {
-    if (srcCache && Date.now() - srcAt < 60 * 1000) return srcCache;
-    const since = new Date(Date.now() - RECENT_DAYS * 864e5).toISOString();
-    const rows = (await queryAll(GEAR_DS, { filter: { and: [{ timestamp: 'created_time', created_time: { on_or_after: since } }, hasQty] } })).map(rowOf);
     const out = { '음향': {}, '영상': {} };   // 화면별 { 일정ID: 품목 수 }
-    for (const r of rows) {
+    for (const r of await recentRows()) {
       if (!r.ev || !(r.qty > 0 || r.box > 0)) continue;
       out[r.screen][r.ev] = (out[r.screen][r.ev] || 0) + 1;
     }
-    srcCache = out; srcAt = Date.now();
     return out;
+  }
+  // 불러오기 목록을 모아 둔 줄에서 바로 만듦 (없으면 노션 검색으로)
+  async function searchRecent(screen, q, limit) {
+    const byEv = new Map();
+    for (const r of await recentRows()) {
+      if (r.screen !== screen || !r.ev || !(r.qty > 0 || r.box > 0)) continue;
+      if (q && !r.name.includes(q)) continue;
+      let e = byEv.get(r.ev);
+      if (!e) {
+        const m = /^(\d{4}-\d{2}-\d{2})\s*(.*)$/.exec(r.name);
+        e = { id: r.ev, date: m ? m[1] : '', title: m ? m[2] : r.name, count: 0, key: r.name };
+        byEv.set(r.ev, e);
+      }
+      e.count++;
+    }
+    return [...byEv.values()].sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0)).slice(0, limit).map(({ key, ...e }) => e);
   }
 
   // 검색형 불러오기: 반출장비 DB의 「일정명」(YYYY-MM-DD 행사명)으로 찾음 → 일정별로 묶어 품목 수 셈
   //  q 없으면 일정명 내림차순(날짜 늦은 순) 최근 limit개, q 있으면 기간 상관없이 행사명에 q가 들어간 일정
   const recentCache = new Map();
-  async function searchSources(screen, q, limit) {
+  async function searchNotion(screen, q, limit) {
     const ck = `${screen}|${q}`;
     const hit = recentCache.get(ck);
     if (hit && Date.now() - hit.at < 30 * 1000) return hit.list;
@@ -139,6 +169,14 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
     recentCache.set(ck, { at: Date.now(), list });
     if (recentCache.size > 200) recentCache.clear();
     return list;
+  }
+
+  async function searchSources(screen, q, limit) {
+    let list = [];
+    try { list = await searchRecent(screen, q, limit); } catch (e) { list = []; }
+    if (list.length >= limit || (!q && list.length)) return list;
+    if (q && list.length) return list;
+    return searchNotion(screen, q, limit);   // 최근 150일에 없으면 예전 기록까지 노션에서 찾음
   }
 
   // 같은 일정에 대한 저장은 한 줄로 세워서 처리(동시에 두 사람이 눌러도 같은 장비가 두 줄 생기지 않게)
@@ -236,7 +274,7 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
   }
 
   // 저장·초기화 뒤: 반출목록 수 캐시를 비우고 알림 (행사 카드의 🔊✅·🎬✅ 표시 갱신용)
-  const changed = () => { srcAt = 0; if (typeof onChange === 'function') { try { onChange(); } catch (e) {} } };
+  const changed = () => { recentAt = 0; loadRecent().catch(() => {}); if (typeof onChange === 'function') { try { onChange(); } catch (e) {} } };
   const after = (fn) => async (...a) => { try { return await fn(...a); } finally { changed(); } };
-  return { getCatalog, listRows, listRowsFor, sourceCounts, searchSources, saveRow: after(saveRow), saveMany: after(saveMany), resetEvent: after(resetEvent), isId: (s) => ID_RE.test(String(s || '')), normId };
+  return { warm: () => loadRecent().catch(() => {}), getCatalog, listRows, listRowsFor, sourceCounts, searchSources, saveRow: after(saveRow), saveMany: after(saveMany), resetEvent: after(resetEvent), isId: (s) => ID_RE.test(String(s || '')), normId };
 };

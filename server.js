@@ -290,6 +290,7 @@ const daySync = require('./days-sync')({
 if (NOTION_WRITE_KEY && process.env.DAY_SYNC !== 'off') daySync.start(Number(process.env.DAY_SYNC_MS) || 60 * 1000);
 // 사전미팅·현장사진 하위 페이지 제목에 파일 개수 표시 (2분마다). 끄려면 FILE_COUNT=off
 fileCount = require('./file-count')({ notionRequest, key: NOTION_WRITE_KEY, sources: [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID], gearCounts: () => gear.sourceCounts() });
+if (NOTION_WRITE_KEY) setTimeout(() => gear.warm(), 3000);   // 불러오기 목록용 최근 반출 줄 미리 읽어 두기
 if (NOTION_WRITE_KEY && process.env.FILE_COUNT !== 'off') fileCount.start(Number(process.env.FILE_COUNT_MS) || 2 * 60 * 1000);
 // 행사 자료 모아 보기 (날별 근무 줄에서도 상위 행사의 파일이 바로 보이게) — 읽기만 함
 const files = require('./files')({ notionRequest, keys: [NOTION_API_KEY, NOTION_WRITE_KEY] });

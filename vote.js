@@ -4,13 +4,14 @@
  * 「🗳️ 투표 선택지」(선택지·투표(관계)·투표자(이름 글자)·득표) 두 DB를 씁니다.
  * 두 DB 모두 쓰기 키(NOTION_WRITE_KEY) 통합이 연결되어 있어야 합니다.
  * - 1인 1표: 같은 투표에서 다른 선택지를 누르면 앞에 고른 표는 자동 취소, 같은 걸 다시 누르면 취소
- * - 마감일이 지나면(그날 밤 12시) 투표를 막고, 결과를 직원 모두에게 알림(멘션 댓글 → 1분 뒤 멘션 지움)
+ * - 마감일이 지나면(그날 밤 12시) 투표를 막고, 결과를 직원 모두에게 알림(멘션 댓글, 멘션은 남겨 둠)
  * - 새 투표를 만들면 직원 모두에게 알림
  * VOTE_NOTIFY=all 이 아니면(테스트 중) 알림은 만든 사람 본인에게만 갑니다.
  */
 const POLLS_DS = process.env.VOTE_POLLS_DS || '42cd2f7f-5131-81db-ac6c-000be7960f21';
 const OPTIONS_DS = process.env.VOTE_OPTIONS_DS || '42cd2f7f-5131-8154-8e06-000bfce434a2';
 const NOTIFY_ALL = process.env.VOTE_NOTIFY === 'all';
+const HIDE_MENTIONS = process.env.VOTE_NOTIFY_HIDE === 'on';
 const CACHE_MS = 10 * 1000;
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const ID_RE = /^[0-9a-f]{32}$/;
@@ -187,7 +188,8 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
       try { c = await notionRequest('POST', '/v1/comments', { parent: { page_id: pageId }, rich_text: rich }, k); key = k; break; }
       catch (e) { if (k === writeKey || !readKey) throw e; }
     }
-    if (c && c.id) setTimeout(() => {
+    // 멘션은 지우지 않음 — 지우면 노션이 아직 안 보낸 푸시가 취소돼 누구는 못 받음 (2026-12-05)
+    if (HIDE_MENTIONS && c && c.id) setTimeout(() => {
       notionRequest('PATCH', `/v1/comments/${c.id}`, { rich_text: [{ type: 'text', text: { content: head } }] }, key, 0, commentVersion)
         .catch((e) => console.error('투표 알림 댓글 수정 실패:', e.code || e.message));
     }, hideMs);

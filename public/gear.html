@@ -549,6 +549,20 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     }
   }
 
+  // 노션 안에 길게 박혀 있으면(임베드 높이를 크게 한 경우) 화면 맨 아래 고정이 휴대폰 화면 밖으로 나감
+  // → 지금 휴대폰 화면에 보이는 부분(노션이 알려 주는 보이는 영역)을 따라가서 그 아래쪽에 팝업을 띄움
+  const EMBED = (() => { try { return window.self !== window.top; } catch { return true; } })();
+  let visArea = null;   // 이 화면(iframe) 안에서 지금 보이는 위·아래 (px)
+  if (EMBED && 'IntersectionObserver' in window) {
+    const probe = el('div'); probe.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:100%;pointer-events:none;visibility:hidden';
+    document.documentElement.style.position = 'relative';
+    document.body.append(probe);
+    const th = Array.from({ length: 101 }, (_, i) => i / 100);
+    const io = new IntersectionObserver((es) => { const r = es[es.length - 1].intersectionRect; visArea = r.height > 0 ? { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY } : null; }, { threshold: th });
+    io.observe(probe);
+    new ResizeObserver(() => { probe.style.height = document.documentElement.scrollHeight + 'px'; }).observe(document.body);
+  }
+
   // ── 품목 고르기 팝업: 아래서 올라오는 목록에서 − / + 로 수량을 정하고 「완료」 → 한꺼번에 추가·저장 ──
   function openPicker(b, typeRow) {
     let list = catalog.filter((g) => b.cats.includes(g.cat) && !(b.skip || []).includes(g.name));
@@ -630,8 +644,18 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     let y0 = null;
     sh.addEventListener('touchstart', (e) => { y0 = ul.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
     sh.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; });
-    document.body.append(bg, sh); document.body.style.overflow = 'hidden';
-    requestAnimationFrame(() => { bg.classList.add('on'); sh.classList.add('on'); });
+    document.body.append(bg, sh);
+    const fitVis = () => {   // 노션 임베드가 휴대폰 화면보다 길면: 보이는 부분 아래쪽에 붙임
+      const docH = document.documentElement.scrollHeight;
+      if (!EMBED || !visArea || window.innerHeight <= (visArea.bottom - visArea.top) + 40) return false;
+      const h = visArea.bottom - visArea.top;
+      bg.style.cssText = `position:absolute;left:0;right:0;top:0;height:${docH}px`;
+      sh.style.position = 'absolute'; sh.style.bottom = 'auto'; sh.style.maxHeight = Math.max(260, h * 0.85) + 'px';
+      sh.style.top = Math.max(visArea.top, visArea.bottom - sh.offsetHeight) + 'px';
+      return true;
+    };
+    if (!fitVis()) document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => { fitVis(); bg.classList.add('on'); sh.classList.add('on'); });
   }
 
   // 영상: 행사명 아래 스크린 사이즈 1~4번 (노션에는 [vscr] 1~4 줄의 NOTE로 저장)

@@ -141,8 +141,10 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
 .pk-it .ctl button{width:38px;height:38px;padding:0;border-radius:50%;font-size:20px;font-weight:700;line-height:1}
 .pk-it .ctl .p{background:#2156a5;border-color:#2156a5;color:#fff}
 .pk-it .ctl button:disabled{opacity:.3}
-.pk-it .ctl span{min-width:30px;text-align:center;font-weight:800;font-size:16px}
-.pk-it .ctl span.z{color:#b8c1cd;font-weight:600}
+.pk-it .ctl .pk-num{width:52px;height:36px;padding:0;text-align:center;font-weight:800;font-size:16px;border:1px solid #dfe5ec;border-radius:8px;background:#f7f9fc;-webkit-appearance:none;appearance:textfield;-moz-appearance:textfield}
+.pk-it .ctl .pk-num::-webkit-outer-spin-button,.pk-it .ctl .pk-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pk-it .ctl .pk-num:focus{outline:2px solid #2156a5;background:#fff}
+.pk-it .ctl .pk-num.z{color:#b8c1cd;font-weight:600}
 .pk-ft{display:flex;gap:8px;padding:10px 12px 12px;border-top:1px solid #dfe5ec}
 .pk-ft .own{flex:0 0 auto;color:#5e6a7e}
 .pk-ft .ok{flex:1;background:#1f7a3d;border-color:#1f7a3d;color:#fff;font-weight:800;padding:12px;font-size:15px}
@@ -625,9 +627,20 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
       for (const [k, label] of KINDS) {
         const ctl = el('div', 'ctl');
         if (label) ctl.append(el('em', null, label));
-        const minus = el('button', 'm', '−'), num = el('span'), plus = el('button', 'p', '+');
+        const minus = el('button', 'm', '−'), plus = el('button', 'p', '+');
+        // 가운데 숫자를 누르면 숫자 키보드로 바로 입력 (케이블 50개처럼 큰 수량)
+        const num = el('input', 'pk-num'); num.type = 'number'; num.inputMode = 'numeric'; num.min = 0; num.setAttribute('aria-label', it.g.name + (label ? ' ' + label : '') + ' 수량');
+        num.addEventListener('focus', () => { setTimeout(() => num.select(), 0); });
+        num.addEventListener('input', () => {
+          let v = Math.max(0, parseInt(num.value, 10) || 0);
+          const mx = maxOf(it, k);
+          if (v > mx) { v = mx; num.value = v; msg.textContent = `⚠️ ${it.g.name}${label ? ' ' + label : ''}: 남은 수량 ${mx}까지만 고를 수 있습니다`; } else msg.textContent = '';
+          it[k] = v; paintAll();
+        });
+        num.addEventListener('blur', () => { num.value = it[k]; });
+        num.addEventListener('keydown', (e) => { if (e.key === 'Enter') num.blur(); });
         minus.setAttribute('aria-label', it.g.name + (label ? ' ' + label : '') + ' 빼기'); plus.setAttribute('aria-label', it.g.name + (label ? ' ' + label : '') + ' 더하기');
-        paints.push(() => { num.textContent = it[k]; num.className = it[k] ? '' : 'z'; minus.disabled = it[k] <= 0; plus.disabled = it[k] >= maxOf(it, k); });
+        paints.push(() => { if (document.activeElement !== num) num.value = it[k]; num.classList.toggle('z', !it[k]); minus.disabled = it[k] <= 0; plus.disabled = it[k] >= maxOf(it, k); });
         minus.addEventListener('click', () => { if (it[k] > 0) { it[k]--; msg.textContent = ''; paintAll(); } });
         plus.addEventListener('click', () => {
           const mx = maxOf(it, k);

@@ -116,6 +116,34 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
 .notify button{flex:1 1 180px;background:#1f7a3d;border-color:#1f7a3d;color:#fff;font-weight:700;padding:11px}
 .notify button.armed{background:#c9a400;border-color:#c9a400}
 .notify small{flex:1 0 100%;font-size:12px;color:#5e6a7e}
+/* 품목 고르기 팝업 (아래서 올라옴) — 테스트(&test=1 · &pick=1)에서만 */
+.pk-bg{position:fixed;inset:0;background:rgba(21,36,59,.45);z-index:50;opacity:0;transition:opacity .18s}
+.pk-bg.on{opacity:1}
+.pk{position:fixed;left:0;right:0;bottom:0;z-index:51;background:#fff;border-radius:16px 16px 0 0;max-height:82vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .22s ease-out;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding-bottom:env(safe-area-inset-bottom)}
+.pk.on{transform:none}
+@media (min-width:641px){.pk{left:50%;right:auto;width:440px;margin-left:-220px}}
+.pk-grip{width:40px;height:5px;border-radius:3px;background:#ccd5e0;margin:8px auto 2px}
+.pk-hd{display:flex;align-items:center;gap:8px;padding:4px 12px 8px}
+.pk-hd b{flex:1;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-hd .x{border:0;background:#eef2f7;border-radius:50%;width:34px;height:34px;padding:0;font-size:17px;color:#5e6a7e}
+.pk-q{margin:0 12px 6px;padding:9px 10px;border:1px solid #ccd5e0;border-radius:9px;font-size:16px;background:#f7f9fc}
+.pk-list{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;padding:0 6px;overscroll-behavior:contain}
+.pk-it{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid #eef1f5}
+.pk-it.sel{background:#fffbe6}
+.pk-it .nm{flex:1;min-width:0;font-weight:700;font-size:15px;word-break:keep-all;overflow-wrap:break-word;line-height:1.3}
+.pk-it .nm small{display:block;font-weight:500;font-size:11px;color:#5e6a7e;margin-top:2px}
+.pk-it .nm small.low{color:#b54708} .pk-it .nm small.none{color:#b42318}
+.pk-it .ctl{display:flex;align-items:center;gap:4px;flex:none}
+.pk-it .ctl button{width:38px;height:38px;padding:0;border-radius:50%;font-size:20px;font-weight:700;line-height:1}
+.pk-it .ctl .p{background:#2156a5;border-color:#2156a5;color:#fff}
+.pk-it .ctl button:disabled{opacity:.3}
+.pk-it .ctl span{min-width:30px;text-align:center;font-weight:800;font-size:16px}
+.pk-it .ctl span.z{color:#b8c1cd;font-weight:600}
+.pk-ft{display:flex;gap:8px;padding:10px 12px 12px;border-top:1px solid #dfe5ec}
+.pk-ft .own{flex:0 0 auto;color:#5e6a7e}
+.pk-ft .ok{flex:1;background:#1f7a3d;border-color:#1f7a3d;color:#fff;font-weight:800;padding:12px;font-size:15px}
+.pk-msg{font-size:12px;color:#b42318;font-weight:700;padding:0 14px;min-height:0}
+@media print{.pk,.pk-bg{display:none!important}}
 @media print{
   .blk.fold table{display:table!important}
   body{background:#fff;padding:0}
@@ -315,6 +343,8 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
   const status = (msg, err) => { const s = $('status'); s.textContent = msg || ''; s.className = err ? 'err' : ''; };
 
   const TEST = new URLSearchParams(location.search).get('test') === '1';   // 테스트: 테스트 DB의 일정 기준
+  // 품목 고르기 팝업: 테스트 화면(&test=1) 또는 주소에 &pick=1 이 있을 때만 (확인 뒤 전체로)
+  const PICK = TEST || new URLSearchParams(location.search).get('pick') === '1';
   async function api(path, opt) {
     const r = await fetch(TEST ? path + (path.includes('?') ? '&' : '?') + 'test=1' : path, opt);
     let d = null; try { d = await r.json(); } catch {}
@@ -514,6 +544,87 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     }
   }
 
+  // ── 품목 고르기 팝업: 아래서 올라오는 목록에서 − / + 로 수량을 정하고 「완료」 → 한꺼번에 추가·저장 ──
+  function openPicker(b, typeRow) {
+    let list = catalog.filter((g) => b.cats.includes(g.cat) && !(b.skip || []).includes(g.name));
+    if (b.order) list = list.map((g, i) => [g, i]).sort((x, y) => (b.order(x[0]) - b.order(y[0])) || (x[1] - y[1])).map((x) => x[0]);
+    const mineOf = (g) => rows.find((x) => x.gear === g.id && blockOfRow(x) === b);
+    const items = list.map((g) => { const r = mineOf(g); return { g, r, start: r ? (r.qty || 0) : 0, n: r ? (r.qty || 0) : 0 }; });
+    const bg = el('div', 'pk-bg'), sh = el('div', 'pk');
+    sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', b.t + ' 품목 고르기');
+    const hd = el('div', 'pk-hd'), x = el('button', 'x', '✕'); x.setAttribute('aria-label', '닫기');
+    hd.append(el('b', null, b.t), x);
+    const q = el('input', 'pk-q'); q.type = 'search'; q.placeholder = '🔍 품목 찾기'; q.autocomplete = 'off';
+    const msg = el('div', 'pk-msg');
+    const ul = el('div', 'pk-list');
+    const ft = el('div', 'pk-ft'), own = el('button', 'own', '✏️ 직접 입력'), ok = el('button', 'ok', '완료');
+    ft.append(own, ok);
+    sh.append(el('div', 'pk-grip'), hd, q, msg, ul, ft);
+    const maxOf = (it) => { const a = availFor(it.r || { gear: it.g.id, qty: 0 }); return a ? Math.max(a.avail, it.r ? (it.r.saved || 0) : 0) : 999; };
+    const paintOk = () => {
+      const ch = items.filter((it) => it.n !== it.start).length;
+      ok.textContent = ch ? `완료 · ${ch}개 품목` : '완료';
+    };
+    for (const it of items) {
+      const row = el('div', 'pk-it'), nm = el('div', 'nm'), ctl = el('div', 'ctl');
+      nm.append(it.g.name);
+      const a = availFor(it.r || { gear: it.g.id, qty: 0 });
+      let sub = null;
+      if (a) {
+        sub = el('small');
+        if (a.stock === 1 && a.other > 0) { sub.textContent = '⛔ ' + a.uses.map((u) => u.t).join(', ') + ' 사용 중'; sub.className = 'none'; }
+        else { sub.textContent = `남음 ${a.avail} / 보유 ${a.stock}`; sub.className = a.avail <= 0 ? 'none' : a.avail <= Math.ceil(a.stock * 0.2) ? 'low' : ''; }
+        nm.append(sub);
+      }
+      const minus = el('button', 'm', '−'), num = el('span'), plus = el('button', 'p', '+');
+      minus.setAttribute('aria-label', it.g.name + ' 빼기'); plus.setAttribute('aria-label', it.g.name + ' 더하기');
+      const paint = () => {
+        num.textContent = it.n; num.className = it.n ? '' : 'z';
+        minus.disabled = it.n <= 0; plus.disabled = it.n >= maxOf(it);
+        row.classList.toggle('sel', it.n > 0); paintOk();
+      };
+      minus.addEventListener('click', () => { if (it.n > 0) { it.n--; msg.textContent = ''; paint(); } });
+      plus.addEventListener('click', () => {
+        if (it.n >= maxOf(it)) { msg.textContent = `⚠️ ${it.g.name}: ${STOCK_MSG}`; return; }
+        it.n++; msg.textContent = ''; paint();
+      });
+      ctl.append(minus, num, plus); row.append(nm, ctl); ul.append(row);
+      it.row = row; paint();
+    }
+    if (!items.length) ul.append(el('div', 'pk-it', '고를 품목이 없습니다. 「직접 입력」을 눌러 주세요.'));
+    q.addEventListener('input', () => {
+      const t = q.value.trim().toLowerCase().replace(/\s/g, '');
+      for (const it of items) it.row.hidden = !!t && !it.g.name.toLowerCase().replace(/\s/g, '').includes(t);
+    });
+    const close = () => {
+      bg.classList.remove('on'); sh.classList.remove('on'); document.body.style.overflow = '';
+      setTimeout(() => { bg.remove(); sh.remove(); }, 230);
+    };
+    bg.addEventListener('click', close); x.addEventListener('click', close);
+    own.addEventListener('click', () => { close(); setTimeout(typeRow, 240); });
+    ok.addEventListener('click', () => {
+      const changed = [];
+      for (const it of items) {
+        if (it.n === it.start) continue;
+        let r = it.r;
+        if (!r) { r = { key: ++seq, gear: it.g.id, block: b.k, text: '', qty: 0, checked: false, note: '' }; rows.push(r); }
+        r.qty = it.n; changed.push(r);
+      }
+      close();
+      if (!changed.length) return;
+      folded[b.k] = false;
+      render();
+      for (const r of changed) if (r._tr) queueSave(r, r._tr);
+      status(`${changed.length}개 품목 저장 중…`);
+    });
+    // 아래로 끌어 내리면 닫기
+    let y0 = null;
+    sh.addEventListener('touchstart', (e) => { y0 = ul.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    sh.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) close(); y0 = null; });
+    document.body.append(bg, sh); document.body.style.overflow = 'hidden';
+    requestAnimationFrame(() => { bg.classList.add('on'); sh.classList.add('on'); });
+  }
+
   // 영상: 행사명 아래 스크린 사이즈 1~4번 (노션에는 [vscr] 1~4 줄의 NOTE로 저장)
   function renderScreens() {
     const box = $('scr'); box.textContent = '';
@@ -579,10 +690,11 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
         if (!b.fixed || b.add) {
           const add = el('button', 'add', '+ 추가');
           add.disabled = !eventId;
-          add.addEventListener('click', () => {
+          const typeRow = () => {
             const r = { key: ++seq, gear: null, block: b.k, text: '', qty: 0, checked: false, note: '' }; rows.push(r);
             const tr = rowEl(r, b, false); tb.append(tr); tr.querySelector('input').focus();
-          });
+          };
+          add.addEventListener('click', () => { if (PICK && !b.fixed) openPicker(b, typeRow); else typeRow(); });
           box.append(add);
         }
         if (!eventId) box.querySelectorAll('input').forEach((i) => { i.disabled = true; });

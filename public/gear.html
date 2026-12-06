@@ -573,20 +573,24 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
       if (a) {
         sub = el('small');
         if (a.stock === 1 && a.other > 0) { sub.textContent = '⛔ ' + a.uses.map((u) => u.t).join(', ') + ' 사용 중'; sub.className = 'none'; }
-        else { sub.textContent = `남음 ${a.avail} / 보유 ${a.stock}`; sub.className = a.avail <= 0 ? 'none' : a.avail <= Math.ceil(a.stock * 0.2) ? 'low' : ''; }
+        else it.live = true;
         nm.append(sub);
       }
       const minus = el('button', 'm', '−'), num = el('span'), plus = el('button', 'p', '+');
       minus.setAttribute('aria-label', it.g.name + ' 빼기'); plus.setAttribute('aria-label', it.g.name + ' 더하기');
       const paint = () => {
         num.textContent = it.n; num.className = it.n ? '' : 'z';
+        if (it.live) {   // 남음 = 고를 수 있는 수량 − 지금 고른 수량
+          const left = Math.max(0, maxOf(it) - it.n);
+          sub.textContent = `남음 ${left} / 보유 ${a.stock}`; sub.className = left <= 0 ? 'none' : left <= Math.ceil(a.stock * 0.2) ? 'low' : '';
+        }
         minus.disabled = it.n <= 0; plus.disabled = it.n >= maxOf(it);
         row.classList.toggle('sel', it.n > 0); paintOk();
       };
       minus.addEventListener('click', () => { if (it.n > 0) { it.n--; msg.textContent = ''; paint(); } });
       plus.addEventListener('click', () => {
         if (it.n >= maxOf(it)) { msg.textContent = `⚠️ ${it.g.name}: ${STOCK_MSG}`; return; }
-        it.n++; msg.textContent = ''; paint();
+        it.n++; msg.textContent = it.n >= maxOf(it) && maxOf(it) < 999 ? `${it.g.name}: 남은 수량을 다 골랐습니다` : ''; paint();
       });
       ctl.append(minus, num, plus); row.append(nm, ctl); ul.append(row);
       it.row = row; paint();

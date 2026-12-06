@@ -349,8 +349,8 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
   const status = (msg, err) => { const s = $('status'); s.textContent = msg || ''; s.className = err ? 'err' : ''; };
 
   const TEST = new URLSearchParams(location.search).get('test') === '1';   // 테스트: 테스트 DB의 일정 기준
-  // 품목 고르기 팝업: 테스트 화면(&test=1) 또는 주소에 &pick=1 이 있을 때만 (확인 뒤 전체로)
-  const PICK = TEST || new URLSearchParams(location.search).get('pick') === '1';
+  // 품목 고르기 팝업: 모든 화면에 적용 (2026-12-06). 예전 목록 방식이 필요하면 주소에 &pick=0
+  const PICK = new URLSearchParams(location.search).get('pick') !== '0';
   async function api(path, opt) {
     const r = await fetch(TEST ? path + (path.includes('?') ? '&' : '?') + 'test=1' : path, opt);
     let d = null; try { d = await r.json(); } catch {}

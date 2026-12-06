@@ -246,7 +246,7 @@ details.closedlist>summary{font-size:15px;font-weight:700;color:#56637a;padding:
         const mine = me && o.voters.includes(me), win = p.closed && n > 0 && n === max;
         return `<button class="opt ${mine ? 'mine' : ''} ${win ? 'win' : ''}" data-opt="${o.id}" ${p.closed ? 'disabled' : ''}>
           <span class="fill" style="width:${pct}%"></span>
-          <span class="row"><span class="name">${mine ? '✅ ' : ''}${esc(o.title)}</span><span class="cnt">${n}표${total ? ` · ${pct}%` : ''}</span></span>
+          <span class="row"><span class="name">${win ? '🏆 ' : ''}${mine ? '✅ ' : ''}${esc(o.title)}</span><span class="cnt">${n}표${total ? ` · ${pct}%` : ''}</span></span>
           ${n ? `<div class="who">${o.voters.map(esc).join(', ')}</div>` : ''}
         </button>`;
       }).join('')}

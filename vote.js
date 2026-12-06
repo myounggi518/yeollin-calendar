@@ -296,7 +296,7 @@ module.exports = function createVote({ notionRequest, writeKey, readKey, staff, 
         const winners = top ? ranked.filter((o) => o.voterIds.length === top).map((o) => o.title) : [];
         const lines = ranked.slice(0, 5).map((o) => `${o.title} ${o.voterIds.length}표`).join(' · ');
         const head = total
-          ? `🗳️ 투표 마감: ${p.title} · 집계 ${lines} · 총 ${total}명 참여`
+          ? `🗳️ 투표 마감: ${p.title} → 🏆 ${winners.join(', ')} (${top}표) · 결과 ${lines} · 총 ${total}명 참여`
           : `🗳️ 투표 마감: ${p.title} · 참여한 사람이 없습니다`;
         try {
           const to = p.notifyTo.length ? pick(p.notifyTo) : notifyStaff;   // 처음 고른 사람에게 (예전 투표는 모두)

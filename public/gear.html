@@ -55,7 +55,9 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
 #evname[hidden],#ttl[hidden]{display:none}
 .bar .sum{margin-left:0;white-space:nowrap}
 .blk h2{cursor:pointer;user-select:none}
-.blk h2 .cnt{margin-left:auto;font-size:12px;color:#1f7a3d;font-weight:700}
+.blk h2 .cnt{margin-left:auto;font-size:12px;color:#b54708;font-weight:700;white-space:nowrap}
+.blk h2 .cnt.all{color:#1f7a3d}
+.blk h2 .cnt.all::before{content:'✅ '}
 .blk h2 .arr{font-size:11px;color:#5e6a7e;transition:transform .15s}
 .blk.fold h2 .arr{transform:rotate(-90deg)}
 .blk.fold table,.blk.fold .add{display:none}
@@ -133,7 +135,9 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
 .pk-it .nm{flex:1;min-width:0;font-weight:700;font-size:15px;word-break:keep-all;overflow-wrap:break-word;line-height:1.3}
 .pk-it .nm small{display:block;font-weight:500;font-size:11px;color:#5e6a7e;margin-top:2px}
 .pk-it .nm small.low{color:#b54708} .pk-it .nm small.none{color:#b42318}
-.pk-it .ctl{display:flex;align-items:center;gap:4px;flex:none}
+.pk-it .ctls{display:flex;flex-direction:column;gap:4px;flex:none}
+.pk-it .ctl{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:none}
+.pk-it .ctl em{font-style:normal;font-size:11px;font-weight:700;color:#5e6a7e;min-width:26px;text-align:right}
 .pk-it .ctl button{width:38px;height:38px;padding:0;border-radius:50%;font-size:20px;font-weight:700;line-height:1}
 .pk-it .ctl .p{background:#2156a5;border-color:#2156a5;color:#fff}
 .pk-it .ctl button:disabled{opacity:.3}
@@ -205,7 +209,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     [ { k: 'main', t: 'MAIN SPEAKER + AMP', cats: ['메인', '앰프'], pick: 1 },
       { k: 'mon', t: 'Mon SPEAKER', cats: ['모니터'], pick: 1 },
       { k: 'spk', t: '스피커선', cats: ['스피커선'], fixed: 1 },
-      { k: 'con', t: 'Console · local · DSP · stage BOX · 광케이블', cats: ['콘솔'], pick: 1, skip: ['VI3000 no.2', 'M32 no.2'] },   // no.1·no.2는 하나로 (12/5, 기준 재고표 이름에 맞춤)
+      { k: 'con', t: '콘솔 및 부가장비', cats: ['콘솔'], pick: 1, skip: ['VI3000 no.2', 'M32 no.2'] },   // no.1·no.2는 하나로 (12/5, 기준 재고표 이름에 맞춤)
       { k: 'wl', t: '무선 마이크', cats: ['무선'], pick: 1 } ],
     [ { k: 'mic', t: '유선 마이크 + D.I box', cats: ['마이크', 'DI'], pick: 1 },
       { k: 'iem', t: '인이어', cats: ['인이어'], pick: 1 },
@@ -511,7 +515,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     };
     hints.push(paintHint);
     const chk = el('input'); chk.type = 'checkbox'; chk.checked = !!r.checked; chk.title = '챙김';
-    chk.addEventListener('change', () => { r.checked = chk.checked; queueSave(r, tr); });
+    chk.addEventListener('change', () => { r.checked = chk.checked; queueSave(r, tr); updateSum(); });
     const note = el('input', 'note'); note.value = r.note || ''; note.placeholder = '';
     note.addEventListener('input', () => { r.note = note.value; queueSave(r, tr); });
     const tq = el('td', 'q'); tq.append(qty);
@@ -568,7 +572,9 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     let list = catalog.filter((g) => b.cats.includes(g.cat) && !(b.skip || []).includes(g.name));
     if (b.order) list = list.map((g, i) => [g, i]).sort((x, y) => (b.order(x[0]) - b.order(y[0])) || (x[1] - y[1])).map((x) => x[0]);
     const mineOf = (g) => rows.find((x) => x.gear === g.id && blockOfRow(x) === b);
-    const items = list.map((g) => { const r = mineOf(g); return { g, r, start: r ? (r.qty || 0) : 0, n: r ? (r.qty || 0) : 0 }; });
+    // LED처럼 판·박스를 따로 적는 칸은 두 줄(판 / 박스)로 고름
+    const KINDS = b.box ? [['n', '판', 'qty'], ['nb', '박스', 'box']] : [['n', null, 'qty']];
+    const items = list.map((g) => { const r = mineOf(g); return { g, r, sn: r ? (r.qty || 0) : 0, n: r ? (r.qty || 0) : 0, snb: r ? (r.box || 0) : 0, nb: r ? (r.box || 0) : 0 }; });
     const bg = el('div', 'pk-bg'), sh = el('div', 'pk');
     sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', b.t + ' 품목 고르기');
     const hd = el('div', 'pk-hd'), x = el('button', 'x', '✕'); x.setAttribute('aria-label', '닫기');
@@ -579,15 +585,21 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     const ft = el('div', 'pk-ft'), own = el('button', 'own', '✏️ 직접 입력'), ok = el('button', 'ok', '완료');
     ft.append(own, ok);
     sh.append(el('div', 'pk-grip'), hd, q, msg, ul, ft);
-    const maxOf = (it) => { const a = availFor(it.r || { gear: it.g.id, qty: 0 }); return a ? Math.max(a.avail, it.r ? (it.r.saved || 0) : 0) : 999; };
+    const availOf = (it) => availFor(it.r || { gear: it.g.id, qty: 0 });
+    const maxOf = (it, k) => {
+      const a = availOf(it);
+      if (k === 'nb') return a && a.boxStock != null ? Math.max(a.boxAvail, it.r ? (it.r.savedBox || 0) : 0) : 999;
+      return a ? Math.max(a.avail, it.r ? (it.r.saved || 0) : 0) : 999;
+    };
+    const changedOf = (it) => it.n !== it.sn || it.nb !== it.snb;
     const paintOk = () => {
-      const ch = items.filter((it) => it.n !== it.start).length;
+      const ch = items.filter(changedOf).length;
       ok.textContent = ch ? `완료 · ${ch}개 품목` : '완료';
     };
     for (const it of items) {
-      const row = el('div', 'pk-it'), nm = el('div', 'nm'), ctl = el('div', 'ctl');
+      const row = el('div', 'pk-it'), nm = el('div', 'nm'), ctls = el('div', 'ctls');
       nm.append(it.g.name);
-      const a = availFor(it.r || { gear: it.g.id, qty: 0 });
+      const a = availOf(it);
       let sub = null;
       if (a) {
         sub = el('small');
@@ -595,24 +607,37 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
         else it.live = true;
         nm.append(sub);
       }
-      const minus = el('button', 'm', '−'), num = el('span'), plus = el('button', 'p', '+');
-      minus.setAttribute('aria-label', it.g.name + ' 빼기'); plus.setAttribute('aria-label', it.g.name + ' 더하기');
-      const paint = () => {
-        num.textContent = it.n; num.className = it.n ? '' : 'z';
+      const paints = [];
+      const paintAll = () => {
+        paints.forEach((f) => f());
         if (it.live) {   // 남음 = 고를 수 있는 수량 − 지금 고른 수량
-          const left = Math.max(0, maxOf(it) - it.n);
-          sub.textContent = `남음 ${left} / 보유 ${a.stock}`; sub.className = left <= 0 ? 'none' : left <= Math.ceil(a.stock * 0.2) ? 'low' : '';
+          const left = Math.max(0, maxOf(it, 'n') - it.n);
+          if (a.boxStock != null) {
+            const lb = Math.max(0, maxOf(it, 'nb') - it.nb);
+            sub.textContent = `남음 판 ${left}/${a.stock} · 박스 ${lb}/${a.boxStock}`;
+            sub.className = left <= 0 || lb <= 0 ? 'none' : '';
+          } else {
+            sub.textContent = `남음 ${left} / 보유 ${a.stock}`; sub.className = left <= 0 ? 'none' : left <= Math.ceil(a.stock * 0.2) ? 'low' : '';
+          }
         }
-        minus.disabled = it.n <= 0; plus.disabled = it.n >= maxOf(it);
-        row.classList.toggle('sel', it.n > 0); paintOk();
+        row.classList.toggle('sel', it.n > 0 || it.nb > 0); paintOk();
       };
-      minus.addEventListener('click', () => { if (it.n > 0) { it.n--; msg.textContent = ''; paint(); } });
-      plus.addEventListener('click', () => {
-        if (it.n >= maxOf(it)) { msg.textContent = `⚠️ ${it.g.name}: ${STOCK_MSG}`; return; }
-        it.n++; msg.textContent = it.n >= maxOf(it) && maxOf(it) < 999 ? `${it.g.name}: 남은 수량을 다 골랐습니다` : ''; paint();
-      });
-      ctl.append(minus, num, plus); row.append(nm, ctl); ul.append(row);
-      it.row = row; paint();
+      for (const [k, label] of KINDS) {
+        const ctl = el('div', 'ctl');
+        if (label) ctl.append(el('em', null, label));
+        const minus = el('button', 'm', '−'), num = el('span'), plus = el('button', 'p', '+');
+        minus.setAttribute('aria-label', it.g.name + (label ? ' ' + label : '') + ' 빼기'); plus.setAttribute('aria-label', it.g.name + (label ? ' ' + label : '') + ' 더하기');
+        paints.push(() => { num.textContent = it[k]; num.className = it[k] ? '' : 'z'; minus.disabled = it[k] <= 0; plus.disabled = it[k] >= maxOf(it, k); });
+        minus.addEventListener('click', () => { if (it[k] > 0) { it[k]--; msg.textContent = ''; paintAll(); } });
+        plus.addEventListener('click', () => {
+          const mx = maxOf(it, k);
+          if (it[k] >= mx) { msg.textContent = `⚠️ ${it.g.name}: ${STOCK_MSG}`; return; }
+          it[k]++; msg.textContent = it[k] >= mx && mx < 999 ? `${it.g.name}${label ? ' ' + label : ''}: 남은 수량을 다 골랐습니다` : ''; paintAll();
+        });
+        ctl.append(minus, num, plus); ctls.append(ctl);
+      }
+      row.append(nm, ctls); ul.append(row);
+      it.row = row; paintAll();
     }
     if (!items.length) ul.append(el('div', 'pk-it', '고를 품목이 없습니다. 「직접 입력」을 눌러 주세요.'));
     q.addEventListener('input', () => {
@@ -628,10 +653,10 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     ok.addEventListener('click', () => {
       const changed = [];
       for (const it of items) {
-        if (it.n === it.start) continue;
+        if (!changedOf(it)) continue;
         let r = it.r;
-        if (!r) { r = { key: ++seq, gear: it.g.id, block: b.k, text: '', qty: 0, checked: false, note: '' }; rows.push(r); }
-        r.qty = it.n; changed.push(r);
+        if (!r) { r = { key: ++seq, gear: it.g.id, block: b.k, text: '', qty: 0, box: 0, checked: false, note: '' }; rows.push(r); }
+        r.qty = it.n; if (b.box) r.box = it.nb; changed.push(r);
       }
       close();
       if (!changed.length) return;
@@ -709,7 +734,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
         const thead = el('thead'); thead.append(hr);
         const tb = el('tbody'); tbl.append(thead, tb); box.append(tbl);
         let mine = rows.filter((r) => blockOfRow(r) === b);
-        if (b.fixed) {
+        if (b.fixed && !PICK) {
           let list = catalog.filter((g) => b.cats.includes(g.cat) && !(b.skip || []).includes(g.name));
           if (b.order) list = list.map((g, i) => [g, i]).sort((x, y) => (b.order(x[0]) - b.order(y[0])) || (x[1] - y[1])).map((x) => x[0]);
           for (const g of list) {
@@ -720,14 +745,18 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
           for (const r of mine.filter((x) => !list.some((g) => g.id === x.gear))) tb.append(rowEl(r, b, false));
         }
         if (!b.fixed) for (const r of mine) tb.append(rowEl(r, b, false));
-        if (!b.fixed || b.add) {
+        else if (PICK) {   // 고르기 화면: 목록형 칸도 넣은 품목만 보임 (순서는 목록 순서)
+          const ord = (r) => { const g = byId[r.gear]; return g && b.order ? b.order(g) : 9999; };
+          for (const r of mine.slice().sort((x, y) => ord(x) - ord(y))) tb.append(rowEl(r, b, !!r.gear));
+        }
+        if (!b.fixed || b.add || PICK) {
           const add = el('button', 'add', '+ 추가');
           add.disabled = !eventId;
           const typeRow = () => {
             const r = { key: ++seq, gear: null, block: b.k, text: '', qty: 0, checked: false, note: '' }; rows.push(r);
             const tr = rowEl(r, b, false); tb.append(tr); tr.querySelector('input').focus();
           };
-          add.addEventListener('click', () => { if (PICK && !b.fixed) openPicker(b, typeRow); else typeRow(); });
+          add.addEventListener('click', () => { if (PICK) openPicker(b, typeRow); else typeRow(); });
           box.append(add);
         }
         if (!eventId) box.querySelectorAll('input').forEach((i) => { i.disabled = true; });
@@ -745,8 +774,10 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     const used = rows.filter((r) => has(r) && blockOfRow(r));   // 이 화면(음향/영상) 칸에 속한 줄만
     document.querySelectorAll('.blk').forEach((box) => {
       const b = BLOCKS.find((x) => x.k === box.dataset.k);
-      const n = used.filter((r) => blockOfRow(r) === b).length;
-      box.querySelector('.cnt').textContent = n ? n + '종' : '';
+      const mineU = used.filter((r) => blockOfRow(r) === b), n = mineU.length, c = mineU.filter((r) => r.checked).length;
+      const cnt = box.querySelector('.cnt');
+      cnt.textContent = n ? `챙김 ${c}/${n}` : '';
+      cnt.classList.toggle('all', n > 0 && c === n);
     });
     const done = used.filter((r) => r.checked).length;
     $('sum').textContent = eventId && used.length ? `챙김 ${done} / ${used.length}종` : '';

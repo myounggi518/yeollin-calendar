@@ -61,7 +61,7 @@ const ALIAS = {
   'MKE2(beige)': 'mke2 베이지', 'MKE2(BK)': 'mke2 블랙', 'SM58': 'SM58 (S 포함)',
   'BETA98 H/C(WL)': 'BETA98 H/C (무선용)',
 };
-const CACHE_MS = 10 * 60 * 1000;
+const CACHE_MS = 5 * 60 * 1000;   // 5분 지나면 뒤에서 새로 읽음 (기다리지 않음)
 // 「📋 반출목록 기준 재고표」 (열린기획 장비리스트 맨 아래) — 반출목록 수량 제한의 기준 (명기님 결정 2026-12-05)
 //  - 표 제목(###) = 반출목록 칸, 줄 = 품목(반출목록 이름 그대로). 품목·순서는 반출목록 쪽(코드)이 정하고 이 표는 「수량」만 읽음
 //  - 재고현황에 같은 이름이 있는 품목(🔗 자동) = 재고현황 수량을 그대로 쓰고, 이 표의 숫자도 서버가 맞춰 고침
@@ -125,6 +125,16 @@ function parseTable(rows, setOnly, prefix) {
   return out;
 }
 
+// 동시에 n개씩만 실행 (노션 요청 한도 지키면서 빠르게)
+async function pool(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); }
+  }));
+  return out;
+}
+const PAR = 4;
+
 module.exports = function createStock({ notionRequest, keys, AppError }) {
   const plain = (arr) => (arr || []).map((x) => x.plain_text).join('');
   async function children(id, key) {
@@ -140,35 +150,39 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
   // 페이지 → [{ head: 표 위 제목, rows: [[칸...]] }]
   async function readPage(pk, key) {
     const blocks = await children(PAGES[pk], key);
-    const tables = []; let head = '';
     const tableRows = async (b) => (await children(b.id, key)).filter((x) => x.type === 'table_row').map((x) => x.table_row.cells.map(plain));
+    // 표 목록(순서·제목)을 먼저 정하고, 표 안의 줄은 동시에 읽음
+    const jobs = []; let head = '';
     for (const b of blocks) {
       if (/^heading_[123]$/.test(b.type)) {
         head = plain(b[b.type].rich_text);
-        if (NESTED.has(pk) && b.has_children) {   // 토글 제목 안의 표
-          let sub = head;
-          for (const c of await children(b.id, key)) {
-            if (c.type === 'paragraph') { const t = plain(c.paragraph.rich_text).trim(); if (t) sub = t; continue; }
-            if (c.type === 'table') tables.push({ head: sub, rows: await tableRows(c) });
-          }
-        }
+        if (NESTED.has(pk) && b.has_children) jobs.push({ nested: b, head });   // 토글 제목 안의 표
         continue;
       }
-      if (b.type !== 'table') continue;
-      tables.push({ head, rows: await tableRows(b) });
+      if (b.type === 'table') jobs.push({ table: b, head });
     }
-    return tables;
+    const parts = await pool(jobs, PAR, async (j) => {
+      if (j.table) return [{ head: j.head, rows: await tableRows(j.table) }];
+      const list = []; let sub = j.head;
+      for (const c of await children(j.nested.id, key)) {
+        if (c.type === 'paragraph') { const t = plain(c.paragraph.rich_text).trim(); if (t) sub = t; continue; }
+        if (c.type === 'table') list.push({ head: sub, table: c });
+      }
+      return pool(list, PAR, async (x) => ({ head: x.head, rows: await tableRows(x.table) }));
+    });
+    return parts.flat();
   }
   // 기준 재고표 → [{ head, rows: [[칸...]], ids: [줄 블록 id] }] (첫 줄 = 머리글)
   async function readBase(key) {
-    const tables = []; let head = '';
+    const jobs = []; let head = '';
     for (const b of await children(BASE_PAGE, key)) {
       if (/^heading_[123]$/.test(b.type)) { head = plain(b[b.type].rich_text).trim(); continue; }
-      if (b.type !== 'table') continue;
-      const rs = (await children(b.id, key)).filter((x) => x.type === 'table_row');
-      tables.push({ head, rows: rs.map((x) => x.table_row.cells.map(plain)), ids: rs.map((x) => x.id) });
+      if (b.type === 'table') jobs.push({ head, b });
     }
-    return tables;
+    return pool(jobs, PAR, async ({ head, b }) => {
+      const rs = (await children(b.id, key)).filter((x) => x.type === 'table_row');
+      return { head, rows: rs.map((x) => x.table_row.cells.map(plain)), ids: rs.map((x) => x.id) };
+    });
   }
   // 🔗 자동 품목: 재고현황 수량이 기준 재고표 숫자와 다르면 표 칸을 고쳐 둠 (보기용 — 실패해도 제한은 재고현황 값으로 걸림)
   let syncing = false;
@@ -192,21 +206,36 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
     for (const key of keys.filter(Boolean)) {
       try {
         const res = {};
-        for (const pk of Object.keys(PAGES)) res[pk] = await readPage(pk, key);
-        try { res.base = await readBase(key); } catch (e) { console.error('기준 재고표 읽기 실패(재고현황만 사용):', e.code || e.message); res.base = null; }
+        const pks = Object.keys(PAGES);
+        const [pages, base] = await Promise.all([
+          pool(pks, 3, (pk) => readPage(pk, key)),
+          readBase(key).catch((e) => { console.error('기준 재고표 읽기 실패(재고현황만 사용):', e.code || e.message); return null; }),
+        ]);
+        pks.forEach((pk, i) => { res[pk] = pages[i]; });
+        res.base = base;
         return res;
       } catch (e) { lastErr = e; }
     }
     throw lastErr || new AppError('NOTION_ERROR');
   }
   let data = null, at = 0, inflight = null;
-  async function tables(fresh) {
-    if (!fresh && data && Date.now() - at < CACHE_MS) return data;
+  function refresh() {
     if (inflight) return inflight;
-    inflight = readAll().then((d) => { data = d; at = Date.now(); return d; })
-      .catch((e) => { if (data) return data; throw e; })   // 노션 오류 땐 직전 값 사용
+    const t0 = Date.now();
+    inflight = readAll().then((d) => { data = d; at = Date.now(); console.log(`재고표 새로 읽음 ${((at - t0) / 1000).toFixed(1)}초`); return d; })
+      .catch((e) => { console.error('재고표 읽기 실패(직전 값 사용):', e.code || e.message); if (data) return data; throw e; })
       .finally(() => { inflight = null; });
     return inflight;
+  }
+  // 기억한 값이 있으면 오래됐어도 바로 돌려주고(기다리지 않음), 뒤에서 새로 읽음
+  async function tables(fresh) {
+    if (data && !fresh) { if (Date.now() - at >= CACHE_MS) refresh().catch(() => {}); return data; }
+    return refresh();
+  }
+  // 서버가 켜질 때와 몇 분마다 미리 읽어 두기 → 누구도 노션 읽기를 기다리지 않음
+  function start(ms) {
+    setTimeout(() => refresh().catch(() => {}), 2000);
+    setInterval(() => refresh().catch(() => {}), ms);
   }
 
   // 분류별로 쓸 표들을 합친 { 정규화이름: {qty, box?} } (캐시)
@@ -335,5 +364,5 @@ module.exports = function createStock({ notionRequest, keys, AppError }) {
     return out;
   }
 
-  return { limits, tables, _parseTable: parseTable, _cellNum: cellNum };
+  return { limits, tables, start, _parseTable: parseTable, _cellNum: cellNum };
 };

@@ -33,6 +33,10 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
   let catalog = null, catalogAt = 0, catalogInflight = null;
   async function getCatalog() {
     if (catalog && Date.now() - catalogAt < CATALOG_CACHE_MS) return catalog;
+    if (catalog) { loadCatalog().catch(() => {}); return catalog; }   // 오래된 목록은 바로 쓰고 뒤에서 새로 읽음
+    return loadCatalog();
+  }
+  function loadCatalog() {
     if (catalogInflight) return catalogInflight;
     catalogInflight = (async () => {
       const rows = await queryAll(CATALOG_DS, { sorts: [{ timestamp: 'created_time', direction: 'ascending' }] });
@@ -276,5 +280,5 @@ module.exports = function createGear({ notionRequest, key, AppError, onChange })
   // 저장·초기화 뒤: 반출목록 수 캐시를 비우고 알림 (행사 카드의 🔊✅·🎬✅ 표시 갱신용)
   const changed = () => { recentAt = 0; loadRecent().catch(() => {}); if (typeof onChange === 'function') { try { onChange(); } catch (e) {} } };
   const after = (fn) => async (...a) => { try { return await fn(...a); } finally { changed(); } };
-  return { warm: () => loadRecent().catch(() => {}), getCatalog, listRows, listRowsFor, sourceCounts, searchSources, saveRow: after(saveRow), saveMany: after(saveMany), resetEvent: after(resetEvent), isId: (s) => ID_RE.test(String(s || '')), normId };
+  return { warm: () => { loadRecent().catch(() => {}); loadCatalog().catch(() => {}); }, getCatalog, listRows, listRowsFor, sourceCounts, searchSources, saveRow: after(saveRow), saveMany: after(saveMany), resetEvent: after(resetEvent), isId: (s) => ID_RE.test(String(s || '')), normId };
 };

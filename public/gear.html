@@ -399,11 +399,14 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
     status('목록 불러오는 중…');
     try {
       stockData = null;
-      const [d] = await Promise.all([api('/api/gear?event=' + id), loadStockData(id)]);
+      // 목록은 오는 대로 바로 그리고, 남음 숫자는 따로 와서 채움 (기다리지 않음)
+      const st = loadStockData(id).then(() => { if (eventId === id && stockData) hints.forEach((f) => f()); });
+      const d = await api('/api/gear?event=' + id);
       if (eventId !== id) return;
       rows = d.rows.map((r) => ({ ...r, key: ++seq, saved: r.qty, savedBox: r.box }));
       render();
       status('입력하면 바로 노션에 저장됩니다. 수량을 0으로 지우면 그 줄은 빠집니다.');
+      await st;
     } catch (e) { status(e.message, true); }
   }
 

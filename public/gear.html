@@ -142,7 +142,9 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
 .pk-ft{display:flex;gap:8px;padding:10px 12px 12px;border-top:1px solid #dfe5ec}
 .pk-ft .own{flex:0 0 auto;color:#5e6a7e}
 .pk-ft .ok{flex:1;background:#1f7a3d;border-color:#1f7a3d;color:#fff;font-weight:800;padding:12px;font-size:15px}
-.pk-msg{font-size:12px;color:#b42318;font-weight:700;padding:0 14px;min-height:0}
+.pk-msg{flex:none;font-size:12px;color:#b42318;font-weight:700;padding:0 14px 6px;line-height:1.4}
+.pk-msg:empty{display:none}
+.pk-hd,.pk-q,.pk-ft,.pk-grip{flex:none}
 @media print{.pk,.pk-bg{display:none!important}}
 @media print{
   .blk.fold table{display:table!important}

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<title>정비 일정</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#1f2937;background:#fff;-webkit-text-size-adjust:100%;
+  --team:#d9730d;--team-bg:#fdf1e6}
+body.video{--team:#7c3aed;--team-bg:#f3edfd}
+*{box-sizing:border-box}
+body{margin:0;padding:10px 12px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+.bar h1{font-size:16px;margin:0;font-weight:800}
+.legend{display:flex;gap:14px;font-size:12px;color:#6b7280;align-items:center}
+.legend i{display:inline-block;width:14px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.legend .lm{background:#fff;border:2px solid var(--team)}
+.legend .lc{background:#eef0f3;border:1px dashed #c8ccd3}
+.nav{margin-left:auto;display:flex;gap:6px;align-items:center}
+.nav button{font:inherit;font-size:13px;border:1px solid #d6dae0;background:#fff;border-radius:7px;padding:4px 10px;cursor:pointer}
+.nav b{font-size:15px;min-width:92px;text-align:center}
+#status{font-size:12px;color:#9ca3af}
+#status.err{color:#b42318}
+/* 2주 보드 */
+.board{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
+.col{flex:0 0 212px;background:#f7f8fa;border-radius:10px;padding:8px;min-height:120px}
+.col h3{margin:0 0 8px;font-size:13px;font-weight:700;color:#374151;white-space:nowrap}
+.col.today{background:#eef4ff;box-shadow:inset 0 0 0 2px #3b6fd8}
+.col.today h3{color:#1d4ed8}
+.col.sat h3 .w{color:#2563eb}.col.sun h3 .w{color:#dc2626}
+/* 정비 카드: 진하게, 누르면 노션에서 열림 */
+a.m{display:block;text-decoration:none;color:#111827;background:#fff;border:2px solid var(--team);border-left-width:6px;border-radius:8px;padding:7px 9px;margin:0 0 7px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+a.m:hover{background:var(--team-bg)}
+a.m .t{font-weight:800;font-size:14px;line-height:1.35}
+a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:#eef0f3;color:#374151}
+.chip.done{background:#e5e7eb;color:#6b7280;text-decoration:line-through}
+.chip.plan{background:#dbeafe;color:#1d4ed8}
+/* 회사일정: 흐리게, 누를 수 없음 */
+.c{background:#eef0f3;border:1px dashed #c8ccd3;border-radius:8px;padding:6px 8px;margin:0 0 6px;color:#6b7280;opacity:.72;cursor:default;user-select:none;pointer-events:none}
+.c .t{font-weight:600;font-size:13px;line-height:1.35;color:#4b5563}
+.c .s{font-size:11.5px;line-height:1.45;margin-top:2px}
+.c.off{opacity:.5}
+.c .cat{font-size:10.5px;padding:0 5px;border-radius:3px;background:#e2e5ea;color:#6b7280;margin-left:4px;font-weight:500}
+/* 월간 달력 */
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #e5e7eb;border-left:1px solid #e5e7eb}
+.month .h{font-size:12px;font-weight:700;text-align:center;padding:5px 0;background:#f9fafb;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb}
+.month .h.sat{color:#2563eb}.month .h.sun{color:#dc2626}
+.cell{min-height:110px;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:4px;overflow:hidden}
+.cell.out{background:#fafafa}.cell.out .dn{color:#c0c4cc}
+.cell.today{background:#f3f7ff}
+.cell .dn{font-size:12px;font-weight:700;margin:0 0 3px;color:#374151}
+.cell.today .dn{color:#fff;background:#3b6fd8;border-radius:10px;display:inline-block;padding:0 6px}
+.cell .dn.sat{color:#2563eb}.cell .dn.sun{color:#dc2626}
+.cell a.m{padding:3px 6px;margin:0 0 3px;border-width:1.5px;border-left-width:4px;border-radius:5px;box-shadow:none}
+.cell a.m .t{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .c{padding:1px 5px;margin:0 0 2px;border-radius:4px}
+.cell .c .t{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .c .s{display:none}
+.empty{font-size:12px;color:#c0c4cc}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1 id="title">정비 일정</h1>
+  <div class="legend"><span><i class="lm"></i>정비 (누르면 노션에서 열림)</span><span><i class="lc"></i>회사일정 (참고용 · 수정 불가)</span></div>
+  <div class="nav" id="nav" hidden><button id="prev">◀</button><b id="ym"></b><button id="next">▶</button><button id="now">오늘</button></div>
+  <span id="status">불러오는 중…</span>
+</div>
+<div id="view"></div>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const qp = new URLSearchParams(location.search);
+  const team = qp.get('team') === 'video' ? 'video' : 'sound';
+  const mode = qp.get('view') === 'month' ? 'month' : 'board';
+  document.body.classList.add(team);
+  const KST = 9 * 3600e3;
+  const todayStr = () => new Date(Date.now() + KST).toISOString().slice(0, 10);
+  const add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const wd = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+  const W = '일월화수목금토', NUM = '①②③④⑤⑥⑦';
+  const md = (d) => { const [, m, x] = d.split('-').map(Number); return `${m}/${x}`; };
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const status = (m, err) => { const s = $('status'); s.textContent = m || ''; s.className = err ? 'err' : ''; };
+  let month = todayStr().slice(0, 7);
+
+  const onDay = (list, d) => list.filter((e) => e.start <= d && e.end >= d);
+  const sortCo = (a, b) => (a.off - b.off) || ((b.end > b.start) - (a.end > a.start)) || String(a.time).localeCompare(String(b.time)) || a.title.localeCompare(b.title, 'ko');
+  const span = (e) => (e.end > e.start ? ` <span class="chip">${md(e.start)}~${md(e.end)}</span>` : '');
+  const mCard = (e) => `<a class="m" href="${esc(e.url)}" target="_blank" rel="noopener" title="${esc(e.title)}${e.memo ? '\n' + esc(e.memo) : ''}">
+      <div class="t">🔧 ${esc(e.title)}</div>
+      <div class="s">${e.state ? `<span class="chip ${e.state === '완료' ? 'done' : 'plan'}">${esc(e.state)}</span>` : ''}${e.cat && e.cat !== '정비' ? `<span class="chip">${esc(e.cat)}</span>` : ''}${e.people ? `<span class="chip">👤 ${esc(e.people)}</span>` : ''}${span(e)}</div></a>`;
+  const cCard = (e) => {
+    const sub = [e.time && `🕘 ${e.time}`, e.place && `📍 ${e.place}`, e.cars && `🚚 ${e.cars}`].filter(Boolean).join(' · ');
+    return `<div class="c${e.off ? ' off' : ''}" aria-disabled="true">
+      <div class="t">${esc(e.title)}${e.cat ? `<span class="cat">${esc(e.cat)}</span>` : ''}</div>
+      ${e.workers ? `<div class="s">👷 ${esc(e.workers)}</div>` : ''}${sub ? `<div class="s">${esc(sub)}</div>` : ''}</div>`;
+  };
+
+  function renderBoard(d) {
+    const t = todayStr();
+    let html = '<div class="board">';
+    for (let i = 0; i < 14; i++) {
+      const day = add(t, i), w = wd(day);
+      const label = `${i < 7 ? '1주' : '2주'} ${NUM[i % 7]} ${i === 0 ? '오늘 ' : i === 1 ? '내일 ' : ''}${md(day)}<span class="w">(${W[w]})</span>`;
+      const ms = onDay(d.maint, day), cs = onDay(d.company, day).sort(sortCo);
+      html += `<div class="col${i === 0 ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}"><h3>${label}</h3>${ms.map(mCard).join('')}${cs.map(cCard).join('')}${!ms.length && !cs.length ? '<div class="empty">일정 없음</div>' : ''}</div>`;
+    }
+    $('view').innerHTML = html + '</div>';
+  }
+  function gridRange() {
+    const first = month + '-01';
+    const start = add(first, -((wd(first) + 6) % 7));   // 월요일 시작
+    const [y, m] = month.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const end = add(last, (7 - wd(last)) % 7);
+    return { start, end };
+  }
+  function renderMonth(d) {
+    const t = todayStr(), { start, end } = gridRange();
+    let html = '<div class="month">' + ['월', '화', '수', '목', '금', '토', '일'].map((x, i) => `<div class="h${i === 5 ? ' sat' : i === 6 ? ' sun' : ''}">${x}</div>`).join('');
+    for (let day = start; day <= end; day = add(day, 1)) {
+      const w = wd(day), ms = onDay(d.maint, day), cs = onDay(d.company, day).sort(sortCo);
+      html += `<div class="cell${day.slice(0, 7) !== month ? ' out' : ''}${day === t ? ' today' : ''}"><div class="dn${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}">${Number(day.slice(8))}</div>${ms.map(mCard).join('')}${cs.map(cCard).join('')}</div>`;
+    }
+    $('view').innerHTML = html + '</div>';
+    const [y, m] = month.split('-').map(Number);
+    $('ym').textContent = `${y}년 ${m}월`;
+  }
+
+  async function load() {
+    const t = todayStr();
+    const r = mode === 'board' ? { start: t, end: add(t, 13) } : gridRange();
+    status('불러오는 중…');
+    try {
+      const res = await fetch(`/api/maint?team=${team}&from=${r.start}&to=${r.end}`, { cache: 'no-store' });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d && d.error || '불러오지 못했습니다.');
+      $('title').textContent = `${d.teamName === '음향' ? '🔊' : '🎬'} ${d.teamName} 정비 · ${mode === 'board' ? '2주 보기' : '월간 달력'}`;
+      mode === 'board' ? renderBoard(d) : renderMonth(d);
+      status(`${new Date(Date.now() + KST).toISOString().slice(11, 16)} 기준`);
+    } catch (e) { status(e.message || '불러오지 못했습니다.', true); }
+  }
+  if (mode === 'month') {
+    $('nav').hidden = false;
+    const shift = (n) => { const [y, m] = month.split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1 + n, 1)); month = dt.toISOString().slice(0, 7); load(); };
+    $('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1);
+    $('now').onclick = () => { month = todayStr().slice(0, 7); load(); };
+  }
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 2 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

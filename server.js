@@ -48,6 +48,7 @@ const DAYS_HTML = fs.readFileSync(path.join(__dirname, 'public', 'days.html'));
 const ALERT_HTML = fs.readFileSync(path.join(__dirname, 'public', 'alert.html'));
 const FILES_HTML = fs.readFileSync(path.join(__dirname, 'public', 'files.html'));
 const VOTE_HTML = fs.readFileSync(path.join(__dirname, 'public', 'vote.html'));
+const MAINT_HTML = fs.readFileSync(path.join(__dirname, 'public', 'maint.html'));
 const HOLIDAY_PNG = fs.readFileSync(path.join(__dirname, 'public', 'holiday-red.png'));
 
 // ── 공통 도구 ───────────────────────────────────────────────────────
@@ -291,12 +292,13 @@ const daySync = require('./days-sync')({
   onChange: () => cacheStore.clear(),
 });
 if (NOTION_WRITE_KEY && process.env.DAY_SYNC !== 'off') daySync.start(Number(process.env.DAY_SYNC_MS) || 60 * 1000);
-// 정비일정현황: 여러 날 정비를 2주 보드용 날별 카드로 나누기 (1분마다). 끄려면 MAINT_SYNC=off
+const maintView = require('./maint-view')({ notionRequest, readKey: NOTION_API_KEY, writeKey: NOTION_WRITE_KEY, companyDs: DATA_SOURCE_ID, AppError });
+// (예전) 정비 날별 카드 나누기 — 정비 전용 화면(/maint)으로 바뀌어 기본은 꺼짐. 켜려면 MAINT_SYNC=on
 const maintSync = require('./maint-sync')({
   notionRequest, key: NOTION_WRITE_KEY,
   sources: (process.env.MAINT_SOURCES || '424d2f7f-5131-8191-b822-000bf86fdc30,424d2f7f-5131-81a8-b089-000b5418da90').split(',').map((s) => s.trim()).filter(Boolean),
 });
-if (NOTION_WRITE_KEY && process.env.MAINT_SYNC !== 'off') maintSync.start(Number(process.env.MAINT_SYNC_MS) || 60 * 1000);
+if (NOTION_WRITE_KEY && process.env.MAINT_SYNC === 'on') maintSync.start(Number(process.env.MAINT_SYNC_MS) || 60 * 1000);
 // 사전미팅·현장사진 하위 페이지 제목에 파일 개수 표시 (2분마다). 끄려면 FILE_COUNT=off
 fileCount = require('./file-count')({ notionRequest, key: NOTION_WRITE_KEY, sources: [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID], gearCounts: () => gear.sourceCounts() });
 if (NOTION_WRITE_KEY) setTimeout(() => gear.warm(), 3000);   // 불러오기 목록용 최근 반출 줄·장비 목록 미리 읽어 두기
@@ -681,6 +683,19 @@ async function handle(req, res) {
     return res.end(HOLIDAY_PNG);
   }
   // ── 🗳️ 투표 게시판 ──
+  // ── 정비 전용 화면 (정비일정현황 임베드): 회사일정은 흐리게·읽기만, 정비는 노션으로 열기 ──
+  if (req.method === 'GET' && ['/maint', '/maint.html'].includes(url.pathname)) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(MAINT_HTML);
+  }
+  if (req.method === 'GET' && url.pathname === '/api/maint') {
+    if (limited(`maint:${ip}`, 60, 60 * 1000)) return sendError(res, 'TOO_MANY');
+    const team = String(url.searchParams.get('team') || ''), from = String(url.searchParams.get('from') || ''), to = String(url.searchParams.get('to') || '');
+    const okDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    if (!okDate(from) || !okDate(to) || to < from || (Date.parse(to) - Date.parse(from)) > 80 * 864e5) return sendError(res, 'BAD_REQUEST');
+    try { return sendJson(res, 200, await maintView.load(team, from, to)); }
+    catch (e) { if (!(e instanceof AppError)) console.error('정비 화면:', e); return sendError(res, e instanceof AppError ? e.code : 'NOTION_ERROR'); }
+  }
   if (req.method === 'GET' && ['/vote', '/vote.html'].includes(url.pathname)) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(VOTE_HTML);

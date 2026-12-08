@@ -48,6 +48,7 @@ const DAYS_HTML = fs.readFileSync(path.join(__dirname, 'public', 'days.html'));
 const ALERT_HTML = fs.readFileSync(path.join(__dirname, 'public', 'alert.html'));
 const FILES_HTML = fs.readFileSync(path.join(__dirname, 'public', 'files.html'));
 const VOTE_HTML = fs.readFileSync(path.join(__dirname, 'public', 'vote.html'));
+const HOLIDAY_PNG = fs.readFileSync(path.join(__dirname, 'public', 'holiday-red.png'));
 
 // ── 공통 도구 ───────────────────────────────────────────────────────
 class AppError extends Error { constructor(code) { super(code); this.code = code; } }
@@ -399,6 +400,13 @@ async function notifyGear(ev, screen, name, count, test, hide) {
     throw e;
   }
 }
+// ── 휴무 카드 빨간 띠 (10분마다) ──
+const holiday = require('./holiday')({
+  notionRequest, writeKey: NOTION_WRITE_KEY, dataSourceId: DATA_SOURCE_ID,
+  baseUrl: (process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || 'https://yeollin-calendar.onrender.com').replace(/\/$/, ''),
+});
+if (NOTION_WRITE_KEY && process.env.HOLIDAY_COVER !== 'off') holiday.start(Number(process.env.HOLIDAY_COVER_MS) || 10 * 60 * 1000);
+
 // ── 🗳️ 투표 게시판 ──
 const vote = require('./vote')({
   notionRequest, writeKey: NOTION_WRITE_KEY, readKey: NOTION_API_KEY, staff: NOTIFY_STAFF, AppError,
@@ -662,6 +670,10 @@ async function handle(req, res) {
     }
   }
 
+  if (req.method === 'GET' && url.pathname === '/holiday-red.png') {
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' });
+    return res.end(HOLIDAY_PNG);
+  }
   // ── 🗳️ 투표 게시판 ──
   if (req.method === 'GET' && ['/vote', '/vote.html'].includes(url.pathname)) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });

@@ -58,7 +58,8 @@ module.exports = function createMaintView({ notionRequest, readKey, writeKey, co
       if (!d || !d.start) continue;
       const start = toKst(d.start), end = d.end ? toKst(d.end) : start;
       if (end < from || start > to) continue;
-      if ((pr['날별 근무'] && (pr['날별 근무'].relation || []).length) > 0) continue;   // 날별 줄이 있는 행사는 날별 줄로 보여 줌
+      const kids = ['근무 (상위 행사)에 관계됨', '날별 근무'].some((k) => pr[k] && (pr[k].relation || []).length > 0);
+      if (kids) continue;   // 날별 줄이 있는 행사는 날별 줄로 보여 줌
       const title = text(pr['일정명 / Tasks']) || '제목 없음';
       out.push({
         title, start, end: end < start ? start : end,

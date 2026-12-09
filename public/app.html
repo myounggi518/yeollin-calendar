@@ -576,7 +576,7 @@ function parseBody(text){const c=(String(text).split('<content>')[1]||'').split(
   return{pages,blocks,hasGray:gi>=0}}
 function drawPosts(b){$('#v-posts').innerHTML=b.blocks.length?b.blocks.map(x=>{const m=x.match(/^<b>([^<]*)<\/b>([\s\S]*)$/);return m?`<div class="post"><b>${esc(m[1])}</b>${esc(strip(m[2]))}</div>`:`<div class="post">${esc(strip(x))}</div>`}).join(''):'<div class="empty">아직 게시물이 없어요</div>';
 }
-async function openView(ev){viewing=ev;const id=pid(ev.url);
+async function openView(ev){viewing=ev;const id=pid(ev.par||ev.url);// 장기행사 날별 줄이면 상위 행사 기준
   $('#v-t').textContent=ev.t;$('#v-sub').textContent=`${lbl(ev.s)}${ev.e!==ev.s?' ~ '+lbl(ev.e):''}${ev.p?' · '+ev.p:''}`;
   $('#v-gear').innerHTML=id?`<a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/gear?event=${id}" target="_blank" rel="noopener">🔊 음향 반출목록</a><a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/vgear?event=${id}" target="_blank" rel="noopener">🎬 영상 반출목록</a>`:'';
   $('#v-name').value=myName();$('#v-up').hidden=true;$('#v-old').hidden=true;$('#sh-v').classList.add('on');
@@ -839,7 +839,7 @@ let mcp=null,live=false;
 const pid=u=>(String(u).match(/[0-9a-f]{32}/)||[''])[0];
 const arr=v=>Array.isArray(v)?v:(typeof v==='string'&&v.trim().startsWith('[')?(()=>{try{return JSON.parse(v)}catch(_){return[v]}})():(v?[String(v)]:[]));
 const day10=v=>v?String(v).slice(0,10):'';
-function fromRow(r,i){const s=day10(r['date:날짜:start']);return{id:i,url:r.url||'',t:String(r[TK]||''),s,e:day10(r['date:날짜:end'])||s,w:arr(r['근무자']),p:String(r['장소']||''),c:arr(r['이용 차량']),k:String(r['업무속성']||''),g:String(r['구분']||''),h:String(r['출근시간']||''),d:String(r['설명']||'')}}
+function fromRow(r,i){const s=day10(r['date:날짜:start']);return{id:i,url:r.url||'',t:String(r[TK]||''),s,e:day10(r['date:날짜:end'])||s,w:arr(r['근무자']),p:String(r['장소']||''),c:arr(r['이용 차량']),k:String(r['업무속성']||''),g:String(r['구분']||''),h:String(r['출근시간']||''),d:String(r['설명']||''),par:arr(r['상위 행사'])[0]||''}}
 // 시트 닫기: 「닫기」 버튼이나 바깥 어두운 곳을 누르면 닫힘
 document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b){const s=b.closest('.sheet-bg');if(s)s.classList.remove('on');return}
   if(e.target.classList&&e.target.classList.contains('sheet-bg'))e.target.classList.remove('on')});
@@ -869,7 +869,7 @@ function why(err,write){const c=err&&err.code;
   if(c==='held_export'&&err.message)return err.message;
   return '노션 연결이 안 돼요 ('+(c||'알 수 없음')+')'}
 function setStatus(t){$('#status').textContent=t}
-const FP=[TK,'날짜','근무자','장소','이용 차량','업무속성','구분','출근시간','설명'];
+const FP=[TK,'날짜','근무자','장소','이용 차량','업무속성','구분','출근시간','설명','상위 행사'];
 const loadedM=new Set();
 const dFilter=(op,v,useEnd)=>({type:'property',property:'날짜',propertyType:'date',operator:op,value:{type:'exact',value:v},...(useEnd?{use_end:true}:{})});
 async function rowsQ(filters){const res=await mcp.callTool(SRV,'notion-query-data-sources',{data:{mode:'rows',data_source_url:DS,limit:100,filter_properties:FP,filter:{type:'group',operator:'and',filters}}},{cache:false});

@@ -61,6 +61,14 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
 .cell .c .t{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cell .c .s{display:none}
 .empty{font-size:12px;color:#c0c4cc}
+/* 칸마다 + 추가 */
+.addb{display:block;width:100%;font:inherit;font-size:13px;color:#6b7280;background:transparent;border:1px dashed #cfd4db;border-radius:8px;padding:5px 0;margin:0 0 8px;cursor:pointer}
+.addb:hover{color:var(--team);border-color:var(--team);background:#fff}
+.addf{background:#fff;border:2px solid var(--team);border-radius:8px;padding:6px;margin:0 0 8px}
+.addf input{width:100%;font:inherit;font-size:14px;border:1px solid #d6dae0;border-radius:6px;padding:5px 7px}
+.addf .r{display:flex;gap:6px;margin-top:6px}
+.addf button{flex:1;font:inherit;font-size:13px;border:1px solid #d6dae0;background:#fff;border-radius:6px;padding:4px 0;cursor:pointer}
+.addf button.ok{background:var(--team);border-color:var(--team);color:#fff;font-weight:700}
 </style>
 </head>
 <body>
@@ -109,7 +117,7 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
       const day = add(t, i), w = wd(day);
       const label = `${i < 7 ? '1주' : '2주'} ${NUM[i % 7]} ${i === 0 ? '오늘 ' : i === 1 ? '내일 ' : ''}${md(day)}<span class="w">(${W[w]})</span>`;
       const ms = onDay(d.maint, day), cs = onDay(d.company, day).sort(sortCo);
-      html += `<div class="col${i === 0 ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}"><h3>${label}</h3>${ms.map(mCard).join('')}${cs.map(cCard).join('')}${!ms.length && !cs.length ? '<div class="empty">일정 없음</div>' : ''}</div>`;
+      html += `<div class="col${i === 0 ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}"><h3>${label}</h3>${ms.map(mCard).join('')}<div class="addw" data-day="${day}"><button class="addb" type="button">+ 추가</button></div>${cs.map(cCard).join('')}</div>`;
     }
     $('view').innerHTML = html + '</div>';
   }
@@ -133,6 +141,31 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
     $('ym').textContent = `${y}년 ${m}월`;
   }
 
+  // + 추가: 정비명만 적으면 그 날짜로 바로 만들어짐 (자세한 내용은 카드를 눌러 노션에서)
+  let adding = false;
+  $('view').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.addb'); if (!b) return;
+    const w = b.parentElement, day = w.dataset.day;
+    adding = true;
+    w.innerHTML = `<div class="addf"><input maxlength="100" placeholder="${md(day)} 정비명 입력"><div class="r"><button type="button" class="no">취소</button><button type="button" class="ok">저장</button></div></div>`;
+    const inp = w.querySelector('input'); inp.focus();
+    const close = () => { adding = false; w.innerHTML = '<button class="addb" type="button">+ 추가</button>'; };
+    const save = async () => {
+      const title = inp.value.trim(); if (!title) { inp.focus(); return; }
+      w.querySelectorAll('button,input').forEach((x) => { x.disabled = true; });
+      status('저장 중…');
+      try {
+        const res = await fetch('/api/maint/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team, date: day, title }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d && d.error || '저장하지 못했습니다.');
+        adding = false; load();
+      } catch (e) { status(e.message || '저장하지 못했습니다.', true); w.querySelectorAll('button,input').forEach((x) => { x.disabled = false; }); }
+    };
+    w.querySelector('.ok').onclick = save;
+    w.querySelector('.no').onclick = close;
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) save(); if (e.key === 'Escape') close(); });
+  });
+
   async function load() {
     const t = todayStr();
     const r = mode === 'board' ? { start: t, end: add(t, 13) } : gridRange();
@@ -153,7 +186,7 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
     $('now').onclick = () => { month = todayStr().slice(0, 7); load(); };
   }
   load();
-  setInterval(() => { if (!document.hidden) load(); }, 2 * 60 * 1000);
+  setInterval(() => { if (!document.hidden && !adding) load(); }, 2 * 60 * 1000);
 })();
 </script>
 </body>

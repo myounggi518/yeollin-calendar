@@ -696,6 +696,16 @@ async function handle(req, res) {
     try { return sendJson(res, 200, await maintView.load(team, from, to)); }
     catch (e) { if (!(e instanceof AppError)) console.error('정비 화면:', e); return sendError(res, e instanceof AppError ? e.code : 'NOTION_ERROR'); }
   }
+  if (req.method === 'POST' && url.pathname === '/api/maint/add') {
+    if (limited(`maintadd:${ip}`, 20, 60 * 1000)) return sendError(res, 'TOO_MANY');
+    try {
+      const body = (await readJson(req, 8 * 1024)) || {};
+      const team = String(body.team || ''), date = String(body.date || ''), title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+      const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title || Math.abs(Date.parse(date) - Date.parse(today)) > 400 * 864e5) return sendError(res, 'BAD_REQUEST');
+      return sendJson(res, 200, await maintView.add(team, date, title));
+    } catch (e) { if (!(e instanceof AppError)) console.error('정비 추가:', e); return sendError(res, e instanceof AppError ? e.code : 'NOTION_ERROR'); }
+  }
   if (req.method === 'GET' && ['/vote', '/vote.html'].includes(url.pathname)) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(VOTE_HTML);

@@ -100,5 +100,19 @@ module.exports = function createMaintView({ notionRequest, readKey, writeKey, co
     if (cache.size > 50) cache.delete(cache.keys().next().value);
     return data;
   }
-  return { load, TEAMS };
+  // 2주 보기 칸의 「+ 추가」: 정비명과 날짜만 넣어 새 정비 일정을 만듦
+  async function add(team, date, title) {
+    if (!TEAMS[team]) throw new AppError('BAD_REQUEST');
+    if (!writeKey) throw new AppError('NOT_CONFIGURED');
+    const p = await notionRequest('POST', '/v1/pages', {
+      parent: { type: 'data_source_id', data_source_id: TEAMS[team].ds },
+      properties: {
+        '정비명': { title: [{ text: { content: title } }] },
+        '날짜': { date: { start: date } },
+      },
+    }, writeKey);
+    for (const k of [...cache.keys()]) if (k.startsWith(team + ':')) cache.delete(k);
+    return { id: p.id, url: p.url };
+  }
+  return { load, add, TEAMS };
 };

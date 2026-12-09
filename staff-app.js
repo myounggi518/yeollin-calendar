@@ -287,6 +287,10 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
   const KIND = { doc: { re: /사전미팅|자료/, title: '사전미팅및자료파일 첨부' }, photo: { re: /현장사진|사진/, title: '행사현장사진' } };
   async function subPage(eventId, kind, make) {
     const info = await pageInfo(eventId); if (info.ds !== WORK_DS) deny();
+    // 장기행사의 날별 근무 줄이면 상위 행사로 (자료·사진은 행사 한 곳에 모음)
+    const rel = info.page.properties && info.page.properties['상위 행사'];
+    const parent = rel && rel.type === 'relation' && rel.relation && rel.relation[0] && rel.relation[0].id;
+    if (parent) eventId = nid(parent);
     const kids = await children(eventId);
     const hit = kids.find((b) => b.type === 'child_page' && KIND[kind].re.test(b.child_page.title || ''));
     if (hit) return nid(hit.id);

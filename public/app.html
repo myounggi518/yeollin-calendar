@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>열린기획</title>
+<link rel="manifest" href="/app/manifest.json"><link rel="apple-touch-icon" href="/app/icon.png"><link rel="icon" href="/app/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="열린기획"><meta name="theme-color" content="#1d1c1a">
+<meta name="claude:search" content="회사 직원용 모바일 앱 화면 시안입니다. 오늘·내일 근무배치, 주간·월간 일정, 공지와 긴급안건, 차량·장비·자료실을 아래쪽 탭으로 오가며 봅니다. 휴대폰 앱처럼 생긴 카드형 화면이며 공용 비밀번호로 들어갑니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 현장 작업자가 한 손으로 보는 업무 앱, 짧고 단단하게
+   IDEA: 현장 작업지시서 — 큰 시간, 사람 이름표, 차량 번호표
+   PICTURE: 오늘 근무 카드가 첫 화면 대부분을 차지
+   COLOUR and TYPE: 흰 바탕+먹색, 노션 구역색(주황 근무·파랑 일정·빨강 긴급·보라 관리), Pretendard
+   LAYOUT: 휴대폰 폭 한 열, 하단 탭 4개 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#121212);--card:light-dark(#fff,#1d1d1d);--ink:light-dark(#191919,#ececec);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e6e4df,#2c2c2c);--or:#e8590c;--bl:#1c6fd1;--rd:#d6336c;--pu:#7048e8;--gr:#2b8a3e;--chip:light-dark(#f1efe9,#2a2a2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
+.app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:88px;position:relative}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:16px 16px 6px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--or);display:grid;place-items:center;color:#fff;font-weight:800}
+.top h1{font-size:18px;margin:0;font-weight:800}
+.top small{display:block;color:var(--mute);font-size:13px}
+.demo{margin:6px 16px 0;font-size:13px;color:var(--mute);background:var(--chip);border-radius:8px;padding:6px 10px}
+</style>
+<header class="top">
+  <div class="logo">열</div>
+  <div><h1>열린기획</h1><small id="today-lbl"></small></div>
+</header>
+<p class="demo" id="status">노션에서 불러오는 중…</p>
+
+<style>
+.view{display:none;padding:8px 16px}.view.on{display:block}
+.sec{margin:18px 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sec h2{margin:0;font-size:20px;font-weight:800}
+.sec .tag{font-size:13px;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;white-space:nowrap}
+.job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 12px}
+.job .t{font-size:17px;font-weight:800;line-height:1.2;white-space:nowrap}
+.job .t small{display:block;font-size:12px;font-weight:500;color:var(--mute);white-space:normal}
+.job h3{margin:0;font-size:17px;line-height:1.35}
+.job .meta{grid-column:2;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px}
+.job .note{grid-column:2;font-size:14px;background:var(--chip);border-radius:8px;padding:6px 8px;white-space:pre-line}
+.chips{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:14px;padding:3px 9px;border-radius:999px;background:var(--chip);font-weight:600;white-space:nowrap}
+.chip.warn{background:#ffe3e3;color:#c92a2a}
+.car{font-size:13px;padding:2px 7px;border:1.5px solid var(--ink);border-radius:5px;font-weight:700;white-space:nowrap}
+.btns{grid-column:2;display:flex;gap:16px;flex-wrap:wrap}.edit{justify-self:start;border:0;background:none;color:var(--bl);font-weight:700;font-size:14px;padding:6px 0;min-height:36px}
+.off{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;font-weight:800;color:#c92a2a;background:#fff0f0;border:1.5px solid #ffa8a8;border-left:5px solid #e03131;border-radius:10px;padding:8px 10px;margin:8px 0 2px}.off .chip{background:#e03131;color:#fff}
+.empty{color:var(--mute);font-size:15px;padding:14px;text-align:center;background:var(--card);border:1px dashed var(--line);border-radius:14px}
+.note-row{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+.note-row b{display:block;font-size:16px}.note-row span{font-size:13px;color:var(--mute)}
+</style>
+<main id="v-home" class="view on">
+  <div class="sec"><h2 id="h-today">오늘 근무</h2><span class="tag" style="background:var(--or)">오늘</span></div>
+  <div id="today"></div>
+  <div class="sec"><h2 id="h-tom">내일 근무</h2><span class="tag" style="background:var(--rd)">내일</span></div>
+  <div id="tom"></div>
+  <div class="sec"><h2>긴급안건 · 최신 공지</h2></div>
+  <div id="home-notes"></div>
+</main>
+
+<style>
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px;margin:10px 0}
+.seg button{flex:1;border:0;background:none;border-radius:9px;min-height:40px;font-weight:700;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.week{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;margin:0 -16px;padding-inline:16px;scroll-padding-inline:16px}
+.day{flex:0 0 82%;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.day h3{margin:0 0 6px;font-size:18px}.day.today h3{color:var(--bl)}
+.mini{border-top:1px solid var(--line);padding:8px 0}
+.mini b{display:block;font-size:15px;line-height:1.35}
+.mini .chips{margin-top:4px}
+.wk-nav{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
+.wk-nav button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;flex:1;font-weight:700}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 -8px}
+.cal .w{font-size:12px;color:var(--mute);padding:4px 0;background:var(--card);text-align:center;font-weight:700}
+.cal button{border:0;background:var(--card);min-height:92px;padding:2px 1px 3px;display:flex;flex-direction:column;align-items:stretch;gap:1px;text-align:left;border-radius:0}
+.cal button>span{font-size:12px;font-weight:700;padding:1px 3px}
+.cal button.td>span{background:var(--bl);color:#fff;border-radius:999px;align-self:flex-start;min-width:20px;text-align:center}
+.cal button.sel{box-shadow:inset 0 0 0 2px var(--bl)}
+.cal b{display:block;font-size:10px;line-height:1.3;font-weight:600;color:#fff;border-radius:3px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.cal b.offb{background:#e03131;color:#fff}
+.cal em{font-style:normal;font-size:10px;color:var(--mute);padding-left:2px}
+.cal .blank{background:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);margin:8px 0 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.sun{color:var(--rd)}
+</style>
+<main id="v-cal" class="view">
+  <button class="add" id="ev-open" style="background:var(--bl)">+ 새 일정 추가</button>
+  <div class="seg" id="cal-seg"><button class="on" data-m="w">주간</button><button data-m="m" id="cal-mbtn">이번 달 달력</button></div>
+  <div id="cal-w"><div class="week" id="week"></div>
+    <div class="wk-nav"><button id="wk-prev">◀ 앞날</button><button id="wk-next">다음날 ▶</button></div></div>
+  <div id="cal-m" hidden><div class="cal" id="month"></div><div class="legend" id="legend"></div><div class="sec"><h2 id="m-day"></h2></div><div id="m-list"></div></div>
+</main>
+
+<style>
+.add{width:100%;min-height:50px;border:0;border-radius:12px;background:var(--rd);color:#fff;font-weight:800;font-size:16px;margin:6px 0}
+.urg{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--rd);border-radius:12px;padding:12px 14px;margin:8px 0}
+.urg b{font-size:16px}.urg p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.kind{font-size:12px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;color:#fff;background:var(--rd)}
+</style>
+<main id="v-note" class="view">
+  <div class="sec"><h2>🚨 긴급안건</h2></div>
+  <button class="add" id="urg-open">+ 긴급안건 올리기</button>
+  <div id="urg-list"></div>
+  <div class="sec"><h2>📢 공지사항</h2></div>
+  <button class="add" id="nt-open" style="background:var(--bl)">+ 새 공지 쓰기</button>
+  <div id="note-list"></div>
+</main>
+
+<style>
+.vcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.vcard .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.vcard h3{margin:0;font-size:17px}.plate{font-size:14px;font-weight:800;border:2px solid var(--ink);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.vcard dl{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:3px 8px;margin:10px 0 0;font-size:14px}
+.vcard dt{color:var(--mute)}.vcard dd{margin:0}
+.dd{font-weight:800}.dd.soon{color:#c92a2a}
+.call{display:inline-block;margin-top:10px;background:var(--gr);color:#fff;text-decoration:none;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px}
+.eq{display:flex;align-items:center;gap:12px;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0}
+.eq .n{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;flex:none}
+.eq b{display:block}.eq span{font-size:13px;color:var(--mute)}
+.file{display:flex;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0;text-decoration:none}
+.file span{font-size:13px;color:var(--mute);white-space:nowrap}
+</style>
+<main id="v-mng" class="view">
+  <div class="seg" id="mng-seg"><button class="on" data-m="car">차량</button><button data-m="eq">장비</button><button data-m="ros">근무표</button><button data-m="file">자료실</button></div>
+  <div id="mng-car"></div><div id="mng-eq" hidden></div><div id="mng-ros" hidden></div><div id="mng-file" hidden></div>
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.tabs div{display:flex;width:100%;max-width:480px}
+.tabs button{flex:1;border:0;background:none;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--mute)}
+.tabs button em{font-style:normal;font-size:22px;line-height:1;filter:grayscale(1);opacity:.6}
+.tabs button.on{color:var(--ink)}.tabs button.on em{filter:none;opacity:1}
+</style>
+<nav class="tabs"><div>
+  <button class="on" data-v="home"><em>🏠</em>홈</button>
+  <button data-v="cal"><em>📅</em>일정</button>
+  <button data-v="note"><em>📢</em>공지</button>
+  <button data-v="mng"><em>🗂️</em>관리</button>
+</div></nav>
+
+<style>
+.sheet-bg{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet-bg.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet h3{margin:0 0 4px;font-size:19px}.sheet p{margin:0 0 12px;color:var(--mute);font-size:14px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;min-height:44px;padding:0 14px;font-weight:700}
+.pick button.on{background:var(--or);border-color:var(--or);color:#fff}
+.row2{display:flex;gap:8px;margin-top:16px}.row2 button{flex:1;min-height:50px;border-radius:12px;border:0;font-weight:800}
+.ok{background:var(--ink);color:var(--card)}.no{background:var(--chip)}
+.sheet label{display:block;font-size:14px;font-weight:700;margin:12px 0 4px}
+.sheet input,.sheet select,.sheet textarea{width:100%;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:11px;background:var(--bg)}
+ .del{width:100%;min-height:48px;margin-top:14px;border:1.5px solid #e03131;background:none;color:#e03131;border-radius:12px;font-weight:800}
+.del.sure{background:#e03131;color:#fff}
+.vbtn{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.vbtn a{flex:1;min-width:140px;text-align:center;text-decoration:none;background:var(--chip);border-radius:12px;padding:12px 8px;font-weight:700;font-size:15px}
+.vsec{font-weight:800;font-size:15px;margin:16px 0 6px}
+.vlinks a{display:block;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;font-size:15px}
+.post{border-left:3px solid var(--or);background:var(--bg);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+.post b{display:block;font-size:13px;color:var(--mute)}
+.nbody{font-size:15px;line-height:1.6;overflow-wrap:anywhere}.nbody h4{margin:14px 0 4px;font-size:16px}.nbody p{margin:4px 0}.nbody li{margin:2px 0 2px 18px}.nbody .call2{background:var(--chip);border-radius:8px;padding:8px 10px;margin:8px 0}
+.chk{display:flex!important;align-items:center;gap:8px;min-height:44px}.chk input{width:22px;height:22px}
+.note-row{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}.pin{color:var(--rd);font-weight:800}
+.urg{cursor:pointer}
+.mbtn{display:block;width:100%;margin-top:12px;min-height:46px;border:1.5px solid var(--gr);background:none;color:var(--gr);border-radius:12px;font-weight:800;font-size:15px}
+.msum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 4px}.msum div{background:var(--chip);border-radius:10px;padding:8px;text-align:center}.msum b{display:block;font-size:15px}.msum span{font-size:12px;color:var(--mute)}
+.mrow{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--bg);border:0;border-left:3px solid var(--gr);border-radius:8px;padding:9px 10px;margin:7px 0;cursor:pointer}
+.mrow b{display:block;font-size:15px;line-height:1.35}.mrow span{font-size:13px;color:var(--mute)}
+.fchips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:0 -16px;padding-inline:16px}.fchips button{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:999px;min-height:38px;padding:0 13px;font-weight:700;font-size:14px}.fchips button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.qt{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:14px;margin:4px 0 12px}.qt th{background:var(--chip);font-size:12px;font-weight:700;padding:7px 4px;text-align:right;color:var(--mute)}.qt th:first-child,.qt td:first-child{text-align:left;padding-left:10px}
+.qt td{padding:9px 4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.qt tr[data-q]{cursor:pointer}.qt td.up{color:var(--gr);font-weight:800}.qt td.dn{color:#e03131;font-weight:800}.qt td:last-child{padding-right:10px}
+.grp{font-size:15px;font-weight:800;margin:10px 0 2px}
+.st{font-size:12px;font-weight:800;border-radius:5px;padding:1px 6px;margin-right:6px;color:#fff;white-space:nowrap}
+.isu{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:7px 0;cursor:pointer}.isu b{font-size:15px}.isu span.m{display:block;font-size:13px;color:var(--mute);margin-top:3px}
+.rwrap{overflow-x:auto;margin:6px -16px 10px;padding:0;border-top:1px solid var(--line)}
+.ros{border-collapse:separate;border-spacing:0;font-size:11px;background:var(--card)}
+.ros th,.ros td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0;text-align:center;min-width:34px;height:34px}
+.ros th{background:var(--chip);font-size:11px;font-weight:700;line-height:1.15}.ros th.sun,.ros td.sun{color:var(--rd)}.ros th.tdy{background:var(--bl);color:#fff}
+.ros .nm{position:sticky;left:0;z-index:1;background:var(--card);min-width:54px;font-weight:800;font-size:13px;text-align:left;padding-left:8px;border-right:2px solid var(--line)}
+.ros th.nm{background:var(--chip)}
+.ros td b{display:block;width:32px;margin:auto;border-radius:4px;color:#fff;font-weight:700;font-size:10px;line-height:1.2;padding:2px 1px;overflow:hidden;white-space:nowrap}
+.ros td b.off{background:#e03131;color:#fff;font-size:11px}.ros tr:hover td{background:inherit}.ros td.cnt{font-size:11px;font-weight:700;min-width:58px;white-space:nowrap;padding:0 6px}
+.rnav{display:flex;align-items:center;justify-content:space-between;gap:8px}.rnav button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;min-width:56px;font-weight:800}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;width:max-content;max-width:90vw}
+.toast.on{opacity:1}
+.lock{position:fixed;inset:0;background:var(--or);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;color:#fff;text-align:center}
+.lock.off{display:none}
+.lock h2{font-size:30px;margin:0 0 4px}.lock p{margin:0 0 20px;opacity:.9}
+.lock input{width:100%;max-width:280px;font-size:22px;text-align:center;letter-spacing:.3em;border:0;border-radius:12px;padding:14px;color:#191919}
+.lock button{width:100%;max-width:280px;min-height:52px;margin-top:10px;border:0;border-radius:12px;background:#191919;color:#fff;font-weight:800;font-size:17px}
+.lock small{margin-top:14px;opacity:.85;font-size:13px}
+.lock .err{min-height:22px;font-weight:700;margin-top:8px}
+</style>
+<div class="sheet-bg" id="sh-w"><div class="sheet">
+  <h3 id="sh-w-t">근무자 바꾸기</h3><p>이름을 눌러 넣고 빼세요</p>
+  <div class="pick" id="sh-w-pick"></div>
+  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="sh-w-ok">저장</button></div>
+</div></div>
+<div class="sheet-bg" id="sh-u"><div class="sheet">
+  <h3 id="u-title">긴급안건 올리기</h3><p>바로 전 직원에게 보여요</p>
+  <label for="u-k">종목</label><select id="u-k"><option>차량</option><option>음향장비</option><option>영상장비</option><option>비품</option></select>
+  <label for="u-t">건의사항</label><input id="u-t" placeholder="예: 5626 왼쪽 뒷바퀴 공기압 낮음">
+  <label for="u-d">설명 (선택)</label><textarea id="u-d" rows="3"></textarea>
+  <label for="u-r">예약 및 실행일 (선택)</label><input id="u-r" type="date">
+  <label for="u-w">작성자</label><select id="u-w" class="who"></select>
+  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="u-ok">올리기</button></div>
+  <button class="del" id="u-del" hidden>🗑 이 안건 지우기</button>
+</div></div>
+<div class="sheet-bg" id="sh-c"><div class="sheet">
+  <h3 id="c-title">차량 수정</h3><p>노션 차량 관리 대장(원본)에 바로 반영돼요</p>
+  <label for="c-n">차량명</label><input id="c-n">
+  <label for="c-num">차량번호</label><input id="c-num">
+  <label for="c-own">소유회사</label><input id="c-own">
+  <label for="c-chkS">검사 유효기간 시작</label><input id="c-chkS" type="date">
+  <label for="c-chkE">검사 만기일</label><input id="c-chkE" type="date">
+  <label for="c-insS">보험 시작일</label><input id="c-insS" type="date">
+  <label for="c-insE">보험 만기일</label><input id="c-insE" type="date">
+  <label for="c-ins">보험사</label><input id="c-ins">
+  <label for="c-call">보험 콜센터 (사고접수)</label><input id="c-call" inputmode="tel">
+  <label for="c-sos">긴급출동</label><input id="c-sos">
+  <label for="c-drv">운전자 범위</label><input id="c-drv">
+  <label for="c-reg">최초등록일</label><input id="c-reg" type="date">
+  <label for="c-vin">차대번호</label><input id="c-vin">
+    <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="c-ok">저장</button></div>
+  <button class="del" id="c-del" hidden>🗑 이 차량 지우기</button>
+</div></div>
+<div class="sheet-bg" id="sh-m"><div class="sheet">
+  <div id="m-listv">
+    <h3 id="m-t"></h3><p>정비·수리 내역 · 최신순</p>
+    <div class="msum" id="m-sum"></div>
+    <button class="add" id="m-add" style="background:var(--gr)">+ 정비·수리 내역 추가</button>
+    <div id="m-list2"><div class="empty">불러오는 중…</div></div>
+    <div class="row2"><button class="no" data-close>닫기</button></div>
+  </div>
+  <div id="m-form" hidden>
+    <h3 id="mf-title">정비 내역 추가</h3><p id="mf-car"></p>
+    <label for="m-n">정비·수리 내역</label><input id="m-n" placeholder="예: 엔진오일 교체">
+    <label for="m-d">날짜</label><input id="m-d" type="date">
+    <label for="m-km">주행거리 (km)</label><input id="m-km" inputmode="numeric" placeholder="예: 270431">
+    <label for="m-won">수리금액 (원)</label><input id="m-won" inputmode="numeric" placeholder="예: 120000">
+    <label for="m-shop">정비업소</label><input id="m-shop">
+    <label for="m-memo">비고</label><textarea id="m-memo" rows="2"></textarea>
+    <label for="m-w">작성자</label><select id="m-w" class="who"></select>
+    <div class="row2"><button class="no" id="m-back">목록으로</button><button class="ok" id="m-ok">추가</button></div>
+    <button class="del" id="m-del" hidden>🗑 이 내역 지우기</button>
+  </div>
+</div></div>
+<div class="sheet-bg" id="sh-q"><div class="sheet">
+  <h3 id="q-title">수량 고치기</h3><p id="q-sub">숫자가 없으면 「–」, 모르면 「?」로 적어 주세요</p>
+  <label for="q-m">모델</label><input id="q-m">
+  <label for="q-g">구분</label><input id="q-g" list="q-gl"><datalist id="q-gl"></datalist>
+  <div id="q-years"></div>
+  <label for="q-memo">메모</label><input id="q-memo">
+  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="q-ok">저장</button></div>
+  <button class="del" id="q-del" hidden>🗑 이 품목 지우기</button>
+</div></div>
+<div class="sheet-bg" id="sh-i"><div class="sheet">
+  <h3 id="i-title">이슈 기록</h3><p id="i-sub"></p>
+  <label for="i-t">내용</label><textarea id="i-t" rows="2" placeholder="예: 우퍼 찢어짐, 소리 안 남"></textarea>
+  <label for="i-m">모델</label><select id="i-m"></select>
+  <div id="i-rk-wrap" hidden><label for="i-rk">랙</label><select id="i-rk"></select></div>
+  <label for="i-no">번호</label><input id="i-no" placeholder="예: 13">
+  <label>상태</label><div class="pick" id="i-st"></div>
+  <label for="i-y">연도</label><select id="i-y"></select>
+  <label for="i-d">날짜</label><input id="i-d" type="date">
+  <label for="i-w">작성자</label><select id="i-w" class="who"></select>
+  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="i-ok">저장</button></div>
+  <button class="del" id="i-del" hidden>🗑 이 이슈 지우기</button>
+</div></div>
+<div class="sheet-bg" id="sh-n"><div class="sheet">
+  <div id="n-view">
+    <h3 id="nv-t"></h3><p id="nv-m"></p>
+    <div id="nv-b" class="nbody"><div class="empty">불러오는 중…</div></div>
+    <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="nv-edit">수정하기</button></div>
+  </div>
+  <div id="n-form" hidden>
+    <h3 id="nf-title">새 공지 쓰기</h3><p>최신 공지가 맨 위에 올라가요</p>
+    <label for="n-t">제목</label><input id="n-t">
+    <label for="n-k">분류</label><select id="n-k"><option>공지</option><option>업데이트</option><option>안전</option><option>기타</option></select>
+    <label for="n-w">작성자</label><select id="n-w" class="who"></select>
+    <label class="chk"><input type="checkbox" id="n-pin"> 📌 맨 위에 고정</label>
+    <label for="n-b">본문</label><textarea id="n-b" rows="8"></textarea>
+    <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="n-ok">올리기</button></div>
+    <button class="del" id="n-del" hidden>🗑 이 공지 지우기</button>
+  </div>
+</div></div>
+<div class="sheet-bg" id="sh-e"><div class="sheet">
+  <h3 id="e-title">새 일정 추가</h3><p>노션 근무 DB(원본)에 바로 반영돼요</p>
+  <label for="e-t">일정명</label><input id="e-t" placeholder="예: 광주시청 음향세팅">
+  <label for="e-s">날짜</label><input id="e-s" type="date">
+  <label for="e-e">끝나는 날 (여러 날일 때만)</label><input id="e-e" type="date">
+  <label for="e-h">출근시간</label><input id="e-h" placeholder="예: 사무실 08:30">
+  <label for="e-p">장소</label><input id="e-p">
+  <label for="e-k">업무속성</label><select id="e-k"><option value="">선택 안 함</option><option>열린기획 일정</option><option>only음향</option><option>only영상</option><option>only구조물</option><option>세팅</option><option>철수</option><option>정비</option><option>개인휴무</option></select>
+  <label>근무자</label><div class="pick" id="e-w"></div>
+  <label>이용 차량</label><div class="pick" id="e-c"></div>
+  <label for="e-d">설명</label><textarea id="e-d" rows="2"></textarea>
+  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="e-ok">추가</button></div>
+  <button class="del" id="e-del" hidden>🗑 이 일정 지우기</button>
+</div></div>
+<div class="sheet-bg" id="sh-v"><div class="sheet">
+  <h3 id="v-t"></h3><p id="v-sub"></p>
+  <div class="vbtn" id="v-gear"></div>
+  <div class="vsec">📎 자료 페이지</div><div id="v-sub-pages" class="vlinks"></div>
+  <div class="vsec">📝 게시물</div><div id="v-posts"><div class="empty">불러오는 중…</div></div>
+  <label for="v-name">작성자</label><select id="v-name"></select>
+  <label for="v-text">새 게시물</label><textarea id="v-text" rows="3" placeholder="현장 메모, 전달사항 등을 적어 주세요"></textarea>
+  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="v-ok">게시물 올리기</button></div>
+  <button class="edit" id="v-edit" style="margin-top:6px">일정 내용 수정하기 ›</button>
+</div></div>
+<div class="toast" id="toast"></div>
+<div class="lock off" id="lock">
+  <h2>열린기획</h2><p>직원 전용 · 회사 공용 비밀번호를 넣어 주세요</p>
+  <input id="pw" type="password" inputmode="numeric" autocomplete="off" aria-label="공용 비밀번호">
+  <button id="pw-ok">들어가기</button>
+  <div class="err" id="pw-err"></div>
+  <small>시안용 비밀번호: 0000 (실제 비밀번호는 내일 정해요)</small>
+</div>
+</div>
+
+<script>
+{
+
+const STAFF=['이이사','양실장','안준용','조인기','정명기','정덕수','윤상묵','김상연','김광헌','이영범','김영인','알바'];
+// [제목,시작,끝,근무자,장소,차량,업무속성,구분,출근,설명]
+const E=[
+['완도세팅','2026-12-01','',['양실장','안준용','윤상묵','김영인'],'','','','','현장스케줄','완도 출장준비 부탁드립니다'],
+['국회세팅','2026-12-01','2026-12-02',['정덕수','김상연','이영범','정명기'],'국회의사당','','','','',''],
+['서구트리점등음향화이트조명','2026-12-01','',['조인기'],'','','','','현장스케줄','화이트조명 음향'],
+['국회세팅','2026-12-01','',[],'국회의사당','','','일일근무','',''],
+['완도수목원기념행사','2026-12-02','',['안준용','양실장','김영인','윤상묵','김광헌','알바','조인기'],'','','','','','음향영상(12×5) 구조물 무대등'],
+['국회세팅','2026-12-02','',['정덕수','김상연','이영범','정명기'],'국회의사당','','','일일근무','',''],
+['빛의혁명2년기념식','2026-12-03','',['이이사','정덕수','김상연','이영범','정명기','윤상묵','김영인'],'국회의사당',['4255','포터'],'열린기획 일정','','','상묵 영인 21시도착예정으로'],
+['광주공원세팅','2026-12-03','',['안준용','양실장','조인기'],'',['5626','전기차'],'열린기획 일정','','10:00',''],
+['광주공원성과공유회음향영상5.5*3미터','2026-12-04','',['양실장','안준용','김영인'],'광주공원미디어월','','열린기획 일정','','현장스케줄','음향,무대등 영상 ,파티박스 하나더'],
+['김대중4층컨벤션음향','2026-12-04','',['조인기'],'',['5626'],'only음향','','',''],
+['국회의사당 복귀','2026-12-04','',['정덕수','김상연','이영범','정명기'],'',['포터','스타리아'],'철수','','','10:30국회짐상차 코엑스이동후 덕수상연 VA짐상차'],
+['무역의날 메쉬엘이디임차','2026-12-04','',['정덕수'],'','','','','',''],
+['휴무 상묵','2026-12-04','',['윤상묵'],'','','개인휴무','','',''],
+['휴무','2026-12-05','',['양실장','안준용','정명기','정덕수','김상연','이영범','김영인'],'','','개인휴무','','',''],
+['송정역트리점등음향','2026-12-05','',['조인기','윤상묵'],'송정역광장',['5669','5626'],'only음향','','사무실 08:50','오후12시 세팅완료,발전차 무대뒤,트리쪽 딜레이스피커1개'],
+['오종렬 의장님 추모제','2026-12-06','',['양실장','김영인'],'',['포터'],'only음향','','9:00',''],
+['휴무','2026-12-06','',['안준용','조인기','정명기','정덕수','윤상묵','김상연','이영범'],'','','','','',''],
+['진정성카페세팅','2026-12-07','',['안준용','조인기','윤상묵'],'',['5669','전기차'],'열린기획 일정','','사무실08:30','09:30 현장도착'],
+['장흥메쉬세팅','2026-12-07','',['정명기','이영범'],'장흥문예회관',['5626','포터'],'only영상','','사무실08:30',''],
+['영상정리','2026-12-07','',['정덕수','김상연'],'','','','','사무실08:30',''],
+['휴무 양실장 영인','2026-12-07','',['양실장','김영인'],'','','','','',''],
+['광산구립합창단공연 녹음','2026-12-08','',['양실장'],'광산문화회관',['자차(양실장)'],'only음향','','','멀티녹음. 믹스.'],
+['전당진정성음향영상','2026-12-08','',['안준용','윤상묵','김영인'],'',['5669','전기차'],'열린기획 일정','','8:45 사무실',''],
+['청계천의 빛(LED설치) 명기덕수상연','2026-12-08','2026-12-09',['정명기','정덕수','김상연'],'서울 청계광장 근처 동아미디어센터 앞','','','','',''],
+['청계천의 빛(LED설치)','2026-12-08','',['정덕수','김상연','정명기'],'서울 청계광장 근처 동아미디어센터 앞',['스타리아'],'열린기획 일정','일일근무','07:00','1박출장준비'],
+['영상점검','2026-12-08','',['이영범'],'','','정비','','07:00',''],
+['휴무 인기','2026-12-08','',['조인기'],'','','','','',''],
+['강진인재개발원버스킹음향','2026-12-09','',['윤상묵','김영인'],'','','only음향','','',''],
+['청계천의 빛(LED설치)','2026-12-09','',['정덕수','정명기','이영범'],'서울 청계광장 근처 동아미디어센터 앞','','열린기획 일정','일일근무','',''],
+['휴무 양실장인기','2026-12-09','',['양실장','조인기'],'','','','','',''],
+['영상점검 준용영범','2026-12-09','',['안준용','이영범'],'','','정비','','',''],
+['준용휴무','2026-12-10','2026-12-11',['안준용'],'','','개인휴무','','',''],
+['장흥문예회관 메쉬LED 영상팀철수지원','2026-12-10','',['이영범','윤상묵'],'','','only영상','','',''],
+['충장엘7바이롯데음향','2026-12-10','',['⚠️미배치','양실장','조인기'],'','','','','',''],
+['사무실영상정리 영범덕수상연','2026-12-10','',['⚠️미배치'],'','','','','',''],
+['휴무 영인명기','2026-12-10','',['⚠️미배치'],'','','','','',''],
+['청계천의빛 개막식','2026-12-11','',['정덕수'],'','','only영상','','',''],
+['윤상묵 휴무','2026-12-11','',['윤상묵'],'','','개인휴무','','',''],
+['영상정리 상연영범','2026-12-11','',['⚠️미배치'],'','','','','',''],
+['무안공항세팅 광헌명기영인인기','2026-12-11','',['⚠️미배치'],'','','','','',''],
+['문화콘서트비엔날레 인기상묵준용영범','2026-12-12','',['⚠️미배치'],'','','','','',''],
+['무안공항 천도제 명기영인광헌','2026-12-12','',['⚠️미배치'],'','','','','',''],
+['양실장휴무','2026-12-12','2026-12-13',['양실장'],'','','개인휴무','','',''],
+['청계천의 빛','2026-12-12','2026-12-31',[],'청계광장','','열린기획 일정','','',''],
+['진주세팅','2026-12-14','',['⚠️미배치'],'','','','','',''],
+['진주박물관준공식','2026-12-15','',['⚠️미배치'],'','','','','',''],
+['국악세팅','2026-12-15','',[],'','','','','',''],
+['kbs열린마당','2026-12-16','',['⚠️미배치'],'','','','','',''],
+['국악세팅','2026-12-16','',[],'','','','','',''],
+['김대중센터세팅','2026-12-16','',[],'','','','','',''],
+['AX사업단착수보고회','2026-12-17','',['⚠️미배치'],'김대중센터 다목적홀','','열린기획 일정','','','음향장비 조명 영상구조물'],
+['시청영상세팅','2026-12-17','',[],'','','','','',''],
+['김대중센터시상식음향,영상오퍼','2026-12-17','',[],'','','','','',''],
+['광주 시립국악관현악단 정기연주회','2026-12-17','',['⚠️미배치'],'','','only음향','','',''],
+['시청직원영상회의시스템','2026-12-18','',['⚠️미배치'],'','','','','',''],
+['영범 휴무','2026-12-19','',['이영범'],'','','개인휴무','','',''],
+['인공지능포럼 음향영상','2026-12-21','',['⚠️미배치'],'나주복합문화센터 1층 세미나실','','','','','음향 영상 7*3.'],
+['AI 밸리선포식 셋업','2026-12-22','',[],'ACC 국제회의실','','','','','12/23 AI 밸리선포식 사전 설치 — 음향, 영상 VJ'],
+['강진인재개발원버스킹음향','2026-12-23','',['⚠️미배치'],'','','only음향','','',''],
+['12월23일 AI 밸리선포식','2026-12-23','',[],'ACC 국제회의실','','','','',''],
+['양림크리스마스음향조명','2026-12-24','2026-12-25',[],'','','','','',''],
+['무안공항참사 추모대회','2026-12-26','',[],'민주광장','','','','',''],
+['각화중학교','2026-12-29','',['⚠️미배치'],'','','','','',''],
+['무안공항 추모제','2026-12-29','',[],'무안공항','','','','','']
+].map((r,i)=>({id:i,t:r[0],s:r[1],e:r[2]||r[1],w:r[3],p:r[4],c:r[5]||[],k:r[6],g:r[7],h:r[8],d:r[9]}));
+const NOTES=[
+['반출목록 업데이트 — 팝업으로 고르기 (12/6)','2026-12-06'],['시스템 자료실 새로 열림 (12/1)','2026-12-01'],['자료·사진 개수 표시 & 반출표 작성 표시 (11/29)','2026-11-29'],
+['메인 페이지 새 단장 & 주간일정 업데이트','2026-11-23'],['반출목록 업데이트 (11/17)','2026-11-17'],['기간 일정 & 날짜별 근무 업데이트','2026-11-17']].map((n,i)=>({id:i,url:'',t:n[0],d:n[1],k:'업데이트',w:'정명기',pin:false}));
+const WRITERS=['정성훈','양정모','이득영','안준용','정명기','조인기','정덕수','윤상묵','김상연','김광헌','이영범','김영인'];
+const CARS=[
+['메가트럭5톤 탑차','83로2000','KB손해보험','1544-0114','매직카 24시간, 6회','2027-01-26','2027-08-18'],
+['메가트럭5톤 탑차','91오4255','한화손해보험','1566-8000','가입','2027-02-07','2027-10-23'],
+['봉고3 1.2톤 탑차','82거5669','KB손해보험','1544-0114','매직카 24시간, 6회','2027-01-09','2027-04-03'],
+['봉고3 1톤 탑차','87보5626','KB손해보험','1544-0114','뉴매직카 24시간, 10회','2027-08-19','2027-06-22'],
+['포터 1톤 탑차','808머7802','메리츠화재','1566-7711','중형 견인 60km, 6회','2027-02-16','2027-03-10'],
+['노부스5톤 카고','82도1923','메리츠화재','1566-7711','중형 견인 60km, 6회','','2027-07-12'],
+['스타리아','225머9413','KB손해보험','1544-0114','뉴매직카 24시간, 10회','2030-08-17','2027-08-18'],
+['봉고3 EV 카고','93고4063','KB손해보험','1544-0114','뉴매직카 24시간, 10회','','2027-07-27'],
+['지게차 5톤','광주04다2939','','','','','2027-10-07'],
+['카니발','177호6875','','','','','']];
+CARS.forEach((c,i)=>CARS[i]={id:i,url:'',n:c[0],num:c[1],ins:c[2],call:c[3],sos:c[4],chkE:c[5],insE:c[6],own:'',drv:'',chkS:'',insS:'',reg:'',vin:'',memo:''});
+const EQ=[['음향장비 재고현황','스피커 · 앰프 · 콘솔 · 무선 · 정비 기록','413d2f7f51318119a656f2112d080892','#e8590c'],
+['영상장비 재고현황','LED · 프로세서 · 노트북 · 모니터 · TV','414d2f7f513181f0a350ea4c097a1400','#7048e8'],
+['전원선','단상 · 3상 · 메인선 · 접지선','413d2f7f513181f1a10afbdb28474809','#8c5a2b'],
+['기타장비 재고현황','텐트 · 방수포 · 프로텍터 · 펜스','423d2f7f513181eaaf37e102e7121094','#2b8a3e'],
+['정비일정현황','장비 정비 일정 · 월간 달력','424d2f7f513181bb995ec05cb7169fd6','#1c6fd1']];
+const FILES=[['🎵 음원',[['26년12월첫째주 탑100','2026-12-05','42cd2f7f513180cb9e8cc42d3bfc86b9'],['현충일 노래','2026-11-30','428d2f7f513180398ca7d053fab8b625']]],
+['🎬 영상',[['영상패턴 국악','2026-11-30','428d2f7f5131809a8b2ae9f0ea572688']]],
+['⚙️ 시스템파일',[['SmaartSuite 맥용','2026-11-30','428d2f7f513180a3ae57f23dba5ebaa4']]]];
+const URG=[];const NDS='collection://41bd2f7f-5131-8169-86ef-000bdd8a6bb2',NDSID='41bd2f7f-5131-8169-86ef-000bdd8a6bb2',UDS='collection://418d2f7f-5131-80fc-a2de-000b89047a6f',UDSID='418d2f7f-5131-80fc-a2de-000b89047a6f';let liveN=false,liveU=false;
+const N='https://www.notion.so/';const TODAY=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)(new Date());
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD='일월화수목금토';
+const dt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return fmt(d)};
+const lbl=s=>{const d=dt(s);return `${d.getMonth()+1}/${d.getDate()} (${WD[d.getDay()]})`};
+const isOff=e=>e.k==='개인휴무'||/휴무/.test(e.t);
+function onDay(day){
+  const all=E.filter(e=>e.s<=day&&e.e>=day);
+  const daily=new Set(all.filter(e=>e.s===e.e).map(e=>e.t.slice(0,6)));
+  return all.filter(e=>e.s===e.e||!daily.has(e.t.slice(0,6)));
+}
+const chips=w=>w.length?`<div class="chips">${w.map(n=>`<span class="chip${n.includes('미배치')?' warn':''}">${esc(n.replace('⚠️',''))}</span>`).join('')}</div>`:`<div class="chips"><span class="chip warn">근무자 없음</span></div>`;
+function job(e){
+  const meta=[e.p&&`📍 ${esc(e.p)}`,e.c.length&&e.c.map(c=>`<span class="car">${esc(c)}</span>`).join(' '),e.k&&esc(e.k)].filter(Boolean);
+  return `<article class="job"><div class="t">${esc(e.h?e.h.replace(/사무실\s?/,''):'—')}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div>
+  <h3 data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</h3>${chips(e.w)}${meta.length?`<div class="meta">${meta.join('<span>·</span>')}</div>`:''}
+  ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><button class="edit" data-vw="${e.id}">자세히 · 게시물 ›</button><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></article>`;
+}
+function dayBlock(day){
+  const l=onDay(day),work=l.filter(e=>!isOff(e)),off=l.filter(isOff).flatMap(e=>e.w.filter(n=>!n.includes('미배치')));
+  return (work.length?work.map(job).join(''):'<div class="empty">등록된 근무가 없어요</div>')+
+   (off.length?`<div class="off">🔴 휴무 ${off.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:'');
+}
+function renderHome(){
+  $('#today-lbl').textContent=lbl(TODAY)+' · 직원앱 시안';
+  $('#h-today').textContent='오늘 근무 '+lbl(TODAY);$('#h-tom').textContent='내일 근무 '+lbl(add(TODAY,1));
+  $('#today').innerHTML=dayBlock(TODAY);$('#tom').innerHTML=dayBlock(add(TODAY,1));
+  $('#home-notes').innerHTML=(URG.length?URG.slice(0,3).map(urgRow).join(''):'')+sortN().slice(0,2).map(noteRow).join('');
+}
+const sortN=()=>[...NOTES].sort((a,b)=>(b.pin-a.pin)||(b.d>a.d?1:b.d<a.d?-1:0));
+const noteRow=n=>`<button class="note-row" data-nt="${n.id}"><b>${n.pin?'<span class="pin">📌 </span>':''}${esc(n.t)}</b><span>${n.d?lbl(n.d):''} · ${esc(n.k)}${n.w?' · '+esc(n.w):''}</span></button>`;
+const urgRow=u=>`<div class="urg" data-ug="${u.id}"><span class="kind">${esc(u.k)}</span><b>${esc(u.t)}</b>${u.d?`<p>${esc(u.d)}</p>`:''}<p>${[u.r?'실행 '+lbl(u.r):'',u.w,u.c?'올림 '+lbl(u.c):''].filter(Boolean).map(esc).join(' · ')}</p></div>`;
+let wkStart=TODAY;
+function renderWeek(){
+  $('#week').innerHTML=[...Array(7)].map((_,i)=>{const d=add(wkStart,i),l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff).flatMap(e=>e.w);
+   return `<section class="day${d===TODAY?' today':''}"><h3>${lbl(d)}${d===TODAY?' 오늘':''}</h3>${work.length?work.map(e=>`<div class="mini"><b data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</b>${chips(e.w)}<div class="btns"><button class="edit" data-vw="${e.id}">자세히 ›</button><button class="edit" data-ed="${e.id}">수정 ›</button></div></div>`).join(''):'<div class="mini" style="color:var(--mute)">일정 없음</div>'}${off.length?`<div class="off">🔴 휴무 ${off.filter(n=>!n.includes('미배치')).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}</section>`}).join('');
+  $('#week').scrollLeft=0;
+}
+let selDay=TODAY;
+const KC={'열린기획 일정':'#1c6fd1','only음향':'#e8590c','only영상':'#7048e8','only구조물':'#0c8599','세팅':'#2b8a3e','철수':'#8c5a2b','정비':'#868e96'};
+const kc=e=>KC[e.k]||'#495057';
+function renderMonth(){
+  const cm=TODAY.slice(0,7),nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=first.getDay();let h=WD.split('').map((w,i)=>`<div class="w${i?'':' sun'}">${w}</div>`).join('')+'<div class="blank"></div>'.repeat(pad);
+  for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff);
+   const bars=work.slice(0,4).map(e=>`<b style="background:${kc(e)}">${esc(e.t)}</b>`).join('')+(work.length>4?`<em>+${work.length-4}</em>`:'')+(off.length&&work.length<4?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
+   h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7?'':'sun'}">${i}</span>${bars}</button>`}
+  $('#month').innerHTML=h;$('#m-day').textContent=lbl(selDay);$('#m-list').innerHTML=dayBlock(selDay);
+  $('#legend').innerHTML=Object.entries(KC).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join('')+'<span><i style="background:#495057"></i>미분류</span>';
+}
+function renderNotes(){
+  $('#note-list').innerHTML=NOTES.length?sortN().map(noteRow).join(''):'<div class="empty">공지가 없어요</div>';
+  $('#urg-list').innerHTML=URG.length?URG.map(urgRow).join(''):'<div class="empty">지금 올라온 긴급안건이 없어요</div>';
+  renderHome()}
+const dday=s=>{if(!s)return'';const n=Math.round((dt(s)-dt(TODAY))/864e5);return `<span class="dd${n<=60?' soon':''}">${ymd(s)} · D-${n}</span>`};const ymd=s=>{const d=dt(s);return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`};
+function renderMng(){
+  const tel=c=>String(c||'').replace(/[^0-9-]/g,'');
+  $('#mng-car').innerHTML=`<div class="sec"><h2>🚚 차량</h2><span style="font-size:13px;color:var(--mute)">검사 만기 가까운 순</span></div><button class="add" id="car-add" style="background:var(--gr)">+ 차량 추가</button>`+
+   [...CARS].sort((a,b)=>(a.chkE||'9')<(b.chkE||'9')?-1:1).map(c=>`<article class="vcard"><div class="hd"><h3>${esc(c.n)}</h3><span class="plate">${esc(c.num)}</span></div>
+   <dl>${c.chkE?`<dt>검사 만기</dt><dd>${dday(c.chkE)}</dd>`:''}${c.insE?`<dt>보험 만기</dt><dd>${dday(c.insE)}</dd>`:''}${c.ins?`<dt>보험사</dt><dd>${esc(c.ins)}</dd>`:''}${c.sos?`<dt>긴급출동</dt><dd>${esc(c.sos)}</dd>`:''}${c.drv?`<dt>운전자</dt><dd>${esc(c.drv)}</dd>`:''}${c.own?`<dt>소유</dt><dd>${esc(c.own)}</dd>`:''}${c.memo?`<dt>메모</dt><dd>${esc(c.memo)}</dd>`:''}</dl>
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${tel(c.call)?`<a class="call" href="tel:${tel(c.call)}">📞 사고접수 ${esc(c.call)}</a>`:''}<button class="edit" data-car="${c.id}" style="margin-top:10px">수정하기 ›</button></div><button class="mbtn" data-mt="${c.id}">🔧 정비·수리 내역 보기 ›</button></article>`).join('');
+  renderEq();
+  $('#mng-file').innerHTML=FILES.map(f=>`<div class="sec"><h2>${f[0]}</h2></div>`+f[1].map(x=>`<a class="file" href="${N+x[2]}" target="_blank" rel="noopener"><b>${esc(x[0])}</b><span>${lbl(x[1])}</span></a>`).join('')).join('')+'<p class="demo" style="margin:14px 0">큰 파일 올리기는 지금처럼 노션에서 해 주세요</p>';
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+function rerender(){renderHome();renderWeek();renderMonth();if(!$('#mng-ros').hidden)renderRos()}
+// 탭
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));scrollTo(0,0)});
+$('#cal-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#cal-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#cal-w').hidden=b.dataset.m!=='w';$('#cal-m').hidden=b.dataset.m!=='m'};
+$('#mng-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mng-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['car','eq','ros','file'].forEach(k=>$('#mng-'+k).hidden=k!==b.dataset.m);if(b.dataset.m==='ros')renderRos()};
+$('#wk-prev').onclick=()=>{wkStart=add(wkStart,-1);renderWeek()};$('#wk-next').onclick=()=>{wkStart=add(wkStart,1);renderWeek()};
+$('#month').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){selDay=b.dataset.d;renderMonth()}};
+// 근무자 바꾸기
+let cur=null,pick=new Set();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(!b)return;openEdit(E[+b.dataset.ed])});
+function drawPick(){$('#sh-w-pick').innerHTML=STAFF.map(n=>`<button class="${pick.has(n)?'on':''}" data-n="${n}">${n}</button>`).join('')}
+$('#sh-w-pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;pick.has(n)?pick.delete(n):pick.add(n);drawPick()};
+$('#sh-w-ok').onclick=async()=>{const list=STAFF.filter(n=>pick.has(n)),btn=$('#sh-w-ok');
+  if(!live||!cur.url){cur.w=list;$('#sh-w').classList.remove('on');rerender();toast('노션에 연결되지 않아 화면에만 바뀌었어요');return}
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{await mcp.callTool(SRV,'notion-update-page',{page_id:pid(cur.url),command:'update_properties',properties:{'근무자':JSON.stringify(list)}});
+    cur.w=list;$('#sh-w').classList.remove('on');rerender();toast('노션에 저장했어요 ✓');load(true)}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent='저장'}};
+// 새 일정 · 수정
+const CARL=['레이허차','2000','4255','5669','5626','포터','전기차','스타리아','카니발','자차(양실장)','자차(안준용)','자차(조인기)','자차(정덕수)','자차(윤상묵)','자차(김상연)','자차(김광헌)','자차(이영범)','자차(김영인)'];
+let epick=new Set(),cpick=new Set(),editing=null;
+function drawE(){$('#e-w').innerHTML=STAFF.map(n=>`<button class="${epick.has(n)?'on':''}" data-n="${n}">${n}</button>`).join('');
+  $('#e-c').innerHTML=CARL.map(n=>`<button class="${cpick.has(n)?'on':''}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
+$('#e-w').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;epick.has(n)?epick.delete(n):epick.add(n);drawE()};
+$('#e-c').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.n;cpick.has(n)?cpick.delete(n):cpick.add(n);drawE()};
+function openForm(ev){editing=ev;$('#e-del').hidden=!ev;$('#e-title').textContent=ev?'일정 수정':'새 일정 추가';$('#e-ok').textContent=ev?'저장':'추가';
+  $('#e-t').value=ev?ev.t:'';$('#e-s').value=ev?ev.s:(selDay||TODAY);$('#e-e').value=ev&&ev.e!==ev.s?ev.e:'';
+  $('#e-h').value=ev?ev.h:'';$('#e-p').value=ev?ev.p:'';$('#e-d').value=ev?ev.d:'';$('#e-k').value=ev?ev.k:'';
+  epick=new Set(ev?ev.w.filter(n=>STAFF.includes(n)):[]);cpick=new Set(ev?ev.c:[]);
+  CARL.splice(0,CARL.length,...new Set([...CARL,...cpick]));drawE();$('#sh-e').classList.add('on')}
+const openEdit=ev=>openForm(ev);
+$('#ev-open').onclick=()=>openForm(null);
+$('#e-ok').onclick=async()=>{const t=$('#e-t').value.trim(),st=$('#e-s').value,en=$('#e-e').value,btn=$('#e-ok'),label=btn.textContent;
+  if(!t||!st){toast('일정명과 날짜를 넣어 주세요');return}
+  const w=STAFF.filter(n=>epick.has(n)),c=CARL.filter(n=>cpick.has(n));
+  const v={t,s:st,e:en&&en>st?en:st,h:$('#e-h').value.trim(),p:$('#e-p').value.trim(),d:$('#e-d').value.trim(),k:$('#e-k').value,w,c};
+  if(!live){if(editing){Object.assign(editing,v);$('#sh-e').classList.remove('on');rerender();toast('노션에 연결되지 않아 화면에만 바뀌었어요')}else toast('노션에 연결되지 않아 추가할 수 없어요');return}
+  const p={[TK]:t,'date:날짜:start':st,'date:날짜:is_datetime':0};
+  if(v.e!==st)p['date:날짜:end']=v.e;
+  const put=(k,val)=>{if(val&&val.length)p[k]=val;else if(editing)p[k]=null};
+  put('근무자',w.length?JSON.stringify(w):'');put('이용 차량',c.length?JSON.stringify(c):'');
+  put('출근시간',v.h);put('장소',v.p);put('설명',v.d);put('업무속성',v.k);
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{
+    if(editing){if(v.e===st&&editing.e!==editing.s)p['date:날짜:end']=null;
+      await mcp.callTool(SRV,'notion-update-page',{page_id:pid(editing.url),command:'update_properties',properties:p});Object.assign(editing,v)}
+    else await mcp.callTool(SRV,'notion-create-pages',{parent:{type:'data_source_id',data_source_id:DSID},pages:[{properties:p}]});
+    $('#sh-e').classList.remove('on');rerender();toast(editing?'노션에 저장했어요 ✓':'노션에 추가했어요 ✓');selDay=st;load(true)}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent=label}};
+// 자세히 · 게시물
+let viewing=null;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vw]');if(!b)return;openView(E[+b.dataset.vw])});
+$('#v-name').innerHTML=WRITERS.map(n=>`<option>${n}</option>`).join('');
+const strip=t=>t.replace(/<br\s*\/?>/g,'\n').replace(/<[^>]+>/g,'').replace(/\n{3,}/g,'\n\n').trim();
+function parseBody(text){const c=(String(text).split('<content>')[1]||'').split('</content>')[0];
+  const gi=c.indexOf('<p color="gray_bg">');const top=gi<0?c:c.slice(0,gi);let rest=gi<0?'':c.slice(gi).replace(/^<p color="gray_bg">[\s\S]*?<\/p>\s*<\/p>/,'');
+  const pages=[...top.matchAll(/<page url="(https:[^"]+)"[^>]*>\s*([^<]*?)\s*<\/page>/g)].map(m=>[m[1],m[2]]);
+  rest=rest.replace(/!\[[^\]]*\]\([^)]*\)|<image[^>]*>|<img[^>]*>/g,'📷 사진 (노션에서 보기)').replace(/<page url="[^"]+"[^>]*>\s*([^<]*?)\s*<\/page>/g,'📄 $1');
+  const blocks=rest.split(/(?=<b>[^<]*·[^<]*<\/b>)/).map(x=>x.trim()).filter(x=>strip(x));
+  return{pages,blocks,hasGray:gi>=0}}
+function drawPosts(b){$('#v-posts').innerHTML=b.blocks.length?b.blocks.map(x=>{const m=x.match(/^<b>([^<]*)<\/b>([\s\S]*)$/);return m?`<div class="post"><b>${esc(m[1])}</b>${esc(strip(m[2]))}</div>`:`<div class="post">${esc(strip(x))}</div>`}).join(''):'<div class="empty">아직 게시물이 없어요</div>';
+  $('#v-sub-pages').innerHTML=b.pages.length?b.pages.map(p=>`<a href="${esc(p[0])}" target="_blank" rel="noopener">📄 ${esc(p[1])} · 노션에서 열기</a>`).join(''):'<div class="empty" style="padding:8px">자료 페이지가 없어요</div>'}
+async function openView(ev){viewing=ev;const id=pid(ev.url);
+  $('#v-t').textContent=ev.t;$('#v-sub').textContent=`${lbl(ev.s)}${ev.e!==ev.s?' ~ '+lbl(ev.e):''}${ev.p?' · '+ev.p:''}`;
+  $('#v-gear').innerHTML=id?`<a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/gear?event=${id}" target="_blank" rel="noopener">🔊 음향 반출목록</a><a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/vgear?event=${id}" target="_blank" rel="noopener">🎬 영상 반출목록</a>`:'';
+  $('#v-name').value=myName();$('#v-text').value='';$('#v-posts').innerHTML='<div class="empty">불러오는 중…</div>';$('#v-sub-pages').innerHTML='';$('#sh-v').classList.add('on');
+  if(!live||!id){$('#v-posts').innerHTML='<div class="empty">노션에 연결되면 게시물이 보여요</div>';return}
+  try{const r=await mcp.callTool(SRV,'notion-fetch',{id},{cache:false});let p=r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){p={text:p}}}
+    if(viewing!==ev)return;ev._body=parseBody((p&&p.text)||'');drawPosts(ev._body)}
+  catch(err){$('#v-posts').innerHTML=`<div class="empty">${esc(why(err))}</div>`}}
+$('#v-edit').onclick=()=>{$('#sh-v').classList.remove('on');openEdit(viewing)};
+$('#v-ok').onclick=async()=>{const t=$('#v-text').value.trim(),nm=$('#v-name').value,btn=$('#v-ok');if(!t){toast('내용을 적어 주세요');return}
+  if(!live){toast('노션에 연결되지 않아 올릴 수 없어요');return}
+  keepName(nm);
+  const d=new Date(),stamp=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const body=t.replace(/[<>]/g,c=>c==='<'?'‹':'›');
+  let content=`**${nm} · ${stamp}**\n\n${body}`;
+  if(viewing._body&&!viewing._body.hasGray)content='<p color="gray_bg">\n<p>　</p>\n</p>\n\n'+content;
+  btn.disabled=true;btn.textContent='올리는 중…';
+  try{await mcp.callTool(SRV,'notion-update-page',{page_id:pid(viewing.url),command:'insert_content',content,position:{type:'end'}});
+    toast('게시물을 올렸어요 ✓');openView(viewing)}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent='게시물 올리기'}};
+// 일정 지우기
+$('#e-del').onclick=async()=>{const b=$('#e-del');if(!editing||!live){toast('노션에 연결되어야 지울 수 있어요');return}
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='한 번 더 누르면 휴지통으로 보내요';setTimeout(()=>{b.classList.remove('sure');b.textContent='🗑 이 일정 지우기'},4000);return}
+  b.disabled=true;b.textContent='지우는 중…';
+  try{await mcp.callTool(SRV,'notion-delete-pages',{page_ids:[pid(editing.url)],user_confirmed:true});
+    E.splice(E.indexOf(editing),1);E.forEach((x,i)=>x.id=i);$('#sh-e').classList.remove('on');rerender();toast('휴지통으로 보냈어요 · 노션 휴지통에서 되살릴 수 있어요');load(true)}
+  catch(err){toast(why(err,true))}finally{b.disabled=false;b.classList.remove('sure');b.textContent='🗑 이 일정 지우기'}};
+// 긴급안건
+// 긴급안건 (노션 연결)
+const opt=(sel,arr2)=>$(sel).innerHTML=arr2.map(n=>`<option>${esc(n)}</option>`).join('');
+document.querySelectorAll('select.who').forEach(x=>{x.innerHTML=WRITERS.map(n=>`<option>${n}</option>`).join('')});
+const myName=()=>{try{return localStorage.getItem('yl-name')||'정명기'}catch(_){return '정명기'}};
+const keepName=n=>{try{localStorage.setItem('yl-name',n)}catch(_){}};
+let ugEdit=null;
+function openUrg(u){ugEdit=u;$('#u-title').textContent=u?'긴급안건 수정':'긴급안건 올리기';$('#u-ok').textContent=u?'저장':'올리기';$('#u-del').hidden=!u;
+  $('#u-k').value=u?u.k||'차량':'차량';$('#u-t').value=u?u.t:'';$('#u-d').value=u?u.d:'';$('#u-r').value=u?u.r:'';$('#u-w').value=u&&u.w?u.w:myName();$('#sh-u').classList.add('on')}
+$('#urg-open').onclick=()=>openUrg(null);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ug]');if(b)openUrg(URG.find(x=>x.id===+b.dataset.ug))});
+$('#u-ok').onclick=async()=>{const t=$('#u-t').value.trim(),btn=$('#u-ok'),lab=btn.textContent;if(!t){toast('건의사항을 적어 주세요');return}
+  if(!liveU){toast('노션에 연결되어야 올릴 수 있어요');return}
+  const w=$('#u-w').value;keepName(w);const r=$('#u-r').value,d=$('#u-d').value.trim();
+  const p={'건의사항':t,'종목':$('#u-k').value,'작성자 이름':w,'설명':d||(ugEdit?null:undefined)};
+  if(r){p['date:예약및 실행일:start']=r;p['date:예약및 실행일:is_datetime']=0}else if(ugEdit&&ugEdit.r)p['date:예약및 실행일:start']=null;
+  Object.keys(p).forEach(k=>p[k]===undefined&&delete p[k]);
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{if(ugEdit)await mcp.callTool(SRV,'notion-update-page',{page_id:pid(ugEdit.url),command:'update_properties',properties:p});
+    else await mcp.callTool(SRV,'notion-create-pages',{parent:{type:'data_source_id',data_source_id:UDSID},pages:[{properties:p}]});
+    $('#sh-u').classList.remove('on');toast(ugEdit?'저장했어요 ✓':'긴급안건을 올렸어요 ✓');loadU()}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent=lab}};
+$('#u-del').onclick=()=>delPage($('#u-del'),'🗑 이 안건 지우기',ugEdit,()=>{$('#sh-u').classList.remove('on');loadU()});
+async function delPage(b,label,obj,done){if(!obj||!obj.url){toast('노션에 연결되어야 지울 수 있어요');return}
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='한 번 더 누르면 휴지통으로 보내요';setTimeout(()=>{b.classList.remove('sure');b.textContent=label},4000);return}
+  b.disabled=true;b.textContent='지우는 중…';
+  try{await mcp.callTool(SRV,'notion-delete-pages',{page_ids:[pid(obj.url)],user_confirmed:true});toast('휴지통으로 보냈어요 · 노션 휴지통에서 되살릴 수 있어요');done()}
+  catch(err){toast(why(err,true))}finally{b.disabled=false;b.classList.remove('sure');b.textContent=label}}
+// 공지 (노션 연결)
+let ntCur=null,ntRaw='';
+function mdToHtml(c){return c.split('\n').map(l=>{const t=l.trim();if(!t)return'';
+  if(/^#{1,3}\s/.test(t))return`<h4>${inl(t.replace(/^#+\s/,''))}</h4>`;
+  if(/^(-|\d+\.)\s/.test(t))return`<li>${inl(t.replace(/^(-|\d+\.)\s/,''))}</li>`;
+  if(/^<\/?(callout|toggle|page|database|embed|p\s|p>|\/p)/.test(t))return'';
+  return`<p>${inl(t)}</p>`}).join('')}
+const inl=t=>esc(t.replace(/<\/?b>/g,'**').replace(/<[^>]+>/g,'')).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+const toPlain=c=>c.replace(/<callout[^>]*>/g,'').replace(/<\/callout>/g,'').replace(/<b>|<\/b>/g,'**').replace(/<[^>]+>/g,'').replace(/\n{3,}/g,'\n\n').trim();
+async function openNote(n){ntCur=n;$('#n-view').hidden=false;$('#n-form').hidden=true;$('#nv-t').textContent=n.t;$('#nv-m').textContent=[n.d?lbl(n.d):'',n.k,n.w].filter(Boolean).join(' · ');
+  $('#nv-b').innerHTML='<div class="empty">불러오는 중…</div>';ntRaw='';$('#sh-n').classList.add('on');
+  if(!liveN||!n.url){$('#nv-b').innerHTML='<div class="empty">노션에 연결되면 본문이 보여요</div>';return}
+  try{const r=await mcp.callTool(SRV,'notion-fetch',{id:pid(n.url)},{cache:false});let p=r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){p={text:p}}}
+    if(ntCur!==n)return;ntRaw=(String((p&&p.text)||'').split('<content>')[1]||'').split('</content>')[0].trim();
+    $('#nv-b').innerHTML=mdToHtml(ntRaw)||'<div class="empty">본문이 없어요</div>'}
+  catch(err){$('#nv-b').innerHTML=`<div class="empty">${esc(why(err))}</div>`}}
+function noteForm(n){ntCur=n;$('#n-view').hidden=true;$('#n-form').hidden=false;$('#nf-title').textContent=n?'공지 수정':'새 공지 쓰기';$('#n-ok').textContent=n?'저장':'올리기';$('#n-del').hidden=!n;
+  $('#n-t').value=n?n.t:'';$('#n-k').value=n?n.k||'공지':'공지';$('#n-w').value=n&&n.w?n.w:myName();$('#n-pin').checked=!!(n&&n.pin);$('#n-b').value=n?toPlain(ntRaw):'';$('#sh-n').classList.add('on')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-nt]');if(b)openNote(NOTES.find(x=>x.id===+b.dataset.nt))});
+$('#nt-open').onclick=()=>noteForm(null);
+$('#nv-edit').onclick=()=>noteForm(ntCur);
+$('#n-ok').onclick=async()=>{const t=$('#n-t').value.trim(),btn=$('#n-ok'),lab=btn.textContent;if(!t){toast('제목을 적어 주세요');return}
+  if(!liveN){toast('노션에 연결되어야 올릴 수 있어요');return}
+  const w=$('#n-w').value;keepName(w);const body=$('#n-b').value.trim().replace(/[<>]/g,c=>c==='<'?'‹':'›');
+  const p={'제목':t,'분류':$('#n-k').value,'작성자 이름':w,'📌 고정':$('#n-pin').checked?'__YES__':'__NO__'};
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{if(ntCur){await mcp.callTool(SRV,'notion-update-page',{page_id:pid(ntCur.url),command:'update_properties',properties:p});
+      if(body!==toPlain(ntRaw).replace(/[<>]/g,c=>c==='<'?'‹':'›'))await mcp.callTool(SRV,'notion-update-page',{page_id:pid(ntCur.url),command:'replace_content',new_str:body||' '})}
+    else{await mcp.callTool(SRV,'notion-create-pages',{parent:{type:'data_source_id',data_source_id:NDSID},pages:[{properties:p,content:body}]})}
+    $('#sh-n').classList.remove('on');toast(ntCur?'공지를 고쳤어요 ✓':'공지를 올렸어요 ✓');loadN()}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent=lab}};
+$('#n-del').onclick=()=>delPage($('#n-del'),'🗑 이 공지 지우기',ntCur,()=>{$('#sh-n').classList.remove('on');loadN()});
+// 차량 (노션 연결)
+const CDS='collection://f5cd2f7f-5131-82fe-8382-070dcf19a274',CDSID='f5cd2f7f-5131-82fe-8382-070dcf19a274';let liveC=false,carCur=null;
+const CF=['n','num','own','chkS','chkE','insS','insE','ins','call','sos','drv','reg','vin'];
+function openCar(c){carCur=c;$('#c-title').textContent=c?'차량 수정':'차량 추가';$('#c-ok').textContent=c?'저장':'추가';$('#c-del').hidden=!c;
+  CF.forEach(k=>$('#c-'+k).value=c?c[k]||'':'');$('#sh-c').classList.add('on')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-car]');if(b)openCar(CARS.find(x=>x.id===+b.dataset.car));if(e.target.closest('#car-add'))openCar(null)});
+$('#c-ok').onclick=async()=>{const v={};CF.forEach(k=>v[k]=$('#c-'+k).value.trim());if(!v.n){toast('차량명을 적어 주세요');return}
+  if(!liveC){toast('노션에 연결되어야 저장할 수 있어요');return}
+  const p={'차량명':v.n},put=(k,val)=>{if(val)p[k]=val;else if(carCur)p[k]=null};
+  put('차량번호',v.num);put('소유회사',v.own);put('보험사',v.ins);put('보험 콜센터',v.call);put('긴급출동',v.sos);put('운전자 범위',v.drv);put('차대번호',v.vin);if(v.insE){p['date:보험만기일:start']=v.insE;p['date:보험만기일:is_datetime']=0}
+  const dr=(k,a,b)=>{if(a||b){p[`date:${k}:start`]=a||b;p[`date:${k}:is_datetime`]=0;if(a&&b&&b>a)p[`date:${k}:end`]=b;else if(carCur)p[`date:${k}:end`]=null}else if(carCur)p[`date:${k}:start`]=null};
+  dr('검사유효기간',v.chkS,v.chkE);dr('보험기간',v.insS,v.insE);dr('최초등록일',v.reg,'');
+  const btn=$('#c-ok'),lab=btn.textContent;btn.disabled=true;btn.textContent='저장 중…';
+  try{if(carCur)await mcp.callTool(SRV,'notion-update-page',{page_id:pid(carCur.url),command:'update_properties',properties:p});
+    else await mcp.callTool(SRV,'notion-create-pages',{parent:{type:'data_source_id',data_source_id:CDSID},pages:[{properties:p}]});
+    $('#sh-c').classList.remove('on');toast(carCur?'저장했어요 ✓':'차량을 추가했어요 ✓');loadC()}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent=lab}};
+$('#c-del').onclick=()=>delPage($('#c-del'),'🗑 이 차량 지우기',carCur,()=>{$('#sh-c').classList.remove('on');loadC()});
+// 정비·수리 내역
+let mCar=null,mRows=[],mCur=null;
+const MDEF={ds:'23fd2f7f-5131-83c3-82de-071f6c65e6c7',t:'정비및수리내역',km:'주행거리 Km',won:'수리금액(원)',shop:'정비업소'};
+const MMAP={'45ad2f7f5131837b9eec8142a20f6090':{ds:'19cd2f7f-5131-82b8-894a-07855a9e3e89',t:'정비및수리내역',km:'주행거리',won:'수리금액',shop:'정비업소'},
+ '87dd2f7f5131828680530173990c86ff':{ds:'871d2f7f-5131-8205-97b5-874e9714911b',t:'정비및 수리내역',km:'주행거리',won:'금액',shop:'정비소'},
+ '810d2f7f513183bcbaaf014872dde88a':{ds:'4ccd2f7f-5131-822e-8f52-87b5b1245f7d',t:'정비및수리내역',km:'주행거리',won:'수리금액',shop:'정비업소'}};
+const mcfg=c=>MMAP[pid(c.url)]||MDEF;
+const won=n=>n==null||n===''?'':Number(n).toLocaleString('ko-KR')+'원',km=n=>n==null||n===''?'':Number(n).toLocaleString('ko-KR')+'km';
+const num=v=>{const x=String(v).replace(/[^0-9.]/g,'');return x?Number(x):null};
+function drawM(){const y=String(new Date().getFullYear()),rs=mRows;
+  const last=rs.find(r=>r.d),maxKm=Math.max(0,...rs.map(r=>r.km||0)),yr=rs.filter(r=>(r.d||'').startsWith(y)).reduce((a,r)=>a+(r.won||0),0);
+  $('#m-sum').innerHTML=`<div><b>${last?esc(ymd(last.d)):'—'}</b><span>최근 정비</span></div><div><b>${maxKm?esc(km(maxKm)):'—'}</b><span>최근 주행거리</span></div><div><b>${esc(won(yr)||'0원')}</b><span>${y}년 수리비</span></div>`;
+  $('#m-list2').innerHTML=rs.length?rs.map((r,i)=>`<button class="mrow" data-mr="${i}"><b>${esc(r.t||'(내용 없음)')}</b><span>${[r.d?ymd(r.d):(r.dr?r.dr+' (원문)':''),km(r.km),won(r.won)||r.wr,r.shop,r.w].filter(Boolean).map(esc).join(' · ')}</span>${r.memo?`<span style="display:block">📝 ${esc(r.memo)}</span>`:''}</button>`).join(''):'<div class="empty">아직 정비 내역이 없어요</div>'}
+async function openM(c){mCar=c;mRows=[];$('#m-listv').hidden=false;$('#m-form').hidden=true;$('#m-t').textContent=`🔧 ${c.n} ${c.num}`;$('#m-sum').innerHTML='';$('#m-list2').innerHTML='<div class="empty">불러오는 중…</div>';$('#sh-m').classList.add('on');
+  if(!liveC||!c.url){$('#m-list2').innerHTML='<div class="empty">노션에 연결되면 정비 내역이 보여요</div>';return}
+  try{const res=await mcp.callTool(SRV,'notion-query-data-sources',{data:{mode:'rows',data_source_url:'collection://'+mcfg(c).ds,limit:100,filter:{type:'group',operator:'and',filters:[{type:'property',property:'차량',propertyType:'relation',operator:'relation_contains',value:{type:'exact',value:c.url.split('?')[0]}}]},sort:[{property:'날짜',direction:'descending'}]}},{cache:false});
+    let p=res.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){}}if(mCar!==c)return;
+    const F=mcfg(c),nv=v=>v==null||v===''?null:Number(v);mRows=((p&&p.results)||[]).filter(r=>r[F.t]||r['date:날짜:start']).map(r=>({url:r.url||'',t:String(r[F.t]||''),d:day10(r['date:날짜:start']),dr:String(r['날짜원문']||''),km:nv(r[F.km]),won:nv(r[F.won]),wr:String(r['금액원문']||''),shop:String(r[F.shop]||''),memo:String(r['비고']||''),w:String(r['이름']||'')}))
+      .sort((a,b)=>(b.d||'0')>(a.d||'0')?1:(b.d||'0')<(a.d||'0')?-1:0);drawM()}
+  catch(err){$('#m-list2').innerHTML=`<div class="empty">${esc(why(err))}</div>`}}
+function mForm(r){mCur=r;$('#m-listv').hidden=true;$('#m-form').hidden=false;$('#mf-title').textContent=r?'정비 내역 수정':'정비 내역 추가';$('#m-ok').textContent=r?'저장':'추가';$('#m-del').hidden=!r;$('#mf-car').textContent=`${mCar.n} ${mCar.num}`;
+  $('#m-n').value=r?r.t:'';$('#m-d').value=r?r.d:TODAY;$('#m-km').value=r&&r.km!=null?r.km:'';$('#m-won').value=r&&r.won!=null?r.won:'';$('#m-shop').value=r?r.shop:'';$('#m-memo').value=r?r.memo:'';$('#m-w').value=r&&r.w?r.w:myName()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(b)openM(CARS.find(x=>x.id===+b.dataset.mt));const m=e.target.closest('[data-mr]');if(m)mForm(mRows[+m.dataset.mr])});
+$('#m-add').onclick=()=>mForm(null);$('#m-back').onclick=()=>{$('#m-listv').hidden=false;$('#m-form').hidden=true};
+$('#m-ok').onclick=async()=>{const t=$('#m-n').value.trim(),btn=$('#m-ok'),lab=btn.textContent;if(!t){toast('정비·수리 내역을 적어 주세요');return}
+  const w=$('#m-w').value;keepName(w);const d=$('#m-d').value,k=num($('#m-km').value),wn=num($('#m-won').value),shop=$('#m-shop').value.trim(),memo=$('#m-memo').value.trim();
+  const F=mcfg(mCar),p={[F.t]:t,'이름':w},put=(key,v)=>{if(v!==null&&v!=='')p[key]=v;else if(mCur)p[key]=null};
+  if(d){p['date:날짜:start']=d;p['date:날짜:is_datetime']=0}else if(mCur)p['date:날짜:start']=null;
+  put(F.km,k);put(F.won,wn);put(F.shop,shop);put('비고',memo);
+  if(!mCur)p['차량']=[mCar.url.split('?')[0]];
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{if(mCur)await mcp.callTool(SRV,'notion-update-page',{page_id:pid(mCur.url),command:'update_properties',properties:p});
+    else await mcp.callTool(SRV,'notion-create-pages',{parent:{type:'data_source_id',data_source_id:F.ds},pages:[{properties:p}]});
+    toast(mCur?'저장했어요 ✓':'정비 내역을 추가했어요 ✓');openM(mCar)}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent=lab}};
+$('#m-del').onclick=()=>delPage($('#m-del'),'🗑 이 내역 지우기',mCur,()=>openM(mCar));
+// 장비 (원본): 수량표는 분야 페이지의 표를 읽기만, 이슈 기록은 원본 DB에 쓰기
+const YRS=['2027년','2026년','2025년','2024년'];
+const EQF={
+ '스피커':{pg:'413d2f7f513181e88823ff43b026da51',ds:'31d32b4f-9f75-4664-a937-bfd99f6a30ad',m:['4889','4880','V25-Ⅱ','V20','A12','A8','G28','B28','B18','S28','S25','PRX725','PRX625','PRX918S','MJF-212','MJF-210','CX8','715','615','612','EON712','EON710','M20','SRX912','VRX932LA','VRX918S']},
+ '앰프':{pg:'413d2f7f51318126a14df14b4aa6d05c',ds:'6fdb220d-3b0d-458a-bb2c-855175593582',m:['12000','4x3500','6000 SET','IT8000','IT4000','LAP4000'],rack:true,y27:true},
+ '콘솔':{pg:'413d2f7f513181f5bbc4c6563a5ed24d',ds:'76062362-f238-4f57-8eb1-24b808f5404b',m:['VI7000','VI3000','VI1','STAGE BOX','LOCAL','M32','M32R','DL16','소형믹서']},
+ '무선 시스템':{pg:'413d2f7f513181e9b474cf47fb2a1b1b',ds:'277acdd6-e862-4aa7-ae55-41d92d523c82',m:['AD','UR4D','EW G4','PSM1000','PSM900','EW G4 IEM','SR2050','안테나·기타']},
+ '유선마이크 · DI':{pg:'413d2f7f513181468ec5c067e3fe6907',ds:'3abb973b-ea57-4078-b150-f56e8efb9956',m:['SM58','SM57','ISO2','ice cube','mke2','AR133','4099 클립','핀·이어셋','콘덴서']},
+ '케이블':{pg:'413d2f7f5131819bb505dd3ff7e8032e',ds:'7849a27b-75e2-44ab-8770-cd67792dacac',m:['XLR','라인·디지털','전기선','스피커선','광케이블','멀티','멀티 패치','UTP'],make:true},
+ '스탠드':{pg:'413d2f7f5131814f82cae68d7964404f',ds:'73548731-40be-4fc9-89ea-10297cc37a6b',m:['마이크 스탠드','스피커 스탠드','자바라','Kick','포디움']},
+ '기타 음향장비':{pg:'413d2f7f5131818ca2b4cf825882f7ae',ds:'e3a82f75-0922-4b45-8c2b-20df39d2f387',m:['퍼스널 믹서','전원분배기','스플리터','인터컴','모터','무전기','레코딩·기타']}};
+const FIELDS=Object.keys(EQF);
+const RACKS=[...Array(14)].map((_,i)=>'V-rack '+(i+1)).concat([...Array(8)].map((_,i)=>'4x3500 -'+(i+1)),['낱개']);
+const STC={'고장':'#e03131','수리중':'#e8590c','사용주의':'#f08c00','확인필요':'#7048e8','완료':'#2b8a3e','분실':'#868e96','처분':'#8c5a2b','제작':'#1c6fd1'};
+let QC={},IC={},liveQ=false,eqF='스피커',isF='열린 이슈',iCur=null,iSt='확인필요',eqLoading=false;
+const nOf=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:null};
+function parseQty(text){const c=(String(text).split('<content>')[1]||'').split('</content>')[0];
+  const st=c.indexOf('📈 연도별 수량');if(st<0)return[];let sec=c.slice(st);const nx=sec.slice(5).search(/\n## /);if(nx>=0)sec=sec.slice(0,nx+5);
+  const out=[];const re=/(?:###\s*([^\n]+)\n+)?<table[^>]*>([\s\S]*?)<\/table>/g;let m;
+  while(m=re.exec(sec)){const rows=[...m[2].matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(r=>[...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>|<td[^>]*\/>/g)].map(x=>(x[1]||'').replace(/<[^>]+>/g,'').trim()));
+    if(rows.length<2)continue;const keep=rows[0].map((h,i)=>i===0||rows.slice(1).some(r=>(r[i]||'')!==''));const pick=r=>r.filter((_,i)=>keep[i]);out.push({g:(m[1]||'').replace(/<[^>]+>/g,'').trim(),head:pick(rows[0]),rows:rows.slice(1).map(pick)})}
+  return out}
+async function loadEq(f){const cfg=EQF[f];if(!cfg||!mcp)return;eqLoading=true;renderEq();
+  const [pr,ir]=await Promise.allSettled([mcp.callTool(SRV,'notion-fetch',{id:cfg.pg},{cache:false}),rowsOf('collection://'+cfg.ds)]);
+  if(pr.status==='fulfilled'){let p=pr.value.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){p={text:p}}}QC[f]=parseQty((p&&p.text)||'')}else QC[f]=null;
+  if(ir.status==='fulfilled'){const rank={'고장':0,'수리중':1,'확인필요':2,'사용주의':3,'제작':4,'분실':5,'처분':6,'완료':7};
+    IC[f]=ir.value.map((r,i)=>({id:i,url:r.url||'',t:String(r['내용']||''),m:String(r['모델']||''),no:String(r['번호']||''),st:String(r['상태']||''),y:String(r['연도']||''),d:day10(r['date:날짜:start']),w:String(r['작성자 이름']||''),rk:String(r['랙']||'')})).sort((a,b)=>(rank[a.st]??9)-(rank[b.st]??9)||(b.d||'').localeCompare(a.d||''));liveQ=true}
+  else{IC[f]=null;toast(why(ir.reason))}
+  eqLoading=false;renderEq()}
+function renderEq(){const el=$('#mng-eq');if(!el)return;const cfg=EQF[eqF],q=QC[eqF],is=IC[eqF]||[],open=is.filter(x=>!['완료','처분'].includes(x.st));
+  const isList=is.filter(x=>isF==='전체'?true:isF==='열린 이슈'?!['완료','처분'].includes(x.st):x.st===isF);
+  el.innerHTML=`<div class="sec"><h2>🔊 장비 목록</h2></div>
+  <div class="fchips" id="eq-f">${FIELDS.map(f=>`<button class="${f===eqF?'on':''}" data-ef="${esc(f)}">${esc(f)}</button>`).join('')}</div>
+  ${eqLoading?'<div class="empty">노션에서 불러오는 중…</div>':''}
+  ${!mcp?'<div class="empty">노션에 연결되면 수량표와 이슈 기록이 보여요</div>':''}
+  ${q?`<div class="sec"><h2 style="font-size:17px">📈 연도별 수량</h2><a class="edit" href="${N+cfg.pg}" target="_blank" rel="noopener">노션에서 고치기 ›</a></div>
+  <p class="demo" style="margin:0 0 6px">수량은 노션 표에서 고쳐요 · 반출목록이 이 표 숫자를 따라요 · 앱에서는 보기만</p>
+  ${q.map(t=>`${t.g?`<div class="grp">${esc(t.g)}</div>`:''}<table class="qt"><thead><tr>${t.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>{const yi=t.head.indexOf('2026년'),pi=t.head.indexOf('2025년'),a=yi>=0?nOf(r[yi]):null,b=pi>=0?nOf(r[pi]):null;
+    return `<tr>${r.map((v,i)=>{let cls='';if(/🆕/.test(v))cls='up';else if(i===yi&&a!=null&&b!=null)cls=a>b?'up':a<b?'dn':'';else if(i===yi&&/–/.test(v)&&b)cls='dn';return `<td class="${cls}">${esc(v)}</td>`}).join('')}</tr>`}).join('')}</tbody></table>`).join('')}`:''}
+  ${IC[eqF]?`<div class="sec"><h2 style="font-size:17px">🛠️ 이슈 기록 <span style="font-size:13px;color:#7048e8">${open.length?'열린 이슈 '+open.length+'건':''}</span></h2><button class="edit" id="i-add">+ 이슈 쓰기</button></div>
+  <div class="fchips" id="is-f">${['열린 이슈','확인필요','고장','수리중','사용주의','완료','전체'].map(f=>`<button class="${f===isF?'on':''}" data-if="${f}">${f}</button>`).join('')}</div>
+  ${isList.length?isList.map(x=>`<button class="isu" data-is="${x.id}"><span class="st" style="background:${STC[x.st]||'#495057'}">${esc(x.st||'—')}</span><b>${esc(x.t)}</b><span class="m">${[x.m,x.rk,x.no?x.no+'번':'',x.y,x.d?ymd(x.d):'',x.w].filter(Boolean).map(esc).join(' · ')}</span></button>`).join(''):'<div class="empty">해당하는 이슈가 없어요</div>'}`:''}
+  <div class="sec"><h2 style="font-size:17px">📦 반출목록</h2></div><p class="demo" style="margin:0 0 8px">반출목록은 일정 → 「자세히 · 게시물」 → 🔊 음향 / 🎬 영상 반출목록 버튼으로 열어요</p>
+  <div class="sec"><h2 style="font-size:17px">노션에서 열기</h2></div>`+EQ.map((x,i)=>`<a class="eq" href="${N+x[2]}" target="_blank" rel="noopener"><div class="n" style="background:${x[3]}">${i+1}</div><div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div></a>`).join('');
+  if(mcp&&!eqLoading&&!(eqF in IC))loadEq(eqF)}
+document.addEventListener('click',e=>{let b;
+  if(b=e.target.closest('[data-ef]')){eqF=b.dataset.ef;renderEq()}
+  if(b=e.target.closest('[data-if]')){isF=b.dataset.if;renderEq()}
+  if(b=e.target.closest('[data-is]'))openI((IC[eqF]||[]).find(x=>x.id===+b.dataset.is));
+  if(e.target.closest('#i-add'))openI(null);
+  if(b=e.target.closest('#i-st [data-s]')){iSt=b.dataset.s;drawSt()}});
+function drawSt(){const ks=Object.keys(STC).filter(k=>k!=='제작'||EQF[eqF].make);$('#i-st').innerHTML=ks.map(k=>`<button data-s="${k}" class="${k===iSt?'on':''}" style="${k===iSt?`background:${STC[k]};border-color:${STC[k]}`:''}">${k}</button>`).join('')}
+function openI(x){const cfg=EQF[eqF];iCur=x;$('#i-title').textContent=x?'이슈 고치기':'새 이슈 쓰기';$('#i-sub').textContent=eqF+(x?'':' · 고장·수리·분실·처분 등');$('#i-ok').textContent=x?'저장':'올리기';$('#i-del').hidden=!x;
+  $('#i-m').innerHTML='<option value="">선택 안 함</option>'+[...new Set([...cfg.m,...(x&&x.m?[x.m]:[])])].map(m=>`<option>${esc(m)}</option>`).join('');
+  $('#i-rk-wrap').hidden=!cfg.rack;$('#i-rk').innerHTML='<option value="">선택 안 함</option>'+RACKS.map(r=>`<option>${r}</option>`).join('');
+  $('#i-y').innerHTML='<option value="">선택 안 함</option>'+(cfg.y27?['2027년']:[]).concat(['2026년','2025년','2024년','2023년']).map(y=>`<option>${y}</option>`).join('');
+  $('#i-t').value=x?x.t:'';$('#i-m').value=x?x.m:'';$('#i-rk').value=x?x.rk:'';$('#i-no').value=x?x.no:'';$('#i-y').value=x?x.y:'';$('#i-d').value=x?x.d:TODAY;$('#i-w').value=x&&x.w?x.w:myName();iSt=x&&x.st?x.st:'고장';drawSt();$('#sh-i').classList.add('on')}
+$('#i-ok').onclick=async()=>{const t=$('#i-t').value.trim(),btn=$('#i-ok'),lab=btn.textContent,cfg=EQF[eqF];if(!t){toast('내용을 적어 주세요');return}
+  const w=$('#i-w').value;keepName(w);const p={'내용':t,'상태':iSt,'작성자 이름':w},put=(k,v)=>{if(v)p[k]=v;else if(iCur)p[k]=null};
+  put('모델',$('#i-m').value);put('번호',$('#i-no').value.trim());put('연도',$('#i-y').value);if(cfg.rack)put('랙',$('#i-rk').value);
+  const d=$('#i-d').value;if(d){p['date:날짜:start']=d;p['date:날짜:is_datetime']=0}else if(iCur)p['date:날짜:start']=null;
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{if(iCur)await mcp.callTool(SRV,'notion-update-page',{page_id:pid(iCur.url),command:'update_properties',properties:p});
+    else await mcp.callTool(SRV,'notion-create-pages',{parent:{type:'data_source_id',data_source_id:cfg.ds},pages:[{properties:p}]});
+    $('#sh-i').classList.remove('on');toast('저장했어요 ✓');delete IC[eqF];loadEq(eqF)}catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent=lab}};
+$('#i-del').onclick=()=>delPage($('#i-del'),'🗑 이 이슈 지우기',iCur,()=>{$('#sh-i').classList.remove('on');delete IC[eqF];loadEq(eqF)});
+async function loadQ(){renderEq()}
+// 월간 근무배치표 (일정에서 자동)
+const RSTAFF=['이이사','양실장','안준용','조인기','정명기','정덕수','윤상묵','김상연','김광헌','이영범','김영인'];
+const RNAME={'이이사':'이득영','양실장':'양정모'};
+let rMon=TODAY.slice(0,7);
+function renderRos(){const el=$('#mng-ros');if(!el)return;const [y,m]=rMon.split('-').map(Number),days=new Date(y,m,0).getDate();
+  const ds=[...Array(days)].map((_,i)=>`${rMon}-${String(i+1).padStart(2,'0')}`);
+  const cell={};ds.forEach(d=>{onDay(d).forEach(e=>RSTAFF.forEach(n=>{if(e.w.includes(n)){(cell[n+d]=cell[n+d]||[]).push(e)}}))});
+  el.innerHTML=`<div class="sec"><h2>😤 월간 근무배치표</h2></div>
+  <div class="rnav"><button id="r-prev">◀</button><b style="font-size:18px">${y}년 ${m}월</b><button id="r-next">▶</button></div>
+  <p class="demo" style="margin:8px 0">일정에서 자동으로 만들어져요 · 칸을 누르면 그날 일정이 보여요 · 고치기는 일정에서</p>
+  <div class="rwrap"><table class="ros"><thead><tr><th class="nm">이름</th>${ds.map(d=>{const w=dt(d).getDay();return `<th class="${w?'':'sun'}${d===TODAY?' tdy':''}">${+d.slice(8)}<br>${WD[w]}</th>`}).join('')}<th>합계</th></tr></thead><tbody>
+  ${RSTAFF.map(n=>{let wk=0,off=0;const tds=ds.map(d=>{const l=cell[n+d]||[],o=l.filter(isOff),w=l.filter(e=>!isOff(e));if(w.length)wk++;else if(o.length)off++;
+     const x=w[0]||o[0];return `<td class="${dt(d).getDay()?'':'sun'}" data-rc="${n}|${d}">${x?`<b class="${w.length?'':'off'}" style="${w.length?`background:${kc(x)}`:''}">${w.length?esc(x.t.slice(0,3)):'휴'}</b>`:''}</td>`}).join('');
+     return `<tr><td class="nm">${esc(RNAME[n]||n)}</td>${tds}<td class="cnt">근무 ${wk}<br><span style="color:#fff;background:#e03131;border-radius:4px;padding:0 4px">휴무 ${off}</span></td></tr>`}).join('')}
+  </tbody></table></div>
+  <div class="sec"><h2 style="font-size:17px">지난 기록 (보관)</h2></div>
+  ${[['2026년 (10월까지)','40dd2f7f513181158f43c7ecdb27e4fe'],['2025년','40dd2f7f5131813798b7ccc6433d9d8e'],['2024년','40dd2f7f513181f7a5b5eba626e1e661'],['2023년','40dd2f7f513181d08395f6c179ec5a0c']].map(x=>`<a class="file" href="${N+x[1]}" target="_blank" rel="noopener"><b>📦 ${x[0]} 월간근무배치표</b><span>노션에서 열기</span></a>`).join('')}`;
+  const sc=el.querySelector('.rwrap'),t=el.querySelector('th.tdy');if(sc&&t)sc.scrollLeft=Math.max(0,t.offsetLeft-120)}
+document.addEventListener('click',e=>{let b;
+  if(e.target.closest('#r-prev')||e.target.closest('#r-next')){const [y,m]=rMon.split('-').map(Number),d=new Date(y,m-1+(e.target.closest('#r-next')?1:-1),1);rMon=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;renderRos();ensureMonth(rMon)}
+  if(b=e.target.closest('[data-rc]')){const [n,d]=b.dataset.rc.split('|'),l=onDay(d).filter(x=>x.w.includes(n));if(!l.length){toast(`${RNAME[n]||n} · ${lbl(d)} · 배치 없음`);return}
+    if(l.length===1&&!isOff(l[0]))openView(l[0]);else toast(`${RNAME[n]||n} · ${lbl(d)} · `+l.map(x=>isOff(x)?'휴무':x.t).join(', '))}});
+async function loadC(){try{const rows=await rowsOf(CDS);CARS.length=0;rows.filter(r=>r['차량명']).forEach((r,i)=>{const cs=day10(r['date:검사유효기간:start']),ce=day10(r['date:검사유효기간:end']),is=day10(r['date:보험기간:start']),ie=day10(r['date:보험기간:end']);
+  CARS.push({id:i,url:r.url||'',n:String(r['차량명']||''),num:String(r['차량번호']||''),own:String(r['소유회사']||''),chkS:ce?cs:'',chkE:ce||cs,insS:ie?is:'',insE:ie||is,ins:String(r['보험사']||''),call:String(r['보험 콜센터']||''),sos:String(r['긴급출동']||''),drv:String(r['운전자 범위']||''),reg:day10(r['date:최초등록일:start']),vin:String(r['차대번호']||''),memo:String(r['메모']||'')})});liveC=true;renderMng()}catch(err){liveC=false}}
+async function rowsOf(ds){const res=await mcp.callTool(SRV,'notion-query-data-sources',{data:{mode:'rows',data_source_url:ds,limit:100}},{cache:false});let p=res.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){}}return (p&&p.results)||[]}
+async function loadN(){try{const rows=await rowsOf(NDS);NOTES.length=0;rows.forEach((r,i)=>NOTES.push({id:i,url:r.url||'',t:String(r['제목']||''),d:day10(r['date:날짜:start'])||day10(r['게시일']),k:String(r['분류']||''),w:String(r['작성자 이름']||''),pin:r['📌 고정']==='__YES__'||r['📌 고정']===true}));liveN=true;renderNotes()}catch(err){liveN=false}}
+async function loadU(){try{const rows=await rowsOf(UDS);URG.length=0;rows.sort((a,b)=>String(b['게시 날짜']||'').localeCompare(String(a['게시 날짜']||''))).forEach((r,i)=>URG.push({id:i,url:r.url||'',t:String(r['건의사항']||''),k:String(r['종목']||''),d:String(r['설명']||''),r:day10(r['date:예약및 실행일:start']),w:String(r['작성자 이름']||''),c:day10(r['게시 날짜'])}));liveU=true;renderNotes()}catch(err){liveU=false}}
+// 비밀번호
+const lock=$('#lock');let ok=false;try{ok=sessionStorage.getItem('yl-ok')==='1'}catch(_){}
+if(ok)lock.classList.add('off');
+function tryPw(){if($('#pw').value==='0000'){lock.classList.add('off');try{sessionStorage.setItem('yl-ok','1')}catch(_){}}else{$('#pw-err').textContent='비밀번호가 달라요';$('#pw').value=''}}
+$('#pw-ok').onclick=tryPw;$('#pw').onkeydown=e=>{if(e.key==='Enter')tryPw()};
+// 노션 연결
+const SRV='Notion',DSID='272d2f7f-5131-8205-b193-87613435dcf2',DS='collection://'+DSID,TK='일정명 / Tasks';
+let mcp=null,live=false;
+const pid=u=>(String(u).match(/[0-9a-f]{32}/)||[''])[0];
+const arr=v=>Array.isArray(v)?v:(typeof v==='string'&&v.trim().startsWith('[')?(()=>{try{return JSON.parse(v)}catch(_){return[v]}})():(v?[String(v)]:[]));
+const day10=v=>v?String(v).slice(0,10):'';
+function fromRow(r,i){const s=day10(r['date:날짜:start']);return{id:i,url:r.url||'',t:String(r[TK]||''),s,e:day10(r['date:날짜:end'])||s,w:arr(r['근무자']),p:String(r['장소']||''),c:arr(r['이용 차량']),k:String(r['업무속성']||''),g:String(r['구분']||''),h:String(r['출근시간']||''),d:String(r['설명']||'')}}
+// 서버 모드(…onrender.com/app): 노션 요청을 서버가 대신 처리
+const ONSRV=typeof claude==='undefined'&&/^https?:$/.test(location.protocol);
+const SRVMCP={callTool:async function call(_s,tool,input,_o,again){let tok='';try{tok=localStorage.getItem('yl-app-token')||''}catch(_){}
+  let r;try{r=await fetch('/api/app/call',{method:'POST',headers:{'Content-Type':'application/json','x-app-token':tok},body:JSON.stringify({tool,input})})}catch(_){const e=new Error('인터넷 연결을 확인해 주세요');e.srv=1;e.code='NET';throw e}
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&j.code==='AUTH_REQUIRED'&&!again){const pw=prompt('열린기획 앱 비밀번호');if(pw!=null){const l=await fetch('/api/app/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(x=>x.json()).catch(()=>({}));if(l.token){try{localStorage.setItem('yl-app-token',l.token)}catch(_){}return call(_s,tool,input,_o,true)}}}
+  if(!r.ok){const e=new Error(j.error||'서버 오류');e.srv=1;e.code=j.code;throw e}
+  return{payload:j}}};
+function why(err,write){const c=err&&err.code;
+  if(err&&err.srv)return err.message||'서버 오류';
+  if(c==='needs_reauth')return '노션 연결이 풀렸어요 · claude.ai 설정 → 커넥터에서 노션을 다시 연결해 주세요';
+  if(c==='server_not_connected'||c==='selection_required')return '이 계정에 노션이 연결되어 있지 않아요 · claude.ai 설정 → 커넥터에서 추가해 주세요';
+  if(c==='approval_required'||c==='not_in_manifest')return '노션 사용 허락이 필요해요 · 허락 창에서 「허용」을 눌러 주세요';
+  if(c==='server_unavailable'||c==='upstream_error')return write?'응답이 늦어요 · 저장됐을 수도 있으니 새로고침 후 확인해 주세요':'노션이 잠시 응답하지 않아요 · 조금 뒤 다시 열어 주세요';
+  if(c==='tool_error')return '노션이 거절했어요: '+String(err.message||'').slice(0,80);
+  if(c==='held_export'&&err.message)return err.message;
+  return '노션 연결이 안 돼요 ('+(c||'알 수 없음')+')'}
+function setStatus(t){$('#status').textContent=t}
+const FP=[TK,'날짜','근무자','장소','이용 차량','업무속성','구분','출근시간','설명'];
+const loadedM=new Set();
+const dFilter=(op,v,useEnd)=>({type:'property',property:'날짜',propertyType:'date',operator:op,value:{type:'exact',value:v},...(useEnd?{use_end:true}:{})});
+async function rowsQ(filters){const res=await mcp.callTool(SRV,'notion-query-data-sources',{data:{mode:'rows',data_source_url:DS,limit:100,filter_properties:FP,filter:{type:'group',operator:'and',filters}}},{cache:false});
+  let p=res.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){}}return (p&&p.results)||[]}
+async function loadRange(a,b){const jobs=[];for(let d=a;d<=b;d=add(d,14)){const e=add(d,13)<b?add(d,13):b;jobs.push(rowsQ([dFilter('date_is_on_or_after',d),dFilter('date_is_on_or_before',e)]))}
+  jobs.push(rowsQ([dFilter('date_is_before',a),dFilter('date_is_on_or_after',a,true)]));
+  const all=(await Promise.all(jobs)).flat().filter(r=>r['date:날짜:start']);const seen=new Map();all.forEach(r=>seen.set(r.url,r));return [...seen.values()]}
+function mergeRows(rows,a,b){for(let i=E.length-1;i>=0;i--){const x=E[i];if(x.s<=b&&x.e>=a)E.splice(i,1)}rows.map(fromRow).forEach(e=>E.push(e));E.forEach((x,i)=>x.id=i)}
+async function load(quiet){
+  if(!quiet)setStatus('노션에서 불러오는 중…');
+  const a=add(TODAY,-35),b=add(TODAY,70);
+  try{const rows=await loadRange(a,b);if(!live){E.length=0}mergeRows(rows,a,b);live=true;
+    for(let d=a;d<=b;d=add(d,28))loadedM.add(d.slice(0,7));
+    const d=new Date();setStatus(`🟢 노션 근무 DB(원본) 연결됨 · ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} 불러옴 · 고치면 바로 저장돼요`);rerender()}
+  catch(err){live=false;setStatus('⚪ '+why(err)+' · 지금은 12/7 복사본을 보여 줘요')}}
+async function ensureMonth(m){if(!live||loadedM.has(m))return;loadedM.add(m);const [y,mo]=m.split('-').map(Number),a=m+'-01',b=`${m}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`;
+  try{setStatus('노션에서 '+mo+'월 일정을 불러오는 중…');mergeRows(await loadRange(a,b),a,b);setStatus('🟢 노션 근무 DB(원본) 연결됨');rerender()}catch(err){loadedM.delete(m);toast(why(err))}}
+rerender();renderNotes();renderMng();
+(ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
+}
+</script>
+</body>
+</html>

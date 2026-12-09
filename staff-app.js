@@ -1,0 +1,333 @@
+// 열린기획 직원앱 (/app) — 앱 화면이 보내는 노션 요청을 서버가 직원앱 전용 키(APP_NOTION_KEY)로 대신 처리합니다.
+// 앱이 쓰던 노션 도구 5가지(조회·만들기·고치기·페이지 읽기·지우기)를 같은 모양으로 흉내 냅니다.
+// 정해 둔 표(일정·공지·긴급안건·차량·정비·장비 이슈)와 장비 페이지 말고는 손대지 못하게 막습니다.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson, sendError, limited }) {
+  const KEY = process.env.APP_NOTION_KEY || '';
+  const PASSWORD = process.env.APP_PASSWORD || '';          // 비워 두면 비밀번호 없이 열림
+  const nid = (s) => { const t = String(s || '').replace(/-/g, ''); return (t.match(/[0-9a-f]{32}/i) || [t])[0].toLowerCase(); };
+  const dash = (s) => { const h = nid(s); return h.length === 32 ? `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` : h; };
+
+  // 앱이 읽고 쓸 수 있는 표(데이터 소스)
+  const SOURCES = new Set([
+    '272d2f7f-5131-8205-b193-87613435dcf2', // 근무(일정)
+    '41bd2f7f-5131-8169-86ef-000bdd8a6bb2', // 공지 목록
+    '418d2f7f-5131-80fc-a2de-000b89047a6f', // 긴급안건
+    'f5cd2f7f-5131-82fe-8382-070dcf19a274', // 차량 관리 대장
+    '23fd2f7f-5131-83c3-82de-071f6c65e6c7', '19cd2f7f-5131-82b8-894a-07855a9e3e89', // 정비 내역
+    '871d2f7f-5131-8205-97b5-874e9714911b', '4ccd2f7f-5131-822e-8f52-87b5b1245f7d',
+    '31d32b4f-9f75-4664-a937-bfd99f6a30ad', '6fdb220d-3b0d-458a-bb2c-855175593582', // 장비 이슈 기록 8곳
+    '76062362-f238-4f57-8eb1-24b808f5404b', '277acdd6-e862-4aa7-ae55-41d92d523c82',
+    '3abb973b-ea57-4078-b150-f56e8efb9956', '7849a27b-75e2-44ab-8770-cd67792dacac',
+    '73548731-40be-4fc9-89ea-10297cc37a6b', 'e3a82f75-0922-4b45-8c2b-20df39d2f387',
+  ].map(nid));
+  const NOTICE_DS = nid('41bd2f7f-5131-8169-86ef-000bdd8a6bb2');
+  // 읽기만 하는 장비 분야 페이지(연도별 수량표)
+  const READ_PAGES = new Set(['413d2f7f513181e88823ff43b026da51', '413d2f7f51318126a14df14b4aa6d05c', '413d2f7f513181f5bbc4c6563a5ed24d',
+    '413d2f7f513181e9b474cf47fb2a1b1b', '413d2f7f513181468ec5c067e3fe6907', '413d2f7f5131819bb505dd3ff7e8032e',
+    '413d2f7f5131814f82cae68d7964404f', '413d2f7f5131818ca2b4cf825882f7ae']);
+
+  const api = (method, p, body) => notionRequest(method, p, body, KEY);
+  const deny = () => { throw new AppError('APP_FORBIDDEN'); };
+
+  // ── 표 구조(칸 종류) — 10분 보관 ──
+  const schemas = new Map();
+  async function schema(ds) {
+    const c = schemas.get(ds);
+    if (c && Date.now() - c.at < 10 * 60 * 1000) return c.props;
+    const d = await api('GET', `/v1/data_sources/${dash(ds)}`);
+    schemas.set(ds, { at: Date.now(), props: d.properties || {} });
+    return d.properties || {};
+  }
+  // 페이지가 어느 표에 속하는지 확인
+  async function pageInfo(id) {
+    const p = await api('GET', `/v1/pages/${dash(id)}`);
+    const par = p.parent || {};
+    return { page: p, ds: nid(par.data_source_id || ''), ok: SOURCES.has(nid(par.data_source_id || '')) };
+  }
+
+  // ── 노션 값 → 앱 모양(평평한 값) ──
+  const plain = (rt) => (rt || []).map((t) => t.plain_text || '').join('');
+  const pageUrl = (id) => `https://www.notion.so/${nid(id)}`;
+  function flat(page) {
+    const o = { url: pageUrl(page.id) };
+    for (const [name, v] of Object.entries(page.properties || {})) {
+      switch (v.type) {
+        case 'title': o[name] = plain(v.title); break;
+        case 'rich_text': o[name] = plain(v.rich_text); break;
+        case 'select': o[name] = v.select ? v.select.name : null; break;
+        case 'status': o[name] = v.status ? v.status.name : null; break;
+        case 'multi_select': o[name] = JSON.stringify((v.multi_select || []).map((x) => x.name)); break;
+        case 'number': o[name] = v.number; break;
+        case 'checkbox': o[name] = v.checkbox ? '__YES__' : '__NO__'; break;
+        case 'url': o[name] = v.url; break;
+        case 'email': o[name] = v.email; break;
+        case 'phone_number': o[name] = v.phone_number; break;
+        case 'created_time': o[name] = v.created_time; break;
+        case 'last_edited_time': o[name] = v.last_edited_time; break;
+        case 'created_by': o[name] = v.created_by && (v.created_by.name || v.created_by.id); break;
+        case 'people': o[name] = JSON.stringify((v.people || []).map((x) => x.name || x.id)); break;
+        case 'relation': o[name] = JSON.stringify((v.relation || []).map((x) => pageUrl(x.id))); break;
+        case 'date':
+          o[`date:${name}:start`] = v.date ? v.date.start : null;
+          o[`date:${name}:end`] = v.date ? v.date.end : null;
+          o[`date:${name}:is_datetime`] = v.date && v.date.start && v.date.start.length > 10 ? 1 : 0;
+          break;
+        case 'formula': { const f = v.formula || {}; o[name] = f[f.type] && f.type === 'date' ? f.date.start : f[f.type]; break; }
+        case 'unique_id': o[name] = v.unique_id ? `${v.unique_id.prefix ? v.unique_id.prefix + '-' : ''}${v.unique_id.number}` : null; break;
+        default: break;   // 파일·버튼·롤업 등은 앱에서 안 씀
+      }
+    }
+    return o;
+  }
+
+  // ── 앱 모양 → 노션 값 ──
+  const rt = (s) => { const out = []; s = String(s == null ? '' : s); for (let i = 0; i < s.length; i += 1900) out.push({ type: 'text', text: { content: s.slice(i, i + 1900) } }); return out; };
+  const list = (v) => { if (Array.isArray(v)) return v; if (typeof v === 'string' && v.trim().startsWith('[')) { try { return JSON.parse(v); } catch { /* 아래로 */ } } return v ? [v] : []; };
+  function toProps(input, props, isNew) {
+    const out = {};
+    const dates = {};
+    for (const [k, v] of Object.entries(input || {})) {
+      const m = k.match(/^date:(.+):(start|end|is_datetime)$/);
+      if (m) { (dates[m[1]] = dates[m[1]] || {})[m[2]] = v; continue; }
+      const def = props[k];
+      if (!def) throw new AppError('BAD_REQUEST');
+      const t = def.type;
+      if (t === 'title') out[k] = { title: rt(v) };
+      else if (t === 'rich_text') out[k] = { rich_text: v == null ? [] : rt(v) };
+      else if (t === 'select') out[k] = { select: v ? { name: String(v) } : null };
+      else if (t === 'status') { if (v) out[k] = { status: { name: String(v) } }; }
+      else if (t === 'multi_select') out[k] = { multi_select: list(v).map((n) => ({ name: String(n) })) };
+      else if (t === 'number') out[k] = { number: v == null || v === '' ? null : Number(v) };
+      else if (t === 'checkbox') out[k] = { checkbox: v === true || v === '__YES__' };
+      else if (t === 'url') out[k] = { url: v || null };
+      else if (t === 'relation') out[k] = { relation: list(v).map((u) => ({ id: dash(u) })) };
+      else throw new AppError('BAD_REQUEST');   // 만든 사람·만든 날짜 같은 칸은 고칠 수 없음
+    }
+    for (const [k, d] of Object.entries(dates)) {
+      if (!props[k] || props[k].type !== 'date') throw new AppError('BAD_REQUEST');
+      if (d.start === null || d.start === '') { out[k] = { date: null }; continue; }
+      if (d.start === undefined) { if (!isNew) continue; out[k] = { date: null }; continue; }
+      out[k] = { date: { start: d.start, end: d.end || null } };
+    }
+    return out;
+  }
+
+  // ── 조회 조건 바꾸기 ──
+  const DATE_OP = { date_is: 'equals', date_is_before: 'before', date_is_after: 'after', date_is_on_or_before: 'on_or_before', date_is_on_or_after: 'on_or_after' };
+  const STR_OP = { string_is: 'equals', string_is_not: 'does_not_equal', string_contains: 'contains', string_does_not_contain: 'does_not_contain', string_starts_with: 'starts_with', string_ends_with: 'ends_with' };
+  const NUM_OP = { number_equals: 'equals', number_does_not_equal: 'does_not_equal', number_greater_than: 'greater_than', number_less_than: 'less_than', number_greater_than_or_equal_to: 'greater_than_or_equal_to', number_less_than_or_equal_to: 'less_than_or_equal_to' };
+  function convFilter(f, post, props) {
+    if (!f) return null;
+    if (f.type === 'group') {
+      const items = (f.filters || []).map((x) => convFilter(x, f.operator === 'and' ? post : null, props)).filter(Boolean);
+      if (!items.length) return null;
+      return { [f.operator === 'or' ? 'or' : 'and']: items };
+    }
+    const p = f.property, op = f.operator, val = f.value && f.value.value;
+    const def = props[p]; if (!def) throw new AppError('BAD_REQUEST');
+    const t = def.type;
+    if (op === 'is_empty' || op === 'is_not_empty') return { property: p, [t]: { [op]: true } };
+    if (DATE_OP[op]) {
+      if (f.use_end) { if (!post) throw new AppError('BAD_REQUEST'); post.push({ p, op: DATE_OP[op], v: val }); return null; }
+      return { property: p, [t]: { [DATE_OP[op]]: val } };
+    }
+    if (STR_OP[op]) return { property: p, [t]: { [STR_OP[op]]: val } };
+    if (NUM_OP[op]) return { property: p, number: { [NUM_OP[op]]: val } };
+    if (op === 'enum_is' || op === 'enum_is_not') return { property: p, [t]: { [op === 'enum_is' ? 'equals' : 'does_not_equal']: val } };
+    if (op === 'enum_contains' || op === 'enum_does_not_contain') return { property: p, multi_select: { [op === 'enum_contains' ? 'contains' : 'does_not_contain']: val } };
+    if (op === 'relation_contains' || op === 'relation_does_not_contain') return { property: p, relation: { [op === 'relation_contains' ? 'contains' : 'does_not_contain']: dash(val) } };
+    if (op === 'checkbox_is' || op === 'checkbox_is_not') return { property: p, checkbox: { [op === 'checkbox_is' ? 'equals' : 'does_not_equal']: !!val } };
+    throw new AppError('BAD_REQUEST');
+  }
+  const passPost = (row, post) => post.every(({ p, op, v }) => {
+    const d = row[`date:${p}:end`] || row[`date:${p}:start`]; if (!d) return false;
+    const a = String(d).slice(0, 10);
+    return op === 'equals' ? a === v : op === 'before' ? a < v : op === 'after' ? a > v : op === 'on_or_before' ? a <= v : a >= v;
+  });
+
+  async function query(data) {
+    if (!data || data.mode !== 'rows') throw new AppError('BAD_REQUEST');
+    const ds = nid(data.data_source_url); if (!SOURCES.has(ds)) deny();
+    const props = await schema(ds);
+    const post = [];
+    const filter = convFilter(data.filter, post, props);
+    const limit = Math.min(Number(data.limit) || 50, 100);
+    const body = { page_size: 100 };
+    if (filter) body.filter = filter.property ? filter : filter;
+    if (Array.isArray(data.sort) && data.sort.length) body.sorts = data.sort.map((s) => ({ property: s.property, direction: s.direction === 'descending' ? 'descending' : 'ascending' }));
+    const out = [];
+    let cursor, pages = 0;
+    do {
+      if (cursor) body.start_cursor = cursor;
+      const r = await api('POST', `/v1/data_sources/${dash(ds)}/query`, body);
+      for (const pg of r.results || []) { const row = flat(pg); if (!post.length || passPost(row, post)) out.push(row); }
+      cursor = r.has_more ? r.next_cursor : null; pages++;
+    } while (cursor && out.length < limit && pages < (post.length ? 8 : 1));
+    return { results: out.slice(0, limit), has_more: !!cursor || out.length > limit };
+  }
+
+  // ── 페이지 본문 → 앱이 읽던 글 모양 ──
+  const inline = (rts) => (rts || []).map((t) => { const s = (t.plain_text || '').replace(/</g, '‹').replace(/>/g, '›'); return t.annotations && t.annotations.bold && s.trim() ? `<b>${s}</b>` : s; }).join('');
+  async function children(id) {
+    const all = []; let cursor;
+    do { const r = await api('GET', `/v1/blocks/${dash(id)}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`); all.push(...(r.results || [])); cursor = r.has_more ? r.next_cursor : null; } while (cursor && all.length < 1000);
+    return all;
+  }
+  async function toMd(blocks) {
+    const out = [];
+    for (const b of blocks) {
+      const v = b[b.type] || {};
+      const txt = inline(v.rich_text);
+      switch (b.type) {
+        case 'paragraph':
+          if (v.color === 'gray_background') out.push(`<p color="gray_bg">\n<p>${txt || '　'}</p>\n</p>`);
+          else out.push(txt);
+          break;
+        case 'heading_1': out.push(`# ${txt}`); break;
+        case 'heading_2': out.push(`## ${txt}`); break;
+        case 'heading_3': out.push(`### ${txt}`); break;
+        case 'bulleted_list_item': out.push(`- ${txt}`); break;
+        case 'numbered_list_item': out.push(`1. ${txt}`); break;
+        case 'to_do': out.push(`- [${v.checked ? 'x' : ' '}] ${txt}`); break;
+        case 'quote': out.push(`> ${txt}`); break;
+        case 'callout': out.push(`<callout>\n${txt}\n</callout>`); break;
+        case 'toggle': out.push(`<toggle>${txt}</toggle>`); break;
+        case 'divider': out.push('---'); break;
+        case 'child_page': out.push(`<page url="${pageUrl(b.id)}">${(v.title || '').replace(/[<>]/g, '')}</page>`); break;
+        case 'child_database': out.push(`<database>${(v.title || '').replace(/[<>]/g, '')}</database>`); break;
+        case 'image': out.push('<image>'); break;
+        case 'table': {
+          const rows = await children(b.id);
+          out.push('<table>\n' + rows.filter((r) => r.type === 'table_row').map((r) => '<tr>\n' + (r.table_row.cells || []).map((c) => `<td>\n${inline(c)}\n</td>`).join('\n') + '\n</tr>').join('\n') + '\n</table>');
+          break;
+        }
+        default: break;
+      }
+    }
+    return out.join('\n\n');
+  }
+  async function fetchPage(id) {
+    id = nid(id);
+    if (!READ_PAGES.has(id)) { const info = await pageInfo(id); if (!info.ok) deny(); }
+    const md = await toMd(await children(id));
+    return { text: `<content>\n${md}\n</content>` };
+  }
+
+  // ── 앱이 쓰는 글 → 노션 블록 ──
+  function richFromMd(s) {
+    const parts = []; const re = /\*\*([^*]+)\*\*/g; let last = 0, m;
+    while ((m = re.exec(s))) { if (m.index > last) parts.push(...rt(s.slice(last, m.index))); parts.push(...rt(m[1]).map((x) => ({ ...x, annotations: { bold: true } }))); last = re.lastIndex; }
+    if (last < s.length) parts.push(...rt(s.slice(last)));
+    return parts;
+  }
+  function toBlocks(md) {
+    const blocks = [];
+    for (const chunk of String(md || '').split(/\n{2,}/)) {
+      const c = chunk.trim(); if (!c) continue;
+      if (/^<p color="gray_bg">/.test(c)) { blocks.push({ type: 'paragraph', paragraph: { rich_text: rt('　'), color: 'gray_background' } }); continue; }
+      const lines = c.split('\n');
+      if (lines.every((l) => /^(-|\d+\.)\s/.test(l.trim()))) {
+        for (const l of lines) { const num = /^\d+\./.test(l.trim()); const t = l.trim().replace(/^(-|\d+\.)\s/, ''); const ty = num ? 'numbered_list_item' : 'bulleted_list_item'; blocks.push({ type: ty, [ty]: { rich_text: richFromMd(t) } }); }
+        continue;
+      }
+      const h = c.match(/^(#{1,3})\s+(.*)$/);
+      if (h && lines.length === 1) { const ty = `heading_${h[1].length}`; blocks.push({ type: ty, [ty]: { rich_text: richFromMd(h[2]) } }); continue; }
+      blocks.push({ type: 'paragraph', paragraph: { rich_text: richFromMd(c) } });
+    }
+    return blocks;
+  }
+  async function append(id, blocks) { for (let i = 0; i < blocks.length; i += 90) await api('PATCH', `/v1/blocks/${dash(id)}/children`, { children: blocks.slice(i, i + 90) }); }
+
+  async function updatePage(input) {
+    const info = await pageInfo(input.page_id); if (!info.ok) deny();
+    if (input.command === 'update_properties') {
+      const props = await schema(info.ds);
+      await api('PATCH', `/v1/pages/${dash(input.page_id)}`, { properties: toProps(input.properties, props, false) });
+      return { ok: true };
+    }
+    if (input.command === 'insert_content') { await append(input.page_id, toBlocks(input.content)); return { ok: true }; }
+    if (input.command === 'replace_content') {
+      if (info.ds !== NOTICE_DS) deny();   // 본문 통째 바꾸기는 공지에서만
+      const old = await children(input.page_id);
+      for (const b of old) if (!['child_page', 'child_database'].includes(b.type)) await api('DELETE', `/v1/blocks/${b.id}`);
+      await append(input.page_id, toBlocks(input.new_str));
+      return { ok: true };
+    }
+    throw new AppError('BAD_REQUEST');
+  }
+  async function createPages(input) {
+    const par = input.parent || {}; const ds = nid(par.data_source_id); if (!SOURCES.has(ds)) deny();
+    const props = await schema(ds);
+    const made = [];
+    for (const pg of (input.pages || []).slice(0, 5)) {
+      const body = { parent: { type: 'data_source_id', data_source_id: dash(ds) }, properties: toProps(pg.properties, props, true) };
+      const blocks = pg.content ? toBlocks(pg.content) : [];
+      if (blocks.length) body.children = blocks.slice(0, 90);
+      const r = await api('POST', '/v1/pages', body);
+      if (blocks.length > 90) await append(r.id, blocks.slice(90));
+      made.push({ url: pageUrl(r.id) });
+    }
+    return { pages: made };
+  }
+  async function deletePages(input) {
+    for (const id of (input.page_ids || []).slice(0, 5)) {
+      const info = await pageInfo(id); if (!info.ok) deny();
+      await api('PATCH', `/v1/pages/${dash(id)}`, { in_trash: true });
+    }
+    return { ok: true };
+  }
+
+  // ── 비밀번호(선택) ──
+  const tokFor = () => crypto.createHmac('sha256', `${process.env.TOKEN_SECRET || KEY}|staff-app`).update(PASSWORD).digest('hex');
+  const authed = (req) => !PASSWORD || String(req.headers['x-app-token'] || '') === tokFor();
+
+  // ── 화면 파일 ──
+  const PUB = path.join(__dirname, 'public');
+  const read = (f) => { try { return fs.readFileSync(path.join(PUB, f)); } catch { return null; } };
+  const APP_HTML = read('app.html'), ICON = read('app-icon.png');
+  const MANIFEST = JSON.stringify({ name: '열린기획', short_name: '열린기획', start_url: '/app', scope: '/app', display: 'standalone', background_color: '#f4f2ee', theme_color: '#1d1c1a', icons: [{ src: '/app/icon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] });
+
+  return async function handle(req, res, url, ip) {
+    const p = url.pathname;
+    if (req.method === 'GET' && (p === '/app' || p === '/app/')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return res.end(APP_HTML || '앱 파일이 없습니다');
+    }
+    if (req.method === 'GET' && p === '/app/manifest.json') { res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' }); return res.end(MANIFEST); }
+    if (req.method === 'GET' && p === '/app/icon.png' && ICON) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); return res.end(ICON); }
+    if (req.method === 'POST' && p === '/api/app/login') {
+      if (limited(`applogin:${ip}`, 10, 60 * 1000)) return sendError(res, 'TOO_MANY');
+      if (!PASSWORD) return sendJson(res, 200, { open: true });
+      const body = await readJson(req).catch(() => ({}));
+      const a = crypto.createHash('sha256').update(String(body.password || '')).digest(), b = crypto.createHash('sha256').update(PASSWORD).digest();
+      if (!crypto.timingSafeEqual(a, b)) return sendError(res, 'BAD_PASSWORD');
+      return sendJson(res, 200, { token: tokFor() });
+    }
+    if (req.method === 'POST' && p === '/api/app/call') {
+      if (limited(`app:${ip}`, 240, 60 * 1000)) return sendError(res, 'TOO_MANY');
+      if (!KEY) return sendError(res, 'APP_NO_KEY');
+      if (!authed(req)) return sendError(res, 'AUTH_REQUIRED');
+      try {
+        const { tool, input } = await readJson(req, 256 * 1024);
+        let out;
+        if (tool === 'notion-query-data-sources') out = await query(input && input.data);
+        else if (tool === 'notion-fetch') out = await fetchPage(input && input.id);
+        else if (tool === 'notion-update-page') out = await updatePage(input || {});
+        else if (tool === 'notion-create-pages') out = await createPages(input || {});
+        else if (tool === 'notion-delete-pages') out = await deletePages(input || {});
+        else return sendError(res, 'BAD_REQUEST');
+        return sendJson(res, 200, out);
+      } catch (e) {
+        const code = e instanceof AppError ? e.code : 'NOTION_ERROR';
+        if (!(e instanceof AppError)) console.error('직원앱 오류:', e);
+        return sendError(res, code);
+      }
+    }
+    return sendError(res, 'NOT_FOUND');
+  };
+};

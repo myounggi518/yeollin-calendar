@@ -20,3 +20,4 @@ services:
         sync: false
       - key: NODE_VERSION
         value: "22"
+      # 직원앱(/app): Render 환경변수에 APP_NOTION_KEY(직원앱 전용 노션 키)를 직접 넣으세요. APP_PASSWORD를 넣으면 앱이 잠깁니다.

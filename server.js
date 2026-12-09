@@ -81,6 +81,8 @@ const ERRORS = {
   VOTE_ALL_DONE:     [409, '모두 투표했어요! 🎉'],
   NOT_FOUND:         [404, '페이지를 찾을 수 없습니다.'],
   STOCK_OVER:        [409, '재고현황의 숫자를 넘어서면 선택할 수 없습니다.'],
+  APP_NO_KEY:        [503, '직원앱 노션 키(APP_NOTION_KEY)가 아직 설정되지 않았어요. 관리자에게 알려 주세요.'],
+  APP_FORBIDDEN:     [403, '직원앱에서는 이 페이지를 고칠 수 없어요.'],
 };
 
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest();
@@ -603,6 +605,8 @@ function readJson(req, limit = 8 * 1024) {
   });
 }
 
+const staffApp = require('./staff-app')({ notionRequest, AppError, readJson, sendJson, sendError, limited });
+
 async function handle(req, res) {
   setSecurityHeaders(res);
   const url = new URL(req.url, 'http://x');
@@ -613,6 +617,9 @@ async function handle(req, res) {
     return res.end(INDEX_HTML);
   }
   if (req.method === 'GET' && url.pathname === '/healthz') return sendJson(res, 200, { ok: true });
+
+  // ── 직원앱 ──
+  if (url.pathname === '/app' || url.pathname.startsWith('/app/') || url.pathname.startsWith('/api/app/')) return staffApp(req, res, url, ip);
 
   if (req.method === 'POST' && url.pathname === '/api/login') {
     if (limited(`login:${ip}`, 10, 60 * 1000) || limited('login:all', 100, 10 * 60 * 1000)) return sendError(res, 'TOO_MANY');

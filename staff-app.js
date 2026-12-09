@@ -282,6 +282,78 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     return { ok: true };
   }
 
+  // ── 일정의 자료·사진 하위 페이지 ──
+  const WORK_DS = nid('272d2f7f-5131-8205-b193-87613435dcf2');
+  const KIND = { doc: { re: /사전미팅|자료/, title: '사전미팅및자료파일 첨부' }, photo: { re: /현장사진|사진/, title: '행사현장사진' } };
+  async function subPage(eventId, kind, make) {
+    const info = await pageInfo(eventId); if (info.ds !== WORK_DS) deny();
+    const kids = await children(eventId);
+    const hit = kids.find((b) => b.type === 'child_page' && KIND[kind].re.test(b.child_page.title || ''));
+    if (hit) return nid(hit.id);
+    if (!make) return null;
+    const r = await api('POST', '/v1/pages', { parent: { type: 'page_id', page_id: dash(eventId) }, properties: { title: { title: rt(KIND[kind].title) } } });
+    return nid(r.id);
+  }
+  // 하위 페이지 안의 파일·사진 목록
+  async function listFiles(eventId, kind) {
+    const sub = await subPage(eventId, kind, false);
+    if (!sub) return { page: null, items: [] };
+    const items = [];
+    for (const b of await children(sub)) {
+      const v = b[b.type] || {};
+      if (['image', 'file', 'pdf', 'video', 'audio'].includes(b.type)) {
+        const url = v.type === 'file' ? v.file && v.file.url : v.type === 'external' ? v.external && v.external.url : null;
+        let name = v.name || plain(v.caption) || '';
+        if (!name && url) { try { name = decodeURIComponent(new URL(url).pathname.split('/').pop()); } catch { name = ''; } }
+        items.push({ t: b.type, url, name: name || (b.type === 'image' ? '사진' : '파일') });
+      } else if (b.type === 'paragraph' && (v.rich_text || []).some((x) => x.annotations && x.annotations.bold)) {
+        items.push({ t: 'head', name: plain(v.rich_text) });
+      }
+    }
+    return { page: pageUrl(sub), items };
+  }
+  // 노션이 받는 확장자 (그 밖의 파일은 zip으로 묶어 올림)
+  const OK_EXT = new Set('pdf txt csv json md html xml doc docx xls xlsx ppt pptx odt ods odp rtf zip gz tar 7z rar epub ics jpg jpeg png gif webp heic heif svg tif tiff bmp avif mp3 wav m4a aac ogg flac mp4 mov webm m4v avi mkv dwg dxf'.split(' '));
+  const crcTable = (() => { const t = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
+  const crc32 = (buf) => { let c = -1; for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+  function zipOne(name, data) {      // 압축 없이 담기만 하는 zip (한글 이름 지원)
+    const nm = Buffer.from(name, 'utf8'), crc = crc32(data);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nm.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nm.length, 28);
+    const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + nm.length, 12); end.writeUInt32LE(30 + nm.length + data.length, 16);
+    return Buffer.concat([lh, nm, data, ch, nm, end]);
+  }
+  const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', zip: 'application/zip' };
+  async function sendFile(name, data, type) {
+    const up = await api('POST', '/v1/file_uploads', { mode: 'single_part', filename: name, content_type: type });
+    const form = new FormData();
+    form.append('file', new Blob([data], { type }), name);
+    let res;
+    try {
+      res = await fetch(`${process.env.NOTION_API_BASE || 'https://api.notion.com'}/v1/file_uploads/${up.id}/send`, { method: 'POST', headers: { Authorization: `Bearer ${KEY}`, 'Notion-Version': '2025-09-03' }, body: form, signal: AbortSignal.timeout(60000) });
+    } catch { throw new AppError('NOTION_NETWORK'); }
+    if (!res.ok) { console.error('파일 올리기 실패', res.status, await res.text().catch(() => '')); throw new AppError('APP_UPLOAD_FAIL'); }
+    return up.id;
+  }
+  const kstStamp = () => { const d = new Date(Date.now() + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  async function upload(q, data) {
+    const kind = q.get('kind') === 'photo' ? 'photo' : 'doc';
+    let name = String(q.get('name') || 'file').replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 120);
+    let ext = (name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
+    let type = String(q.get('type') || '') || MIME[ext] || 'application/octet-stream';
+    if (!OK_EXT.has(ext)) { data = zipOne(name, data); name = `${name}.zip`; ext = 'zip'; type = 'application/zip'; }
+    const sub = await subPage(q.get('event'), kind, true);
+    const id = await sendFile(name, data, type);
+    const blocks = [];
+    const by = String(q.get('by') || '').slice(0, 20);
+    if (q.get('head') === '1' && by) blocks.push({ type: 'paragraph', paragraph: { rich_text: [{ type: 'text', text: { content: `${by} · ${kstStamp()}` }, annotations: { bold: true } }] } });
+    const bt = type.startsWith('image/') ? 'image' : ext === 'pdf' ? 'pdf' : 'file';
+    blocks.push({ type: bt, [bt]: { type: 'file_upload', file_upload: { id }, ...(bt === 'file' ? { name } : {}) } });
+    await append(sub, blocks);
+    memo.clear();
+    return { ok: true, name, zipped: ext === 'zip' && !/\.zip$/i.test(String(q.get('name') || '')) };
+  }
+
   // ── 서버 기억(1분): 같은 조회는 노션에 다시 묻지 않음. 누가 저장하면 바로 비움 ──
   const memo = new Map();
   const TTL = 60 * 1000;
@@ -298,6 +370,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     input = input || {};
     if (tool === 'notion-query-data-sources') return cached('q' + JSON.stringify(input.data), () => query(input.data));
     if (tool === 'notion-fetch') return cached('f' + nid(input.id), () => fetchPage(input.id));
+    if (tool === 'app-files') return cached('l' + nid(input.event) + input.kind, () => listFiles(input.event, input.kind === 'photo' ? 'photo' : 'doc'));
     let out;
     try {
       if (tool === 'notion-update-page') out = await updatePage(input);
@@ -342,6 +415,17 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
       try {
         const { tool, input } = await readJson(req, 256 * 1024);
         return sendJson(res, 200, await run(tool, input));
+      } catch (e) { return sendError(res, errOut(e).code); }
+    }
+    // 사진·자료 올리기 (파일 하나씩, 20MB까지)
+    if (req.method === 'POST' && p === '/api/app/upload') {
+      if (!KEY) return sendError(res, 'APP_NO_KEY');
+      if (!authed(req)) return sendError(res, 'AUTH_REQUIRED');
+      if (limited(`appup:${ip}`, 60, 60 * 1000)) return sendError(res, 'TOO_MANY');
+      try {
+        const data = await new Promise((ok, no) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > 20 * 1024 * 1024) { no(new AppError('APP_TOO_BIG')); req.destroy(); } else ch.push(c); }); req.on('end', () => ok(Buffer.concat(ch))); req.on('error', () => no(new AppError('BAD_REQUEST'))); });
+        if (!data.length) return sendError(res, 'BAD_REQUEST');
+        return sendJson(res, 200, await upload(url.searchParams, data));
       } catch (e) { return sendError(res, errOut(e).code); }
     }
     // 여러 요청을 한 번에 (휴대폰 ↔ 서버 왕복 줄이기)

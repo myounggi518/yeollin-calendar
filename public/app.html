@@ -172,6 +172,10 @@ a{color:inherit}
 .vbtn{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}.vbtn a{flex:1;min-width:140px;text-align:center;text-decoration:none;background:var(--chip);border-radius:12px;padding:12px 8px;font-weight:700;font-size:15px}
 .vsec{font-weight:800;font-size:15px;margin:16px 0 6px}
 .vlinks a{display:block;text-decoration:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;font-size:15px}
+.flist a,.flist .fh{display:block;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--card);text-decoration:none;color:inherit;font-size:15px;overflow-wrap:anywhere}.flist .fh{border:0;padding:6px 2px 0;font-size:12px;color:var(--mute);font-weight:700;background:none}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.pgrid a{display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--chip)}.pgrid img{width:100%;height:100%;object-fit:cover;display:block}.pgrid .empty,.pgrid .fh{grid-column:1/-1}.pgrid .fh{font-size:12px;color:var(--mute);font-weight:700;padding-top:4px}
+.upbtn{display:block;text-align:center;border:1.5px dashed var(--line);border-radius:12px;padding:12px;margin:8px 0 4px;font-weight:800;font-size:15px;cursor:pointer;background:var(--card)}.upbtn.ph{border-color:var(--or);color:var(--or)}.upbtn input{display:none}.upbtn.busy{opacity:.5;pointer-events:none}
+.upst{background:var(--chip);border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0;white-space:pre-line}.vsec .vopen{float:right;font-size:13px;font-weight:700;color:var(--bl);text-decoration:none}
 .post{border-left:3px solid var(--or);background:var(--bg);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
 .post b{display:block;font-size:13px;color:var(--mute)}
 .nbody{font-size:15px;line-height:1.6;overflow-wrap:anywhere}.nbody h4{margin:14px 0 4px;font-size:16px}.nbody p{margin:4px 0}.nbody li{margin:2px 0 2px 18px}.nbody .call2{background:var(--chip);border-radius:8px;padding:8px 10px;margin:8px 0}
@@ -317,11 +321,16 @@ a{color:inherit}
 <div class="sheet-bg" id="sh-v"><div class="sheet">
   <h3 id="v-t"></h3><p id="v-sub"></p>
   <div class="vbtn" id="v-gear"></div>
-  <div class="vsec">📎 자료 페이지</div><div id="v-sub-pages" class="vlinks"></div>
-  <div class="vsec">📝 게시물</div><div id="v-posts"><div class="empty">불러오는 중…</div></div>
-  <label for="v-name">작성자</label><select id="v-name"></select>
-  <label for="v-text">새 게시물</label><textarea id="v-text" rows="3" placeholder="현장 메모, 전달사항 등을 적어 주세요"></textarea>
-  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="v-ok">게시물 올리기</button></div>
+  <label for="v-name">올리는 사람</label><select id="v-name"></select>
+  <div class="vsec">📎 사전미팅 · 자료파일 <a class="vopen" id="v-doc-open" target="_blank" rel="noopener" hidden>노션에서 열기 ›</a></div>
+  <div id="v-docs" class="flist"><div class="empty">불러오는 중…</div></div>
+  <label class="upbtn"><input type="file" id="v-doc-in" multiple accept=".pdf,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg,image/*">📎 자료 올리기</label>
+  <div class="vsec">📷 행사현장사진 <a class="vopen" id="v-pic-open" target="_blank" rel="noopener" hidden>노션에서 열기 ›</a></div>
+  <div id="v-pics" class="pgrid"><div class="empty">불러오는 중…</div></div>
+  <label class="upbtn ph"><input type="file" id="v-pic-in" multiple accept="image/*">📷 사진 올리기</label>
+  <div id="v-up" class="upst" hidden></div>
+  <div id="v-old" hidden><div class="vsec">📝 이전 게시물</div><div id="v-posts"></div></div>
+  <div class="row2"><button class="no" data-close>닫기</button></div>
   <button class="edit" id="v-edit" style="margin-top:6px">일정 내용 수정하기 ›</button>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -566,27 +575,44 @@ function parseBody(text){const c=(String(text).split('<content>')[1]||'').split(
   const blocks=rest.split(/(?=<b>[^<]*·[^<]*<\/b>)/).map(x=>x.trim()).filter(x=>strip(x));
   return{pages,blocks,hasGray:gi>=0}}
 function drawPosts(b){$('#v-posts').innerHTML=b.blocks.length?b.blocks.map(x=>{const m=x.match(/^<b>([^<]*)<\/b>([\s\S]*)$/);return m?`<div class="post"><b>${esc(m[1])}</b>${esc(strip(m[2]))}</div>`:`<div class="post">${esc(strip(x))}</div>`}).join(''):'<div class="empty">아직 게시물이 없어요</div>';
-  $('#v-sub-pages').innerHTML=b.pages.length?b.pages.map(p=>`<a href="${esc(p[0])}" target="_blank" rel="noopener">📄 ${esc(p[1])} · 노션에서 열기</a>`).join(''):'<div class="empty" style="padding:8px">자료 페이지가 없어요</div>'}
+}
 async function openView(ev){viewing=ev;const id=pid(ev.url);
   $('#v-t').textContent=ev.t;$('#v-sub').textContent=`${lbl(ev.s)}${ev.e!==ev.s?' ~ '+lbl(ev.e):''}${ev.p?' · '+ev.p:''}`;
   $('#v-gear').innerHTML=id?`<a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/gear?event=${id}" target="_blank" rel="noopener">🔊 음향 반출목록</a><a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/vgear?event=${id}" target="_blank" rel="noopener">🎬 영상 반출목록</a>`:'';
-  $('#v-name').value=myName();$('#v-text').value='';$('#v-posts').innerHTML='<div class="empty">불러오는 중…</div>';$('#v-sub-pages').innerHTML='';$('#sh-v').classList.add('on');
-  if(!live||!id){$('#v-posts').innerHTML='<div class="empty">노션에 연결되면 게시물이 보여요</div>';return}
-  try{const r=await mcp.callTool(SRV,'notion-fetch',{id},{cache:false});let p=r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){p={text:p}}}
-    if(viewing!==ev)return;ev._body=parseBody((p&&p.text)||'');drawPosts(ev._body)}
-  catch(err){$('#v-posts').innerHTML=`<div class="empty">${esc(why(err))}</div>`}}
+  $('#v-name').value=myName();$('#v-up').hidden=true;$('#v-old').hidden=true;$('#sh-v').classList.add('on');
+  if(!ONSRV||!id){const m='<div class="empty">직원앱 주소(…/app)에서 열면 자료와 사진이 보여요</div>';$('#v-docs').innerHTML=m;$('#v-pics').innerHTML='';return}
+  loadFiles(ev);
+  try{const r=await mcp.callTool(SRV,'notion-fetch',{id},{cache:false});let p=r.payload;if(viewing!==ev)return;ev._body=parseBody((p&&p.text)||'');
+    if(ev._body.blocks.length){$('#v-old').hidden=false;drawPosts(ev._body)}}catch(_){}}
+async function loadFiles(ev,again){const id=pid(ev.url);if(!again){$('#v-docs').innerHTML='<div class="empty">불러오는 중…</div>';$('#v-pics').innerHTML='<div class="empty">불러오는 중…</div>'}
+  const [d,p]=await Promise.allSettled([mcp.callTool(SRV,'app-files',{event:id,kind:'doc'}),mcp.callTool(SRV,'app-files',{event:id,kind:'photo'})]);if(viewing!==ev)return;
+  const open=(el,v)=>{el.hidden=!v;if(v)el.href=v};
+  if(d.status==='fulfilled'){const x=d.value.payload;open($('#v-doc-open'),x.page);const it=x.items.filter(i=>i.t!=='head'||true);
+    $('#v-docs').innerHTML=x.items.some(i=>i.t!=='head')?x.items.map(i=>i.t==='head'?`<div class="fh">${esc(i.name)}</div>`:`<a href="${esc(i.url||x.page||'#')}" target="_blank" rel="noopener">${i.t==='image'?'🖼️':i.t==='pdf'?'📕':'📄'} ${esc(i.name)}</a>`).join(''):'<div class="empty">아직 올라온 자료가 없어요</div>'}
+  else $('#v-docs').innerHTML=`<div class="empty">${esc(why(d.reason))}</div>`;
+  if(p.status==='fulfilled'){const x=p.value.payload;open($('#v-pic-open'),x.page);const n=x.items.filter(i=>i.t==='image').length;
+    $('#v-pics').innerHTML=n?x.items.map(i=>i.t==='head'?`<div class="fh">${esc(i.name)}</div>`:i.t==='image'?`<a href="${esc(i.url)}" target="_blank" rel="noopener"><img src="${esc(i.url)}" alt="" loading="lazy"></a>`:'').join(''):'<div class="empty">아직 올라온 사진이 없어요</div>'}
+  else $('#v-pics').innerHTML=`<div class="empty">${esc(why(p.reason))}</div>`}
+// 사진 줄이기(긴 변 2048px, JPEG)
+function shrink(f){return new Promise(ok=>{if(!/^image\//.test(f.type)||/gif$/.test(f.type)){ok(f);return}const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const k=Math.min(1,2048/Math.max(im.naturalWidth,im.naturalHeight));if(k===1&&f.size<2.5e6&&/jpe?g$/.test(f.type)){URL.revokeObjectURL(u);ok(f);return}
+    const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    c.toBlob(b=>ok(b?new File([b],f.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}):f),'image/jpeg',.85)};
+  im.onerror=()=>{URL.revokeObjectURL(u);ok(f)};im.src=u})}
+async function uploadFiles(files,kind,lab){if(!files.length||!viewing)return;const ev=viewing,by=$('#v-name').value;keepName(by);lab.classList.add('busy');const st=$('#v-up');st.hidden=false;
+  let ok=0,bad=[],zip=[];const tok=(()=>{try{return localStorage.getItem('yl-app-token')||''}catch(_){return''}})();
+  for(let i=0;i<files.length;i++){st.textContent=`${kind==='photo'?'사진':'자료'} 올리는 중… ${i+1}/${files.length}`;
+    let f=kind==='photo'?await shrink(files[i]):files[i];
+    if(f.size>20*1024*1024){bad.push(`${files[i].name} (20MB 넘음)`);continue}
+    const q=new URLSearchParams({event:pid(ev.url),kind,name:f.name,type:f.type||'',by,head:ok===0?'1':'0'});
+    try{const r=await fetch('/api/app/upload?'+q,{method:'POST',headers:{'Content-Type':'application/octet-stream','x-app-token':tok},body:f});const j=await r.json().catch(()=>({}));
+      if(!r.ok)bad.push(`${files[i].name} (${j.error||'실패'})`);else{ok++;if(j.zipped)zip.push(files[i].name)}}
+    catch(_){bad.push(`${files[i].name} (인터넷 확인)`)}}
+  lab.classList.remove('busy');st.textContent=`✓ ${ok}개 올렸어요`+(zip.length?`\n${zip.join(', ')} → 노션이 바로 못 받는 형식이라 zip으로 묶어 올렸어요`:'')+(bad.length?`\n못 올린 것: ${bad.join(', ')}`:'');
+  if(ok)toast(`${ok}개 올렸어요 ✓`);if(viewing===ev)loadFiles(ev,true)}
+$('#v-doc-in').onchange=e=>{const f=[...e.target.files];e.target.value='';uploadFiles(f,'doc',e.target.closest('label'))};
+$('#v-pic-in').onchange=e=>{const f=[...e.target.files];e.target.value='';uploadFiles(f,'photo',e.target.closest('label'))};
 $('#v-edit').onclick=()=>{$('#sh-v').classList.remove('on');openEdit(viewing)};
-$('#v-ok').onclick=async()=>{const t=$('#v-text').value.trim(),nm=$('#v-name').value,btn=$('#v-ok');if(!t){toast('내용을 적어 주세요');return}
-  if(!live){toast('노션에 연결되지 않아 올릴 수 없어요');return}
-  keepName(nm);
-  const d=new Date(),stamp=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
-  const body=t.replace(/[<>]/g,c=>c==='<'?'‹':'›');
-  let content=`**${nm} · ${stamp}**\n\n${body}`;
-  if(viewing._body&&!viewing._body.hasGray)content='<p color="gray_bg">\n<p>　</p>\n</p>\n\n'+content;
-  btn.disabled=true;btn.textContent='올리는 중…';
-  try{await mcp.callTool(SRV,'notion-update-page',{page_id:pid(viewing.url),command:'insert_content',content,position:{type:'end'}});
-    toast('게시물을 올렸어요 ✓');openView(viewing)}
-  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent='게시물 올리기'}};
 // 일정 지우기
 $('#e-del').onclick=async()=>{const b=$('#e-del');if(!editing||!live){toast('노션에 연결되어야 지울 수 있어요');return}
   if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='한 번 더 누르면 휴지통으로 보내요';setTimeout(()=>{b.classList.remove('sure');b.textContent='🗑 이 일정 지우기'},4000);return}

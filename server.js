@@ -83,6 +83,8 @@ const ERRORS = {
   STOCK_OVER:        [409, '재고현황의 숫자를 넘어서면 선택할 수 없습니다.'],
   APP_NO_KEY:        [503, '직원앱 노션 키(APP_NOTION_KEY)가 아직 설정되지 않았어요. 관리자에게 알려 주세요.'],
   APP_FORBIDDEN:     [403, '직원앱에서는 이 페이지를 고칠 수 없어요.'],
+  APP_TOO_BIG:       [413, '파일이 너무 커요. 20MB까지 올릴 수 있어요.'],
+  APP_UPLOAD_FAIL:   [502, '노션에 파일을 올리지 못했어요. 파일 종류를 확인해 주세요.'],
 };
 
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest();

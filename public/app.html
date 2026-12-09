@@ -84,6 +84,7 @@ a{color:inherit}
 .mini .chips{margin-top:4px}
 .wk-nav{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
 .wk-nav button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;flex:1;font-weight:700}
+.cm-today[hidden]{display:none}.cm-today{display:block;margin:-4px auto 8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 -8px}
 .cal .w{font-size:12px;color:var(--mute);padding:4px 0;background:var(--card);text-align:center;font-weight:700}
 .cal button{border:0;background:var(--card);min-height:92px;padding:2px 1px 3px;display:flex;flex-direction:column;align-items:stretch;gap:1px;text-align:left;border-radius:0}
@@ -100,10 +101,10 @@ a{color:inherit}
 </style>
 <main id="v-cal" class="view">
   <button class="add" id="ev-open" style="background:var(--bl)">+ 새 일정 추가</button>
-  <div class="seg" id="cal-seg"><button class="on" data-m="w">주간</button><button data-m="m" id="cal-mbtn">이번 달 달력</button></div>
+  <div class="seg" id="cal-seg"><button class="on" data-m="w">주간</button><button data-m="m" id="cal-mbtn">달력 보기</button></div>
   <div id="cal-w"><div class="week" id="week"></div>
     <div class="wk-nav"><button id="wk-prev">◀ 앞날</button><button id="wk-next">다음날 ▶</button></div></div>
-  <div id="cal-m" hidden><div class="cal" id="month"></div><div class="legend" id="legend"></div><div class="sec"><h2 id="m-day"></h2></div><div id="m-list"></div></div>
+  <div id="cal-m" hidden><div class="rnav"><button id="cm-prev" aria-label="지난달">◀</button><b id="cm-lbl" style="font-size:18px"></b><button id="cm-next" aria-label="다음 달">▶</button></div><button class="cm-today" id="cm-today" hidden>이번 달로</button><div class="cal" id="month"></div><div class="legend" id="legend"></div><div class="sec"><h2 id="m-day"></h2></div><div id="m-list"></div></div>
 </main>
 
 <style>
@@ -475,8 +476,9 @@ function renderWeek(){
 let selDay=TODAY;
 const KC={'열린기획 일정':'#1c6fd1','only음향':'#e8590c','only영상':'#7048e8','only구조물':'#0c8599','세팅':'#2b8a3e','철수':'#8c5a2b','정비':'#868e96'};
 const kc=e=>KC[e.k]||'#495057';
+let calMon=TODAY.slice(0,7);
 function renderMonth(){
-  const cm=TODAY.slice(0,7),nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=first.getDay();let h=WD.split('').map((w,i)=>`<div class="w${i?'':' sun'}">${w}</div>`).join('')+'<div class="blank"></div>'.repeat(pad);
+  const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=first.getDay();let h=WD.split('').map((w,i)=>`<div class="w${i?'':' sun'}">${w}</div>`).join('')+'<div class="blank"></div>'.repeat(pad);
   for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff);
    const bars=work.slice(0,4).map(e=>`<b style="background:${kc(e)}">${esc(e.t)}</b>`).join('')+(work.length>4?`<em>+${work.length-4}</em>`:'')+(off.length&&work.length<4?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
    h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7?'':'sun'}">${i}</span>${bars}</button>`}
@@ -505,6 +507,11 @@ $('#cal-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#ca
 $('#mng-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mng-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['car','eq','ros','file'].forEach(k=>$('#mng-'+k).hidden=k!==b.dataset.m);if(b.dataset.m==='ros')renderRos()};
 $('#wk-prev').onclick=()=>{wkStart=add(wkStart,-1);renderWeek()};$('#wk-next').onclick=()=>{wkStart=add(wkStart,1);renderWeek()};
 $('#month').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){selDay=b.dataset.d;renderMonth()}};
+function goMonth(step){const [y,m]=calMon.split('-').map(Number),d=new Date(y,m-1+step,1);calMon=step===0?TODAY.slice(0,7):`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  selDay=calMon===TODAY.slice(0,7)?TODAY:calMon+'-01';renderMonth();ensureMonth(calMon)}
+$('#cm-prev').onclick=()=>goMonth(-1);$('#cm-next').onclick=()=>goMonth(1);$('#cm-today').onclick=()=>goMonth(0);
+(()=>{let x0=null,y0=0;const el=$('#month');el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+  el.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)goMonth(dx<0?1:-1)},{passive:true})})();
 // 근무자 바꾸기
 let cur=null,pick=new Set();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(!b)return;openEdit(E[+b.dataset.ed])});

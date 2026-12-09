@@ -107,7 +107,7 @@ module.exports = function createMaintView({ notionRequest, readKey, writeKey, co
     const p = await notionRequest('POST', '/v1/pages', {
       parent: { type: 'data_source_id', data_source_id: TEAMS[team].ds },
       properties: {
-        '정비명': { title: [{ text: { content: title } }] },
+        '정비명': { title: title ? [{ text: { content: title } }] : [] },
         '날짜': { date: { start: date } },
       },
     }, writeKey);

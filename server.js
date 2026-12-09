@@ -702,7 +702,7 @@ async function handle(req, res) {
       const body = (await readJson(req, 8 * 1024)) || {};
       const team = String(body.team || ''), date = String(body.date || ''), title = String(body.title || '').replace(/\s+/g, ' ').trim().slice(0, 100);
       const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title || Math.abs(Date.parse(date) - Date.parse(today)) > 400 * 864e5) return sendError(res, 'BAD_REQUEST');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Math.abs(Date.parse(date) - Date.parse(today)) > 400 * 864e5) return sendError(res, 'BAD_REQUEST');
       return sendJson(res, 200, await maintView.add(team, date, title));
     } catch (e) { if (!(e instanceof AppError)) console.error('정비 추가:', e); return sendError(res, e instanceof AppError ? e.code : 'NOTION_ERROR'); }
   }

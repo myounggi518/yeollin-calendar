@@ -82,6 +82,8 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
   const qp = new URLSearchParams(location.search);
   const team = qp.get('team') === 'video' ? 'video' : 'sound';
   const mode = qp.get('view') === 'month' ? 'month' : 'board';
+  const onlyCo = qp.get('only') === 'company';   // 열린기획 일정만(보기 전용)
+  if (onlyCo) { document.querySelector('.legend').innerHTML = '<span><i class="lc"></i>열린기획 일정 (월간일정표에서 자동 · 보기 전용)</span>'; }
   document.body.classList.add(team);
   const KST = 9 * 3600e3;
   const todayStr = () => new Date(Date.now() + KST).toISOString().slice(0, 10);
@@ -112,8 +114,8 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
     for (let i = 0; i < 14; i++) {
       const day = add(t, i), w = wd(day);
       const label = `${i < 7 ? '1주' : '2주'} ${NUM[i % 7]} ${i === 0 ? '오늘 ' : i === 1 ? '내일 ' : ''}${md(day)}<span class="w">(${W[w]})</span>`;
-      const ms = onDay(d.maint, day), cs = onDay(d.company, day).sort(sortCo);
-      html += `<div class="col${i === 0 ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}"><h3>${label}</h3>${ms.map(mCard).join('')}<div class="addw" data-day="${day}"><button class="addb" type="button">+ 추가</button></div>${cs.map(cCard).join('')}</div>`;
+      const ms = onlyCo ? [] : onDay(d.maint, day), cs = onDay(d.company, day).sort(sortCo);
+      html += `<div class="col${i === 0 ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}"><h3>${label}</h3>${ms.map(mCard).join('')}${onlyCo ? '' : `<div class="addw" data-day="${day}"><button class="addb" type="button">+ 추가</button></div>`}${cs.map(cCard).join('')}${onlyCo && !cs.length ? '<div class="empty">일정 없음</div>' : ''}</div>`;
     }
     $('view').innerHTML = html + '</div>';
   }
@@ -164,7 +166,7 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
       const res = await fetch(`/api/maint?team=${team}&from=${r.start}&to=${r.end}`, { cache: 'no-store' });
       const d = await res.json();
       if (!res.ok) throw new Error(d && d.error || '불러오지 못했습니다.');
-      $('title').textContent = `${d.teamName === '음향' ? '🔊' : '🎬'} ${d.teamName} 정비 · ${mode === 'board' ? '2주 보기' : '월간 달력'}`;
+      $('title').textContent = onlyCo ? `🏢 열린기획 일정 · ${mode === 'board' ? '2주 보기' : '월간 달력'}` : `${d.teamName === '음향' ? '🔊' : '🎬'} ${d.teamName} 정비 · ${mode === 'board' ? '2주 보기' : '월간 달력'}`;
       mode === 'board' ? renderBoard(d) : renderMonth(d);
       status(`${new Date(Date.now() + KST).toISOString().slice(11, 16)} 기준`);
     } catch (e) { status(e.message || '불러오지 못했습니다.', true); }

@@ -293,12 +293,12 @@ const daySync = require('./days-sync')({
 });
 if (NOTION_WRITE_KEY && process.env.DAY_SYNC !== 'off') daySync.start(Number(process.env.DAY_SYNC_MS) || 60 * 1000);
 const maintView = require('./maint-view')({ notionRequest, readKey: NOTION_API_KEY, writeKey: NOTION_WRITE_KEY, companyDs: DATA_SOURCE_ID, AppError });
-// (예전) 정비 날별 카드 나누기 — 정비 전용 화면(/maint)으로 바뀌어 기본은 꺼짐. 켜려면 MAINT_SYNC=on
+// 정비 날별 카드 나누기 — 노션 2주 보드용(여러 날 정비를 날짜마다 카드로). 끄려면 MAINT_SYNC=off
 const maintSync = require('./maint-sync')({
   notionRequest, key: NOTION_WRITE_KEY,
   sources: (process.env.MAINT_SOURCES || '424d2f7f-5131-8191-b822-000bf86fdc30,424d2f7f-5131-81a8-b089-000b5418da90').split(',').map((s) => s.trim()).filter(Boolean),
 });
-if (NOTION_WRITE_KEY && process.env.MAINT_SYNC === 'on') maintSync.start(Number(process.env.MAINT_SYNC_MS) || 60 * 1000);
+if (NOTION_WRITE_KEY && process.env.MAINT_SYNC !== 'off') maintSync.start(Number(process.env.MAINT_SYNC_MS) || 60 * 1000);
 // 사전미팅·현장사진 하위 페이지 제목에 파일 개수 표시 (2분마다). 끄려면 FILE_COUNT=off
 fileCount = require('./file-count')({ notionRequest, key: NOTION_WRITE_KEY, sources: [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID], gearCounts: () => gear.sourceCounts() });
 if (NOTION_WRITE_KEY) setTimeout(() => gear.warm(), 3000);   // 불러오기 목록용 최근 반출 줄·장비 목록 미리 읽어 두기

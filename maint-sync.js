@@ -33,7 +33,7 @@ function readPage(p) {
     trashed: !!(p.in_trash || p.archived),
   };
 }
-const isRange = (e) => !e.parent && !e.trashed && e.start && e.end && e.end > e.start;
+const isRange = (e) => !e.parent && !e.trashed && e.cat !== '회사일정' && e.start && e.end && e.end > e.start;   // 회사일정 사본은 나누지 않음
 
 module.exports = function createMaintSync({ notionRequest, key, sources, log = console }) {
   let botId = null, running = null;

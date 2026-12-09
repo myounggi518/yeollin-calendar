@@ -175,6 +175,8 @@ a{color:inherit}
 .flist a,.flist .fh{display:block;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--card);text-decoration:none;color:inherit;font-size:15px;overflow-wrap:anywhere}.flist .fh{border:0;padding:6px 2px 0;font-size:12px;color:var(--mute);font-weight:700;background:none}
 .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.pgrid a{display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--chip)}.pgrid img{width:100%;height:100%;object-fit:cover;display:block}.pgrid .empty,.pgrid .fh{grid-column:1/-1}.pgrid .fh{font-size:12px;color:var(--mute);font-weight:700;padding-top:4px}
 .upbtn{display:block;text-align:center;border:1.5px dashed var(--line);border-radius:12px;padding:12px;margin:8px 0 4px;font-weight:800;font-size:15px;cursor:pointer;background:var(--card)}.upbtn.ph{border-color:var(--or);color:var(--or)}.upbtn input{display:none}.upbtn.busy{opacity:.5;pointer-events:none}
+.vtog{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:var(--card)}.vtog summary{list-style:none;cursor:pointer;padding:13px 14px;font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px}.vtog summary::-webkit-details-marker{display:none}
+.vtog summary::after{content:'▸';margin-left:auto;color:var(--mute);transition:transform .15s}.vtog[open] summary::after{transform:rotate(90deg)}.vtog .vn{font-size:13px;font-weight:700;color:var(--mute)}.vtog .vbody{padding:0 12px 12px}.vtog .vopen{display:block;text-align:right;font-size:13px;font-weight:700;color:var(--bl);text-decoration:none;margin-top:6px}
 .upst{background:var(--chip);border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0;white-space:pre-line}.vsec .vopen{float:right;font-size:13px;font-weight:700;color:var(--bl);text-decoration:none}
 .post{border-left:3px solid var(--or);background:var(--bg);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
 .post b{display:block;font-size:13px;color:var(--mute)}
@@ -322,12 +324,14 @@ a{color:inherit}
   <h3 id="v-t"></h3><p id="v-sub"></p>
   <div class="vbtn" id="v-gear"></div>
   <label for="v-name">올리는 사람</label><select id="v-name"></select>
-  <div class="vsec">📎 사전미팅 · 자료파일 <a class="vopen" id="v-doc-open" target="_blank" rel="noopener" hidden>노션에서 열기 ›</a></div>
+  <details class="vtog" id="v-doc-t"><summary>📎 사전미팅 · 자료파일 <span class="vn" id="v-doc-n"></span></summary><div class="vbody">
   <div id="v-docs" class="flist"><div class="empty">불러오는 중…</div></div>
   <label class="upbtn"><input type="file" id="v-doc-in" multiple accept=".pdf,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg,image/*">📎 자료 올리기</label>
-  <div class="vsec">📷 행사현장사진 <a class="vopen" id="v-pic-open" target="_blank" rel="noopener" hidden>노션에서 열기 ›</a></div>
+  <a class="vopen" id="v-doc-open" target="_blank" rel="noopener" hidden>노션에서 열기 ›</a></div></details>
+  <details class="vtog" id="v-pic-t"><summary>📷 행사현장사진 <span class="vn" id="v-pic-n"></span></summary><div class="vbody">
   <div id="v-pics" class="pgrid"><div class="empty">불러오는 중…</div></div>
   <label class="upbtn ph"><input type="file" id="v-pic-in" multiple accept="image/*">📷 사진 올리기</label>
+  <a class="vopen" id="v-pic-open" target="_blank" rel="noopener" hidden>노션에서 열기 ›</a></div></details>
   <div id="v-up" class="upst" hidden></div>
   <div id="v-old" hidden><div class="vsec">📝 이전 게시물</div><div id="v-posts"></div></div>
   <div class="row2"><button class="no" data-close>닫기</button></div>
@@ -579,7 +583,7 @@ function drawPosts(b){$('#v-posts').innerHTML=b.blocks.length?b.blocks.map(x=>{c
 async function openView(ev){viewing=ev;const id=pid(ev.par||ev.url);// 장기행사 날별 줄이면 상위 행사 기준
   $('#v-t').textContent=ev.t;$('#v-sub').textContent=`${lbl(ev.s)}${ev.e!==ev.s?' ~ '+lbl(ev.e):''}${ev.p?' · '+ev.p:''}`;
   $('#v-gear').innerHTML=id?`<a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/gear?event=${id}" target="_blank" rel="noopener">🔊 음향 반출목록</a><a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/vgear?event=${id}" target="_blank" rel="noopener">🎬 영상 반출목록</a>`:'';
-  $('#v-name').value=myName();$('#v-up').hidden=true;$('#v-old').hidden=true;$('#sh-v').classList.add('on');
+  $('#v-name').value=myName();$('#v-up').hidden=true;$('#v-old').hidden=true;$('#v-doc-t').open=false;$('#v-pic-t').open=false;$('#v-doc-n').textContent='';$('#v-pic-n').textContent='';$('#sh-v').classList.add('on');
   if(!ONSRV||!id){const m='<div class="empty">직원앱 주소(…/app)에서 열면 자료와 사진이 보여요</div>';$('#v-docs').innerHTML=m;$('#v-pics').innerHTML='';return}
   loadFiles(ev);
   try{const r=await mcp.callTool(SRV,'notion-fetch',{id},{cache:false});let p=r.payload;if(viewing!==ev)return;ev._body=parseBody((p&&p.text)||'');
@@ -587,10 +591,10 @@ async function openView(ev){viewing=ev;const id=pid(ev.par||ev.url);// 장기행
 async function loadFiles(ev,again){const id=pid(ev.url);if(!again){$('#v-docs').innerHTML='<div class="empty">불러오는 중…</div>';$('#v-pics').innerHTML='<div class="empty">불러오는 중…</div>'}
   const [d,p]=await Promise.allSettled([mcp.callTool(SRV,'app-files',{event:id,kind:'doc'}),mcp.callTool(SRV,'app-files',{event:id,kind:'photo'})]);if(viewing!==ev)return;
   const open=(el,v)=>{el.hidden=!v;if(v)el.href=v};
-  if(d.status==='fulfilled'){const x=d.value.payload;open($('#v-doc-open'),x.page);const it=x.items.filter(i=>i.t!=='head'||true);
+  if(d.status==='fulfilled'){const x=d.value.payload;open($('#v-doc-open'),x.page);{const n=x.items.filter(i=>i.t!=='head').length;$('#v-doc-n').textContent=n?n+'개':'없음'}const it=x.items.filter(i=>i.t!=='head'||true);
     $('#v-docs').innerHTML=x.items.some(i=>i.t!=='head')?x.items.map(i=>i.t==='head'?`<div class="fh">${esc(i.name)}</div>`:`<a href="${esc(i.url||x.page||'#')}" target="_blank" rel="noopener">${i.t==='image'?'🖼️':i.t==='pdf'?'📕':'📄'} ${esc(i.name)}</a>`).join(''):'<div class="empty">아직 올라온 자료가 없어요</div>'}
   else $('#v-docs').innerHTML=`<div class="empty">${esc(why(d.reason))}</div>`;
-  if(p.status==='fulfilled'){const x=p.value.payload;open($('#v-pic-open'),x.page);const n=x.items.filter(i=>i.t==='image').length;
+  if(p.status==='fulfilled'){const x=p.value.payload;open($('#v-pic-open'),x.page);const n=x.items.filter(i=>i.t==='image').length;$('#v-pic-n').textContent=n?n+'장':'없음';
     $('#v-pics').innerHTML=n?x.items.map(i=>i.t==='head'?`<div class="fh">${esc(i.name)}</div>`:i.t==='image'?`<a href="${esc(i.url)}" target="_blank" rel="noopener"><img src="${esc(i.url)}" alt="" loading="lazy"></a>`:'').join(''):'<div class="empty">아직 올라온 사진이 없어요</div>'}
   else $('#v-pics').innerHTML=`<div class="empty">${esc(why(p.reason))}</div>`}
 // 사진 줄이기(긴 변 2048px, JPEG)

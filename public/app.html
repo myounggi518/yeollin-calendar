@@ -456,7 +456,7 @@ function dayBlock(day){
    (off.length?`<div class="off">🔴 휴무 ${off.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:'');
 }
 function renderHome(){
-  $('#today-lbl').textContent=lbl(TODAY)+' · 직원앱 시안';
+  $('#today-lbl').textContent=lbl(TODAY)+(ONSRV?'':' · 직원앱 시안');
   $('#h-today').textContent='오늘 근무 '+lbl(TODAY);$('#h-tom').textContent='내일 근무 '+lbl(add(TODAY,1));
   $('#today').innerHTML=dayBlock(TODAY);$('#tom').innerHTML=dayBlock(add(TODAY,1));
   $('#home-notes').innerHTML=(URG.length?URG.slice(0,3).map(urgRow).join(''):'')+sortN().slice(0,2).map(noteRow).join('');

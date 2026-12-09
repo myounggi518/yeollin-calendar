@@ -84,7 +84,7 @@ module.exports = function createMaintView({ notionRequest, readKey, writeKey, co
       if (end < from || start > to) continue;
       out.push({
         title: text(pr['정비명']) || '제목 없음', start, end: end < start ? start : end, url: p.url,
-        cat, catColor: color(pr['분류']), state: text(pr['상태']), people: text(pr['담당자']), memo: text(pr['메모']).slice(0, 200),
+        cat, catColor: color(pr['분류']), state: text(pr['상태']), people: text(pr['정비인원'] || pr['담당자']), memo: text(pr['메모']).slice(0, 200),
       });
     }
     return out;

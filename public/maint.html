@@ -149,10 +149,10 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
       const res = await fetch('/api/maint/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ team, date: day, title: '' }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.url) throw new Error(d && d.error || '만들지 못했습니다.');
+      adding = false; await load();
       if (win) { win.location.href = d.url; status(`${md(day)} 새 정비 페이지를 열었습니다`); }
       else { const s = $('status'); s.className = ''; s.innerHTML = `${md(day)} 새 정비 페이지를 만들었습니다 → <a href="${esc(d.url)}" target="_blank" rel="noopener">노션에서 열기</a>`; }
-    } catch (e) { if (win) win.close(); status(e.message || '만들지 못했습니다.', true); }
-    adding = false; load();
+    } catch (e) { if (win) win.close(); adding = false; await load(); status(e.message || '만들지 못했습니다.', true); }
   });
 
   async function load() {

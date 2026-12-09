@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson, sendError, limited }) {
+module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson, sendError, limited, ERRORS = {} }) {
   const KEY = process.env.APP_NOTION_KEY || '';
   const PASSWORD = process.env.APP_PASSWORD || '';          // 비워 두면 비밀번호 없이 열림
   const nid = (s) => { const t = String(s || '').replace(/-/g, ''); return (t.match(/[0-9a-f]{32}/i) || [t])[0].toLowerCase(); };
@@ -282,6 +282,33 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     return { ok: true };
   }
 
+  // ── 서버 기억(1분): 같은 조회는 노션에 다시 묻지 않음. 누가 저장하면 바로 비움 ──
+  const memo = new Map();
+  const TTL = 60 * 1000;
+  async function cached(key, fn) {
+    const c = memo.get(key);
+    if (c && Date.now() - c.at < TTL) return c.p;
+    const p = fn();
+    memo.set(key, { at: Date.now(), p });
+    p.catch(() => memo.delete(key));
+    if (memo.size > 300) memo.delete(memo.keys().next().value);
+    return p;
+  }
+  async function run(tool, input) {
+    input = input || {};
+    if (tool === 'notion-query-data-sources') return cached('q' + JSON.stringify(input.data), () => query(input.data));
+    if (tool === 'notion-fetch') return cached('f' + nid(input.id), () => fetchPage(input.id));
+    let out;
+    try {
+      if (tool === 'notion-update-page') out = await updatePage(input);
+      else if (tool === 'notion-create-pages') out = await createPages(input);
+      else if (tool === 'notion-delete-pages') out = await deletePages(input);
+      else throw new AppError('BAD_REQUEST');
+    } finally { if (['notion-update-page', 'notion-create-pages', 'notion-delete-pages'].includes(tool)) memo.clear(); }
+    return out;
+  }
+  const errOut = (e) => { const code = e instanceof AppError ? e.code : 'NOTION_ERROR'; if (!(e instanceof AppError)) console.error('직원앱 오류:', e); return { code, error: (ERRORS[code] || ERRORS.NOTION_ERROR || [0, '오류'])[1] }; };
+
   // ── 비밀번호(선택) ──
   const tokFor = () => crypto.createHmac('sha256', `${process.env.TOKEN_SECRET || KEY}|staff-app`).update(PASSWORD).digest('hex');
   const authed = (req) => !PASSWORD || String(req.headers['x-app-token'] || '') === tokFor();
@@ -314,19 +341,19 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
       if (!authed(req)) return sendError(res, 'AUTH_REQUIRED');
       try {
         const { tool, input } = await readJson(req, 256 * 1024);
-        let out;
-        if (tool === 'notion-query-data-sources') out = await query(input && input.data);
-        else if (tool === 'notion-fetch') out = await fetchPage(input && input.id);
-        else if (tool === 'notion-update-page') out = await updatePage(input || {});
-        else if (tool === 'notion-create-pages') out = await createPages(input || {});
-        else if (tool === 'notion-delete-pages') out = await deletePages(input || {});
-        else return sendError(res, 'BAD_REQUEST');
-        return sendJson(res, 200, out);
-      } catch (e) {
-        const code = e instanceof AppError ? e.code : 'NOTION_ERROR';
-        if (!(e instanceof AppError)) console.error('직원앱 오류:', e);
-        return sendError(res, code);
-      }
+        return sendJson(res, 200, await run(tool, input));
+      } catch (e) { return sendError(res, errOut(e).code); }
+    }
+    // 여러 요청을 한 번에 (휴대폰 ↔ 서버 왕복 줄이기)
+    if (req.method === 'POST' && p === '/api/app/batch') {
+      if (!KEY) return sendError(res, 'APP_NO_KEY');
+      if (!authed(req)) return sendError(res, 'AUTH_REQUIRED');
+      let calls;
+      try { calls = (await readJson(req, 512 * 1024)).calls; } catch (e) { return sendError(res, 'BAD_REQUEST'); }
+      if (!Array.isArray(calls) || !calls.length || calls.length > 30) return sendError(res, 'BAD_REQUEST');
+      if (limited(`app:${ip}`, 240, 60 * 1000)) return sendError(res, 'TOO_MANY');
+      const out = await Promise.all(calls.map((c) => run(c && c.tool, c && c.input).then((data) => ({ data }), (e) => errOut(e))));
+      return sendJson(res, 200, { results: out });
     }
     return sendError(res, 'NOT_FOUND');
   };

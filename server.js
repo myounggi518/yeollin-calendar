@@ -605,7 +605,7 @@ function readJson(req, limit = 8 * 1024) {
   });
 }
 
-const staffApp = require('./staff-app')({ notionRequest, AppError, readJson, sendJson, sendError, limited });
+const staffApp = require('./staff-app')({ notionRequest, AppError, readJson, sendJson, sendError, limited, ERRORS });
 
 async function handle(req, res) {
   setSecurityHeaders(res);

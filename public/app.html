@@ -818,12 +818,21 @@ function fromRow(r,i){const s=day10(r['date:날짜:start']);return{id:i,url:r.ur
 document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b){const s=b.closest('.sheet-bg');if(s)s.classList.remove('on');return}
   if(e.target.classList&&e.target.classList.contains('sheet-bg'))e.target.classList.remove('on')});
 // 서버 모드(…onrender.com/app): 노션 요청을 서버가 대신 처리
-const SRVMCP={callTool:async function call(_s,tool,input,_o,again){let tok='';try{tok=localStorage.getItem('yl-app-token')||''}catch(_){}
-  let r;try{r=await fetch('/api/app/call',{method:'POST',headers:{'Content-Type':'application/json','x-app-token':tok},body:JSON.stringify({tool,input})})}catch(_){const e=new Error('인터넷 연결을 확인해 주세요');e.srv=1;e.code='NET';throw e}
-  const j=await r.json().catch(()=>({}));
-  if(r.status===401&&j.code==='AUTH_REQUIRED'&&!again){const pw=prompt('열린기획 앱 비밀번호');if(pw!=null){const l=await fetch('/api/app/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(x=>x.json()).catch(()=>({}));if(l.token){try{localStorage.setItem('yl-app-token',l.token)}catch(_){}return call(_s,tool,input,_o,true)}}}
-  if(!r.ok){const e=new Error(j.error||'서버 오류');e.srv=1;e.code=j.code;throw e}
-  return{payload:j}}};
+// 같은 순간에 나온 요청을 한 번에 묶어 보냄 + 조회 결과를 휴대폰에 저장(다음에 열 때 바로 보여 주기)
+const CK=(t,i)=>'yl-c:'+t+':'+JSON.stringify(i);
+const ckSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){try{Object.keys(localStorage).filter(x=>x.startsWith('yl-c:')).forEach(x=>localStorage.removeItem(x))}catch(__){}}};
+const isRead=t=>t==='notion-query-data-sources'||t==='notion-fetch';
+let bq=[],bt=null;
+function srvErr(j){const e=new Error((j&&j.error)||'서버 오류');e.srv=1;e.code=j&&j.code;return e}
+async function flush(again){const q=bq;bq=[];bt=null;let tok='';try{tok=localStorage.getItem('yl-app-token')||''}catch(_){}
+  let r,j;try{r=await fetch('/api/app/batch',{method:'POST',headers:{'Content-Type':'application/json','x-app-token':tok},body:JSON.stringify({calls:q.map(x=>({tool:x.tool,input:x.input}))})});j=await r.json().catch(()=>({}))}
+  catch(_){const e=new Error('인터넷 연결을 확인해 주세요');e.srv=1;e.code='NET';q.forEach(x=>x.no(e));return}
+  if(r.status===401&&j.code==='AUTH_REQUIRED'&&!again){const pw=prompt('열린기획 앱 비밀번호');if(pw!=null){const l=await fetch('/api/app/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(x=>x.json()).catch(()=>({}));if(l.token){try{localStorage.setItem('yl-app-token',l.token)}catch(_){}bq=q.concat(bq);return flush(true)}}}
+  if(!r.ok||!Array.isArray(j.results)){q.forEach(x=>x.no(srvErr(j)));return}
+  q.forEach((x,i)=>{const o=j.results[i]||{};if(o.code)x.no(srvErr(o));else{if(isRead(x.tool))ckSave(CK(x.tool,x.input),o.data);x.ok({payload:o.data})}})}
+const SRVMCP={callTool:(_s,tool,input)=>new Promise((ok,no)=>{bq.push({tool,input,ok,no});if(!bt)bt=setTimeout(flush,15)})};
+// 저장된 내용만 돌려주는 가짜 연결(처음 화면용). 쓰기는 서버로 보냄
+const CACHEMCP={callTool:async(_s,tool,input)=>{if(!isRead(tool))return SRVMCP.callTool(_s,tool,input);let v=null;try{v=JSON.parse(localStorage.getItem(CK(tool,input))||'null')}catch(_){}if(!v)throw new Error('저장된 내용 없음');return{payload:v}}};
 function why(err,write){const c=err&&err.code;
   if(err&&err.srv)return err.message||'서버 오류';
   if(c==='needs_reauth')return '노션 연결이 풀렸어요 · claude.ai 설정 → 커넥터에서 노션을 다시 연결해 주세요';
@@ -846,14 +855,17 @@ function mergeRows(rows,a,b){for(let i=E.length-1;i>=0;i--){const x=E[i];if(x.s<
 async function load(quiet){
   if(!quiet)setStatus('노션에서 불러오는 중…');
   const a=add(TODAY,-35),b=add(TODAY,70);
-  try{const rows=await loadRange(a,b);if(!live){E.length=0}mergeRows(rows,a,b);live=true;
+  try{const rows=await loadRange(a,b);if(!live){E.length=0}mergeRows(rows,a,b);live=true;if(ONSRV)try{localStorage.setItem('yl-rows',JSON.stringify({a,b,rows}))}catch(_){}
     for(let d=a;d<=b;d=add(d,28))loadedM.add(d.slice(0,7));
     const d=new Date();setStatus(`🟢 노션 근무 DB(원본) 연결됨 · ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} 불러옴 · 고치면 바로 저장돼요`);rerender()}
   catch(err){live=false;setStatus('⚪ '+why(err)+' · 지금은 12/7 복사본을 보여 줘요')}}
 async function ensureMonth(m){if(!live||loadedM.has(m))return;loadedM.add(m);const [y,mo]=m.split('-').map(Number),a=m+'-01',b=`${m}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`;
   try{setStatus('노션에서 '+mo+'월 일정을 불러오는 중…');mergeRows(await loadRange(a,b),a,b);setStatus('🟢 노션 근무 DB(원본) 연결됨');rerender()}catch(err){loadedM.delete(m);toast(why(err))}}
 rerender();renderNotes();renderMng();
-(ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
+// 지난번에 본 내용 먼저 보여 주기(서버 모드)
+function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');if(s&&s.rows&&s.rows.length){E.length=0;mergeRows(s.rows,s.a,s.b);rerender();setStatus('📦 지난번 내용을 먼저 보여 줘요 · 노션에서 새로 불러오는 중…')}}catch(_){}
+  const real=mcp;mcp=CACHEMCP;const done=[loadN(),loadU(),loadC()];mcp=real;Promise.allSettled(done)}
+(ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;if(ONSRV)warm();load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
 }
 </script>
 </body>

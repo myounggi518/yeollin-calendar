@@ -25,14 +25,14 @@ body{margin:0;padding:10px 12px}
 #status{font-size:12px;color:#9ca3af}
 #status.err{color:#b42318}
 /* 2주 보드 */
-.board{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
-.col{flex:0 0 212px;background:#f7f8fa;border-radius:10px;padding:8px;min-height:120px}
+.board{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:8px;align-items:flex-start;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.col{flex:0 0 212px;background:#f7f8fa;border-radius:10px;padding:8px;min-height:120px;contain:layout paint;scroll-snap-align:start}
 .col h3{margin:0 0 8px;font-size:13px;font-weight:700;color:#374151;white-space:nowrap}
 .col.today{background:#eef4ff;box-shadow:inset 0 0 0 2px #3b6fd8}
 .col.today h3{color:#1d4ed8}
 .col.sat h3 .w{color:#2563eb}.col.sun h3 .w{color:#dc2626}
 /* 정비 카드: 진하게, 누르면 노션에서 열림 */
-a.m{display:block;text-decoration:none;color:#111827;background:#fff;border:2px solid var(--team);border-left-width:6px;border-radius:8px;padding:7px 9px;margin:0 0 7px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+a.m{display:block;text-decoration:none;color:#111827;background:#fff;border:2px solid var(--team);border-left-width:6px;border-radius:8px;padding:7px 9px;margin:0 0 7px;}
 a.m:hover{background:var(--team-bg)}
 a.m .t{font-weight:800;font-size:14px;line-height:1.35}
 a.m.blank .t{color:#9ca3af;font-weight:600}
@@ -41,10 +41,10 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
 .chip.done{background:#e5e7eb;color:#6b7280;text-decoration:line-through}
 .chip.plan{background:#dbeafe;color:#1d4ed8}
 /* 회사일정: 흐리게, 누를 수 없음 */
-.c{background:#eef0f3;border:1px dashed #c8ccd3;border-radius:8px;padding:6px 8px;margin:0 0 6px;color:#6b7280;opacity:.72;cursor:default;user-select:none;pointer-events:none}
-.c .t{font-weight:600;font-size:13px;line-height:1.35;color:#4b5563}
+.c{background:#f1f2f4;border:1px dashed #d3d7dd;border-radius:8px;padding:6px 8px;margin:0 0 6px;color:#8a919c;cursor:default;user-select:none;pointer-events:none}
+.c .t{font-weight:600;font-size:13px;line-height:1.35;color:#6b7280}
 .c .s{font-size:11.5px;line-height:1.45;margin-top:2px}
-.c.off{opacity:.5}
+.c.off{color:#b0b5bd}.c.off .t{color:#a3a9b2}
 .c .cat{font-size:10.5px;padding:0 5px;border-radius:3px;background:#e2e5ea;color:#6b7280;margin-left:4px;font-weight:500}
 /* 월간 달력 */
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #e5e7eb;border-left:1px solid #e5e7eb}
@@ -72,6 +72,7 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
   <h1 id="title">정비 일정</h1>
   <div class="legend"><span><i class="lm"></i>정비 (누르면 노션에서 열림)</span><span><i class="lc"></i>회사일정 (참고용 · 수정 불가)</span></div>
   <div class="nav" id="nav" hidden><button id="prev">◀</button><b id="ym"></b><button id="next">▶</button><button id="now">오늘</button></div>
+  <a id="full" hidden target="_blank" rel="noopener" style="font-size:13px;font-weight:700;color:#2563eb;text-decoration:none">2주 전체 보기 ↗</a>
   <span id="status">불러오는 중…</span>
 </div>
 <div id="view"></div>
@@ -82,7 +83,9 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
   const qp = new URLSearchParams(location.search);
   const team = qp.get('team') === 'video' ? 'video' : 'sound';
   const mode = qp.get('view') === 'month' ? 'month' : 'board';
+  const DAYS = qp.get('days') === '14' ? 14 : (mode === 'board' && qp.get('only') === 'company' ? 7 : 14);
   const onlyCo = qp.get('only') === 'company';   // 열린기획 일정만(보기 전용)
+  if (mode === 'board' && DAYS === 7) { const f = $('full'); f.hidden = false; const u = new URL(location.href); u.searchParams.set('days', '14'); f.href = u.toString(); }
   if (onlyCo) { document.querySelector('.legend').innerHTML = '<span><i class="lc"></i>열린기획 일정 (월간일정표에서 자동 · 보기 전용)</span>'; }
   document.body.classList.add(team);
   const KST = 9 * 3600e3;
@@ -111,7 +114,7 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
   function renderBoard(d) {
     const t = todayStr();
     let html = '<div class="board">';
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < DAYS; i++) {
       const day = add(t, i), w = wd(day);
       const label = `${i < 7 ? '1주' : '2주'} ${NUM[i % 7]} ${i === 0 ? '오늘 ' : i === 1 ? '내일 ' : ''}${md(day)}<span class="w">(${W[w]})</span>`;
       const ms = onlyCo ? [] : onDay(d.maint, day), cs = onDay(d.company, day).sort(sortCo);
@@ -158,16 +161,18 @@ a.m .s{font-size:12px;color:#374151;margin-top:3px;display:flex;flex-wrap:wrap;g
     } catch (e) { if (win) win.close(); adding = false; await load(); status(e.message || '만들지 못했습니다.', true); }
   });
 
+  let lastKey = '';
   async function load() {
     const t = todayStr();
-    const r = mode === 'board' ? { start: t, end: add(t, 13) } : gridRange();
+    const r = mode === 'board' ? { start: t, end: add(t, DAYS - 1) } : gridRange();
     status('불러오는 중…');
     try {
       const res = await fetch(`/api/maint?team=${team}&from=${r.start}&to=${r.end}`, { cache: 'no-store' });
       const d = await res.json();
       if (!res.ok) throw new Error(d && d.error || '불러오지 못했습니다.');
-      $('title').textContent = onlyCo ? `🏢 열린기획 일정 · ${mode === 'board' ? '2주 보기' : '월간 달력'}` : `${d.teamName === '음향' ? '🔊' : '🎬'} ${d.teamName} 정비 · ${mode === 'board' ? '2주 보기' : '월간 달력'}`;
-      mode === 'board' ? renderBoard(d) : renderMonth(d);
+      $('title').textContent = onlyCo ? `🏢 열린기획 일정 · ${mode === 'board' ? (DAYS === 7 ? '1주 보기' : '2주 보기') : '월간 달력'}` : `${d.teamName === '음향' ? '🔊' : '🎬'} ${d.teamName} 정비 · ${mode === 'board' ? '2주 보기' : '월간 달력'}`;
+      const key = JSON.stringify([d.from, d.to, d.company, onlyCo ? 0 : d.maint]);
+      if (key !== lastKey) { lastKey = key; mode === 'board' ? renderBoard(d) : renderMonth(d); }   // 바뀐 게 없으면 다시 그리지 않음(스크롤 유지)
       status(`${new Date(Date.now() + KST).toISOString().slice(11, 16)} 기준`);
     } catch (e) { status(e.message || '불러오지 못했습니다.', true); }
   }

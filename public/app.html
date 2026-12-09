@@ -364,7 +364,6 @@ a{color:inherit}
 <div class="sheet-bg" id="sh-v"><div class="sheet">
   <h3 id="v-t"></h3><p id="v-sub"></p>
   <div class="vbtn" id="v-gear"></div>
-  <label for="v-name">올리는 사람</label><select id="v-name"></select>
   <details class="vtog" id="v-doc-t"><summary>📎 사전미팅 · 자료파일 <span class="vn" id="v-doc-n"></span></summary><div class="vbody">
   <div id="v-docs" class="flist"><div class="empty">불러오는 중…</div></div>
   <label class="upbtn"><input type="file" id="v-doc-in" multiple accept=".pdf,.hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg,image/*">📎 자료 올리기</label>
@@ -612,7 +611,7 @@ $('#e-ok').onclick=async()=>{const t=$('#e-t').value.trim(),st=$('#e-s').value,e
 // 자세히 · 게시물
 let viewing=null;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-vw]');if(!b)return;openView(E[+b.dataset.vw])});
-$('#v-name').innerHTML=WRITERS.map(n=>`<option>${n}</option>`).join('');
+
 const strip=t=>t.replace(/<br\s*\/?>/g,'\n').replace(/<[^>]+>/g,'').replace(/\n{3,}/g,'\n\n').trim();
 function parseBody(text){const c=(String(text).split('<content>')[1]||'').split('</content>')[0];
   const gi=c.indexOf('<p color="gray_bg">');const top=gi<0?c:c.slice(0,gi);let rest=gi<0?'':c.slice(gi).replace(/^<p color="gray_bg">[\s\S]*?<\/p>\s*<\/p>/,'');
@@ -625,7 +624,7 @@ function drawPosts(b){$('#v-posts').innerHTML=b.blocks.length?b.blocks.map(x=>{c
 async function openView(ev){viewing=ev;const id=pid(ev.par||ev.url);// 장기행사 날별 줄이면 상위 행사 기준
   $('#v-t').textContent=ev.t;$('#v-sub').textContent=`${lbl(ev.s)}${ev.e!==ev.s?' ~ '+lbl(ev.e):''}${ev.p?' · '+ev.p:''}`;
   $('#v-gear').innerHTML=id?`<a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/gear?event=${id}" target="_blank" rel="noopener">🔊 음향 반출목록</a><a href="${ONSRV?'':'https://yeollin-calendar.onrender.com'}/vgear?event=${id}" target="_blank" rel="noopener">🎬 영상 반출목록</a>`:'';
-  $('#v-name').value=myName();$('#v-up').hidden=true;$('#v-old').hidden=true;$('#v-doc-t').open=false;$('#v-pic-t').open=false;$('#v-doc-n').textContent='';$('#v-pic-n').textContent='';$('#sh-v').classList.add('on');
+  $('#v-up').hidden=true;$('#v-old').hidden=true;$('#v-doc-t').open=false;$('#v-pic-t').open=false;$('#v-doc-n').textContent='';$('#v-pic-n').textContent='';$('#sh-v').classList.add('on');
   if(!ONSRV||!id){const m='<div class="empty">직원앱 주소(…/app)에서 열면 자료와 사진이 보여요</div>';$('#v-docs').innerHTML=m;$('#v-pics').innerHTML='';return}
   loadFiles(ev);
   try{const r=await mcp.callTool(SRV,'notion-fetch',{id},{cache:false});let p=r.payload;if(viewing!==ev)return;ev._body=parseBody((p&&p.text)||'');
@@ -645,7 +644,7 @@ function shrink(f){return new Promise(ok=>{if(!/^image\//.test(f.type)||/gif$/.t
     const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
     c.toBlob(b=>ok(b?new File([b],f.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'}):f),'image/jpeg',.85)};
   im.onerror=()=>{URL.revokeObjectURL(u);ok(f)};im.src=u})}
-async function uploadFiles(files,kind,lab){if(!files.length||!viewing)return;const ev=viewing,by=$('#v-name').value;keepName(by);lab.classList.add('busy');const st=$('#v-up');st.hidden=false;
+async function uploadFiles(files,kind,lab){if(!files.length||!viewing)return;const ev=viewing,by=myName();lab.classList.add('busy');const st=$('#v-up');st.hidden=false;
   let ok=0,bad=[],zip=[];const tok=(()=>{try{return localStorage.getItem('yl-app-token')||''}catch(_){return''}})();
   for(let i=0;i<files.length;i++){st.textContent=`${kind==='photo'?'사진':'자료'} 올리는 중… ${i+1}/${files.length}`;
     let f=kind==='photo'?await shrink(files[i]):files[i];

@@ -64,12 +64,15 @@ a{color:inherit}
 .note-row b{display:block;font-size:16px}.note-row span{font-size:13px;color:var(--mute)}
 </style>
 <main id="v-home" class="view on">
+  <section id="pc-cal" class="pc-only"><div class="sec"><h2>📅 월간 일정</h2><button class="add pc-add" id="pc-ev-open">+ 새 일정</button></div></section>
+  <div class="home-side">
   <div class="sec"><h2 id="h-today">오늘 근무</h2><span class="tag" style="background:var(--or)">오늘</span></div>
   <div id="today"></div>
   <div class="sec"><h2 id="h-tom">내일 근무</h2><span class="tag" style="background:var(--rd)">내일</span></div>
   <div id="tom"></div>
   <div class="sec"><h2>긴급안건 · 최신 공지</h2></div>
   <div id="home-notes"></div>
+  </div>
 </main>
 
 <style>
@@ -114,12 +117,15 @@ a{color:inherit}
 .kind{font-size:12px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;color:#fff;background:var(--rd)}
 </style>
 <main id="v-note" class="view">
+  <div class="ncol">
   <div class="sec"><h2>🚨 긴급안건</h2></div>
   <button class="add" id="urg-open">+ 긴급안건 올리기</button>
   <div id="urg-list"></div>
+  </div><div class="ncol">
   <div class="sec"><h2>📢 공지사항</h2></div>
   <button class="add" id="nt-open" style="background:var(--bl)">+ 새 공지 쓰기</button>
   <div id="note-list"></div>
+  </div>
 </main>
 
 <style>
@@ -147,6 +153,41 @@ a{color:inherit}
 .tabs button{flex:1;border:0;background:none;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--mute)}
 .tabs button em{font-style:normal;font-size:22px;line-height:1;filter:grayscale(1);opacity:.6}
 .tabs button.on{color:var(--ink)}.tabs button.on em{filter:none;opacity:1}
+</style>
+
+<style>
+/* ── PC(넓은 화면) 전용 배치 ── */
+.pc-only{display:none}
+@media (min-width:1100px){
+  body{font-size:15px}
+  .app{max-width:none;margin:0;padding:0 0 32px 212px}
+  .top{padding:22px 28px 6px}.demo{margin:6px 28px 0;max-width:720px}
+  .tabs{top:0;bottom:0;right:auto;width:196px;border-top:0;border-right:1px solid var(--line);padding:84px 12px 12px;justify-content:flex-start;align-items:stretch;flex-direction:column}
+  .tabs div{flex-direction:column;max-width:none;gap:4px}
+  .tabs button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;border-radius:12px;font-size:16px}
+  .tabs button em{font-size:20px}.tabs button.on{background:var(--chip)}
+  .view{padding:8px 28px}
+  #v-home.on{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:28px;align-items:start}
+  .pc-only{display:block}
+  #pc-cal .sec{margin-top:10px}.pc-add{width:auto;min-height:38px;padding:0 16px;margin:0;font-size:15px;background:var(--bl)}
+  .home-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
+  .cal{margin:0}.cal button{min-height:118px;padding:3px 3px 4px}.cal button>span{font-size:14px}
+  .cal b{font-size:12px;padding:1px 4px;border-radius:4px}.cal em{font-size:12px}
+  .cal button:hover{background:light-dark(#f7f6f3,#242424)}
+  #pc-cal #m-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 12px}
+  #cal-seg{display:none}
+  .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible;margin:0;padding:0;gap:8px}
+  .day{padding:10px}.day h3{font-size:16px}.mini b{font-size:14px}
+  .wk-nav{max-width:420px}
+  #v-cal>.add{max-width:280px}
+  #v-note.on{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  #v-mng>.seg{max-width:560px}
+  #mng-car:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:0 14px;align-items:start}
+  #mng-car>.sec,#mng-car>.add,#mng-car>.demo{grid-column:1/-1}
+  #mng-eq,#mng-ros,#mng-file{max-width:1100px}
+  .sheet-bg{align-items:center}
+  .sheet{max-width:600px;border-radius:20px;max-height:86vh}
+}
 </style>
 <nav class="tabs"><div>
   <button class="on" data-v="home"><em>🏠</em>홈</button>
@@ -348,6 +389,7 @@ a{color:inherit}
 </div>
 
 <script>
+const PC=matchMedia('(min-width:1100px)');
 const ONSRV=typeof claude==='undefined'&&/^https?:$/.test(location.protocol);
 
 {
@@ -493,7 +535,7 @@ let calMon=TODAY.slice(0,7);
 function renderMonth(){
   const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=first.getDay();let h=WD.split('').map((w,i)=>`<div class="w${i?'':' sun'}">${w}</div>`).join('')+'<div class="blank"></div>'.repeat(pad);
   for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff);
-   const bars=work.slice(0,4).map(e=>`<b style="background:${kc(e)}">${esc(e.t)}</b>`).join('')+(work.length>4?`<em>+${work.length-4}</em>`:'')+(off.length&&work.length<4?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
+   const MX=PC.matches?7:4,bars=work.slice(0,MX).map(e=>`<b style="background:${kc(e)}">${esc(e.t)}</b>`).join('')+(work.length>MX?`<em>+${work.length-MX}</em>`:'')+(off.length&&work.length<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
    h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7?'':'sun'}">${i}</span>${bars}</button>`}
   $('#month').innerHTML=h;$('#m-day').textContent=lbl(selDay);$('#m-list').innerHTML=dayBlock(selDay);
   $('#legend').innerHTML=Object.entries(KC).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join('')+'<span><i style="background:#495057"></i>미분류</span>';
@@ -844,6 +886,11 @@ const pid=u=>(String(u).match(/[0-9a-f]{32}/)||[''])[0];
 const arr=v=>Array.isArray(v)?v:(typeof v==='string'&&v.trim().startsWith('[')?(()=>{try{return JSON.parse(v)}catch(_){return[v]}})():(v?[String(v)]:[]));
 const day10=v=>v?String(v).slice(0,10):'';
 function fromRow(r,i){const s=day10(r['date:날짜:start']);return{id:i,url:r.url||'',t:String(r[TK]||''),s,e:day10(r['date:날짜:end'])||s,w:arr(r['근무자']),p:String(r['장소']||''),c:arr(r['이용 차량']),k:String(r['업무속성']||''),g:String(r['구분']||''),h:String(r['출근시간']||''),d:String(r['설명']||''),par:arr(r['상위 행사'])[0]||''}}
+
+// PC(넓은 화면)에서는 월간 달력을 홈 왼쪽에 크게
+function placeCal(){const m=$('#cal-m');if(PC.matches){$('#pc-cal').appendChild(m);m.hidden=false;$('#cal-w').hidden=false}
+  else{$('#v-cal').appendChild(m);const mb=$('#cal-mbtn').classList.contains('on');m.hidden=!mb;$('#cal-w').hidden=mb}
+  if(typeof renderMonth==='function')renderMonth()}
 // 시트 닫기: 「닫기」 버튼이나 바깥 어두운 곳을 누르면 닫힘
 document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b){const s=b.closest('.sheet-bg');if(s)s.classList.remove('on');return}
   if(e.target.classList&&e.target.classList.contains('sheet-bg'))e.target.classList.remove('on')});
@@ -891,6 +938,7 @@ async function load(quiet){
   catch(err){live=false;setStatus('⚪ '+why(err)+' · 지금은 12/7 복사본을 보여 줘요')}}
 async function ensureMonth(m){if(!live||loadedM.has(m))return;loadedM.add(m);const [y,mo]=m.split('-').map(Number),a=m+'-01',b=`${m}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`;
   try{setStatus('노션에서 '+mo+'월 일정을 불러오는 중…');mergeRows(await loadRange(a,b),a,b);setStatus('🟢 노션 근무 DB(원본) 연결됨');rerender()}catch(err){loadedM.delete(m);toast(why(err))}}
+placeCal();PC.addEventListener('change',placeCal);$('#pc-ev-open').onclick=()=>$('#ev-open').click();
 rerender();renderNotes();renderMng();
 // 지난번에 본 내용 먼저 보여 주기(서버 모드)
 function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');if(s&&s.rows&&s.rows.length){E.length=0;mergeRows(s.rows,s.a,s.b);rerender();setStatus('📦 지난번 내용을 먼저 보여 줘요 · 노션에서 새로 불러오는 중…')}}catch(_){}

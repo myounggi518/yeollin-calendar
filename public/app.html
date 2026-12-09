@@ -334,6 +334,8 @@ a{color:inherit}
 </div>
 
 <script>
+const ONSRV=typeof claude==='undefined'&&/^https?:$/.test(location.protocol);
+
 {
 
 const STAFF=['이이사','양실장','안준용','조인기','정명기','정덕수','윤상묵','김상연','김광헌','이영범','김영인','알바'];
@@ -806,7 +808,6 @@ const arr=v=>Array.isArray(v)?v:(typeof v==='string'&&v.trim().startsWith('[')?(
 const day10=v=>v?String(v).slice(0,10):'';
 function fromRow(r,i){const s=day10(r['date:날짜:start']);return{id:i,url:r.url||'',t:String(r[TK]||''),s,e:day10(r['date:날짜:end'])||s,w:arr(r['근무자']),p:String(r['장소']||''),c:arr(r['이용 차량']),k:String(r['업무속성']||''),g:String(r['구분']||''),h:String(r['출근시간']||''),d:String(r['설명']||'')}}
 // 서버 모드(…onrender.com/app): 노션 요청을 서버가 대신 처리
-const ONSRV=typeof claude==='undefined'&&/^https?:$/.test(location.protocol);
 const SRVMCP={callTool:async function call(_s,tool,input,_o,again){let tok='';try{tok=localStorage.getItem('yl-app-token')||''}catch(_){}
   let r;try{r=await fetch('/api/app/call',{method:'POST',headers:{'Content-Type':'application/json','x-app-token':tok},body:JSON.stringify({tool,input})})}catch(_){const e=new Error('인터넷 연결을 확인해 주세요');e.srv=1;e.code='NET';throw e}
   const j=await r.json().catch(()=>({}));

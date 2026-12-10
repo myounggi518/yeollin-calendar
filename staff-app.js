@@ -358,6 +358,56 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     return { ok: true, name, zipped: ext === 'zip' && !/\.zip$/i.test(String(q.get('name') || '')) };
   }
 
+  // ── 일정 페이지 본문 전체(앱 안에서 노션처럼 보여 주기) ──
+  // 볼 수 있는 페이지: 근무 DB 일정, 또는 그 아래 하위 페이지(2단계까지)
+  async function viewable(id) {
+    let cur = nid(id);
+    for (let i = 0; i < 3; i++) {
+      const p = await api('GET', `/v1/pages/${dash(cur)}`);
+      const par = p.parent || {};
+      if (par.type === 'data_source_id' && nid(par.data_source_id) === WORK_DS) return { page: p, top: i === 0 };
+      if (par.type !== 'page_id') break;
+      cur = nid(par.page_id);
+    }
+    deny();
+  }
+  const rich = (rts) => (rts || []).map((t) => ({ x: t.plain_text || '', a: t.annotations || {}, h: t.href || null }));
+  const fileUrl = (v) => (v && (v.type === 'file' ? v.file && v.file.url : v.type === 'external' ? v.external && v.external.url : v.type === 'file_upload' ? null : null)) || null;
+  const DEEP = new Set(['toggle', 'callout', 'quote', 'column_list', 'column', 'bulleted_list_item', 'numbered_list_item', 'to_do', 'synced_block', 'paragraph', 'heading_1', 'heading_2', 'heading_3', 'table']);
+  async function blockTree(id, depth) {
+    const list = await children(id);
+    return Promise.all(list.map(async (b) => {
+      const v = b[b.type] || {};
+      const o = { t: b.type, id: nid(b.id) };
+      if (v.rich_text) o.r = rich(v.rich_text);
+      if (v.color && v.color !== 'default') o.c = v.color;
+      if (b.type === 'to_do') o.ck = !!v.checked;
+      if (b.type === 'callout' && v.icon) o.ic = v.icon.emoji || '';
+      if (b.type === 'child_page') { o.title = v.title || ''; o.url = pageUrl(b.id); }
+      if (b.type === 'child_database') { o.title = v.title || ''; o.url = pageUrl(b.id); }
+      if (b.type === 'link_to_page') { const pid2 = v.page_id || v.database_id; if (pid2) o.url = pageUrl(pid2); }
+      if (['image', 'file', 'pdf', 'video', 'audio'].includes(b.type)) {
+        o.url = fileUrl(v); o.cap = plain(v.caption); o.name = v.name || '';
+        if (!o.name && o.url) { try { o.name = decodeURIComponent(new URL(o.url).pathname.split('/').pop()); } catch { /* 이름 없음 */ } }
+      }
+      if (['embed', 'bookmark', 'link_preview'].includes(b.type)) { o.url = v.url || ''; o.cap = plain(v.caption); }
+      if (b.type === 'code') o.lang = v.language || '';
+      if (b.type === 'table') o.hh = !!v.has_column_header;
+      if (b.type === 'table_row') o.cells = (v.cells || []).map(rich);
+      if (b.has_children && depth < 4 && DEEP.has(b.type)) o.k = await blockTree(b.id, depth + 1);
+      return o;
+    }));
+  }
+  async function pageView(id) {
+    const { page } = await viewable(id);
+    const props = page.properties || {};
+    const tp = Object.values(props).find((v) => v.type === 'title');
+    // 장기행사 날별 줄이면 상위 행사 정보도 알려 줌
+    const rel = props['상위 행사'];
+    const parent = rel && rel.type === 'relation' && rel.relation && rel.relation[0] ? pageUrl(rel.relation[0].id) : null;
+    return { url: pageUrl(page.id), title: tp ? plain(tp.title) : '', parent, edited: page.last_edited_time, blocks: await blockTree(page.id, 0) };
+  }
+
   // ── 서버 기억(1분): 같은 조회는 노션에 다시 묻지 않음. 누가 저장하면 바로 비움 ──
   const memo = new Map();
   const TTL = 60 * 1000;
@@ -374,6 +424,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     input = input || {};
     if (tool === 'notion-query-data-sources') return cached('q' + JSON.stringify(input.data), () => query(input.data));
     if (tool === 'notion-fetch') return cached('f' + nid(input.id), () => fetchPage(input.id));
+    if (tool === 'app-page') return cached('p' + nid(input.id), () => pageView(input.id));
     if (tool === 'app-files') return cached('l' + nid(input.event) + input.kind, () => listFiles(input.event, input.kind === 'photo' ? 'photo' : 'doc'));
     let out;
     try {

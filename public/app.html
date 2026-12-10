@@ -671,7 +671,7 @@ async function openView(ev){viewing=ev;const id=pid(ev.par||ev.url);// 장기행
   $('#v-t').textContent=ev.t;$('#v-sub').textContent=`${lbl(ev.s)}${ev.e!==ev.s?' ~ '+lbl(ev.e):''}${ev.p?' · '+ev.p:''}`;
   $('#v-open').href=id?N+id:'#';$('#v-open').hidden=!id;$('#v-note').hidden=!ev.par;$('#v-note').textContent='기간 행사라 전체 행사 페이지를 보여 줘요';
   $('#v-body').innerHTML='<div class="empty">노션에서 불러오는 중…</div>';$('#sh-v').classList.add('on');$('#sh-v .sheet').scrollTop=0;
-  if(!live||!id){$('#v-body').innerHTML='<div class="empty">노션에 연결되면 본문이 보여요</div>';return}
+  if(!id||(!live&&!ONSRV)){$('#v-body').innerHTML='<div class="empty">노션에 연결되면 본문이 보여요</div>';return}
   if(!ONSRV){$('#v-body').innerHTML='<div class="empty">직원앱 주소(…/app)에서 열면 노션 본문이 보여요</div>';return}
   try{const r=await mcp.callTool(SRV,'app-page',{id});if(viewing!==ev)return;const p=r.payload;
     $('#v-body').innerHTML=p.blocks.length?blocksH(p.blocks):'<div class="empty">노션 본문이 비어 있어요</div>'}

@@ -171,12 +171,16 @@ a{color:inherit}
   .tabs button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;border-radius:12px;font-size:16px}
   .tabs button em{font-size:20px}.tabs button.on{background:var(--chip)}
   .view{padding:8px 28px}
-  #v-home.on{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:28px;align-items:start}
+  #v-home.on{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
   .pc-only{display:block}
   #pc-cal .sec{margin-top:10px}.pc-add{width:auto;min-height:38px;padding:0 16px;margin:0;font-size:15px;background:var(--bl)}
   .home-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
-  .cal{margin:0}.cal button{min-height:118px;padding:3px 3px 4px}.cal button>span{font-size:14px}
-  .cal b{font-size:12px;padding:1px 4px;border-radius:4px}.cal em{font-size:12px}
+  .cal{margin:0}#pc-cal .cal button{min-height:max(130px,calc((100vh - 300px)/5));padding:4px 4px 5px;gap:2px}#pc-cal .cal button>span{font-size:16px}#pc-cal .cal .w{font-size:14px;padding:6px 0}
+  #pc-cal .cal b{font-size:13px;line-height:1.45;padding:1px 5px;border-radius:4px}#pc-cal .cal em{font-size:12px}#pc-cal #cm-lbl{font-size:22px!important}
+  .home-side{font-size:14px}.home-side .sec{margin:12px 0 6px}.home-side .sec h2{font-size:16px}
+  .home-side .job{grid-template-columns:48px minmax(0,1fr);padding:10px;gap:2px 8px;margin:6px 0}.home-side .job .t{font-size:14px}.home-side .job h3{font-size:14px}
+  .home-side .chip{font-size:12px;padding:2px 7px}.home-side .job .meta,.home-side .job .note{font-size:12px}.home-side .edit{font-size:12px;min-height:28px;padding:2px 0}
+  .home-side .off{font-size:12px;padding:6px 8px}.home-side .note-row,.home-side .urg{padding:8px 10px}.home-side .note-row b,.home-side .urg b{font-size:14px}
   .cal button:hover{background:light-dark(#f7f6f3,#242424)}
   #pc-cal #m-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 12px}
   #cal-seg{display:none}
@@ -550,7 +554,7 @@ let calMon=TODAY.slice(0,7);
 function renderMonth(){
   const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=first.getDay();let h=WD.split('').map((w,i)=>`<div class="w${i?'':' sun'}">${w}</div>`).join('')+'<div class="blank"></div>'.repeat(pad);
   for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff);
-   const MX=PC.matches?7:4,bars=work.slice(0,MX).map(e=>`<b style="background:${kc(e)}">${esc(e.t)}</b>`).join('')+(work.length>MX?`<em>+${work.length-MX}</em>`:'')+(off.length&&work.length<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
+   const MX=PC.matches?9:4,bars=work.slice(0,MX).map(e=>`<b style="background:${kc(e)}">${esc(e.t)}</b>`).join('')+(work.length>MX?`<em>+${work.length-MX}</em>`:'')+(off.length&&work.length<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
    h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7?'':'sun'}">${i}</span>${bars}</button>`}
   $('#month').innerHTML=h;$('#m-day').textContent=lbl(selDay);$('#m-list').innerHTML=dayBlock(selDay);
   $('#legend').innerHTML=Object.entries(KC).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join('')+'<span><i style="background:#495057"></i>미분류</span>';

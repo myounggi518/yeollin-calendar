@@ -621,7 +621,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/healthz') return sendJson(res, 200, { ok: true });
 
   // ── 직원앱 ──
-  if (url.pathname === '/app' || url.pathname.startsWith('/app/') || url.pathname.startsWith('/api/app/')) return staffApp(req, res, url, ip);
+  if (url.pathname === '/app' || url.pathname.startsWith('/app/') || url.pathname.startsWith('/api/app/') || url.pathname.startsWith('/go/notion/')) return staffApp(req, res, url, ip);
 
   if (req.method === 'POST' && url.pathname === '/api/login') {
     if (limited(`login:${ip}`, 10, 60 * 1000) || limited('login:all', 100, 10 * 60 * 1000)) return sendError(res, 'TOO_MANY');

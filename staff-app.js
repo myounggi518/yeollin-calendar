@@ -454,6 +454,9 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return res.end(APP_HTML || '앱 파일이 없습니다');
     }
+    // 노션 페이지로 넘겨주기 (휴대폰에서 노션 앱 대신 브라우저 창으로 열리게 서버를 한 번 거침)
+    const go = p.match(/^\/go\/notion\/([0-9a-f]{32})$/);
+    if (req.method === 'GET' && go) { res.writeHead(302, { Location: `https://app.notion.com/p/${go[1]}`, 'Cache-Control': 'no-store' }); return res.end(); }
     if (req.method === 'GET' && p === '/app/manifest.json') { res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' }); return res.end(MANIFEST); }
     if (req.method === 'GET' && p === '/app/icon.png' && ICON) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' }); return res.end(ICON); }
     if (req.method === 'POST' && p === '/api/app/login') {

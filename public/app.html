@@ -57,6 +57,7 @@ a{color:inherit}
 .chip{font-size:14px;padding:3px 9px;border-radius:999px;background:var(--chip);font-weight:600;white-space:nowrap}
 .chip.warn{background:#ffe3e3;color:#c92a2a}
 .car{font-size:13px;padding:2px 7px;border:1.5px solid var(--ink);border-radius:5px;font-weight:700;white-space:nowrap}
+.tlink{color:inherit;text-decoration:none}a.edit{text-decoration:none;display:inline-flex;align-items:center}
 .btns{grid-column:2;display:flex;gap:16px;flex-wrap:wrap}.edit{justify-self:start;border:0;background:none;color:var(--bl);font-weight:700;font-size:14px;padding:6px 0;min-height:36px}
 .off{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;font-weight:800;color:#c92a2a;background:#fff0f0;border:1.5px solid #ffa8a8;border-left:5px solid #e03131;border-radius:10px;padding:8px 10px;margin:8px 0 2px}.off .chip{background:#e03131;color:#fff}
 .offr{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;border:1.5px dashed #ffa8a8;background:none;border-radius:999px;padding:2px 6px 2px 2px;cursor:pointer}.offr i{font-style:normal;font-size:13px;color:#c92a2a;padding-left:2px}
@@ -517,7 +518,7 @@ function job(e){
   const meta=[e.p&&`📍 ${esc(e.p)}`,e.c.length&&e.c.map(c=>`<span class="car">${esc(c)}</span>`).join(' '),e.k&&esc(e.k)].filter(Boolean);
   return `<article class="job"><div class="t">${esc(e.h?e.h.replace(/사무실\s?/,''):'—')}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div>
   <h3 data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</h3>${chips(e.w)}${meta.length?`<div class="meta">${meta.join('<span>·</span>')}</div>`:''}
-  ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><button class="edit" data-vw="${e.id}">노션 페이지 ›</button><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></article>`;
+  ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><a class="edit" data-vw="${e.id}" href="${nUrl(e)}" target="_blank" rel="noopener">노션 페이지 ›</a><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></article>`;
 }
 // 휴무: 줄마다 눌러서 고치기, ＋로 추가
 function offBox(day,offs){
@@ -539,7 +540,7 @@ const urgRow=u=>`<div class="urg" data-ug="${u.id}"><span class="kind">${esc(u.k
 let wkStart=TODAY;
 function renderWeek(){
   $('#week').innerHTML=[...Array(7)].map((_,i)=>{const d=add(wkStart,i),l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff).flatMap(e=>e.w);
-   return `<section class="day${d===TODAY?' today':''}"><h3>${lbl(d)}${d===TODAY?' 오늘':''}</h3>${work.length?work.map(e=>`<div class="mini"><b data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</b>${chips(e.w)}<div class="btns"><button class="edit" data-vw="${e.id}">노션 페이지 ›</button><button class="edit" data-ed="${e.id}">수정 ›</button></div></div>`).join(''):'<div class="mini" style="color:var(--mute)">일정 없음</div>'}${offBox(d,l.filter(isOff))}</section>`}).join('');
+   return `<section class="day${d===TODAY?' today':''}"><h3>${lbl(d)}${d===TODAY?' 오늘':''}</h3>${work.length?work.map(e=>`<div class="mini"><a class="tlink" data-vw="${e.id}" href="${nUrl(e)}" target="_blank" rel="noopener"><b>${esc(e.t)}</b></a>${chips(e.w)}<div class="btns"><a class="edit" data-vw="${e.id}" href="${nUrl(e)}" target="_blank" rel="noopener">노션 페이지 ›</a><button class="edit" data-ed="${e.id}">수정 ›</button></div></div>`).join(''):'<div class="mini" style="color:var(--mute)">일정 없음</div>'}${offBox(d,l.filter(isOff))}</section>`}).join('');
   $('#week').scrollLeft=0;
 }
 let selDay=TODAY;
@@ -632,7 +633,10 @@ function openNotion(ev){if(!ev)return;const id=pid(ev.par||ev.url);if(!id){openV
   const u=(ONSRV?'':'https://yeollin-calendar.onrender.com')+'/go/notion/'+id;
   if(PC.matches){const w=Math.min(1000,screen.availWidth-80),h=screen.availHeight-80;const win=window.open(u,'yl-notion',`popup,width=${w},height=${h},left=${Math.round((screen.availWidth-w)/2)},top=40`);if(win){win.focus();return}}
   const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-vw]');if(!b)return;e.preventDefault();openNotion(E[+b.dataset.vw])});
+function nUrl(e){const id=pid(e.par||e.url);return id?'https://www.notion.so/'+id:'#'}
+// 휴대폰: 링크를 손가락으로 직접 눌러 열어야 노션 앱으로 안 넘어가고 앱 위 창으로 뜸 → 기본 동작 그대로 둠. PC: 팝업 창
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vw]');if(!b)return;const ev=E[+b.dataset.vw];
+  if(b.tagName==='A'&&!PC.matches&&b.getAttribute('href')!=='#')return;e.preventDefault();openNotion(ev)});
 // 노션 본문 그리기
 const NC={gray:'#787774',brown:'#9f6b53',orange:'#d9730d',yellow:'#cb912f',green:'#448361',blue:'#337ea9',purple:'#9065b0',pink:'#c14c8a',red:'#d44c47'};
 function rtH(r){return(r||[]).map(t=>{let h=esc(t.x).replace(/\n/g,'<br>');const a=t.a||{};if(a.code)h=`<code>${h}</code>`;if(a.bold)h=`<b>${h}</b>`;if(a.italic)h=`<i>${h}</i>`;if(a.strikethrough)h=`<s>${h}</s>`;if(a.underline)h=`<u>${h}</u>`;

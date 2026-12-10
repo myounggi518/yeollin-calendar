@@ -361,11 +361,12 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
   // ── 일정 페이지 본문 전체(앱 안에서 노션처럼 보여 주기) ──
   // 볼 수 있는 페이지: 근무 DB 일정, 또는 그 아래 하위 페이지(2단계까지)
   async function viewable(id) {
-    let cur = nid(id);
+    let cur = nid(id), first = null;
     for (let i = 0; i < 3; i++) {
       const p = await api('GET', `/v1/pages/${dash(cur)}`);
+      if (!first) first = p;
       const par = p.parent || {};
-      if (par.type === 'data_source_id' && nid(par.data_source_id) === WORK_DS) return { page: p, top: i === 0 };
+      if (par.type === 'data_source_id' && nid(par.data_source_id) === WORK_DS) return { page: first, top: i === 0 };
       if (par.type !== 'page_id') break;
       cur = nid(par.page_id);
     }

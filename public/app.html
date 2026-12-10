@@ -517,7 +517,7 @@ function job(e){
   const meta=[e.p&&`📍 ${esc(e.p)}`,e.c.length&&e.c.map(c=>`<span class="car">${esc(c)}</span>`).join(' '),e.k&&esc(e.k)].filter(Boolean);
   return `<article class="job"><div class="t">${esc(e.h?e.h.replace(/사무실\s?/,''):'—')}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div>
   <h3 data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</h3>${chips(e.w)}${meta.length?`<div class="meta">${meta.join('<span>·</span>')}</div>`:''}
-  ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><button class="edit" data-vw="${e.id}">자세히 ›</button><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></article>`;
+  ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><button class="edit" data-vw="${e.id}">노션 페이지 ›</button><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></article>`;
 }
 // 휴무: 줄마다 눌러서 고치기, ＋로 추가
 function offBox(day,offs){
@@ -539,7 +539,7 @@ const urgRow=u=>`<div class="urg" data-ug="${u.id}"><span class="kind">${esc(u.k
 let wkStart=TODAY;
 function renderWeek(){
   $('#week').innerHTML=[...Array(7)].map((_,i)=>{const d=add(wkStart,i),l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff).flatMap(e=>e.w);
-   return `<section class="day${d===TODAY?' today':''}"><h3>${lbl(d)}${d===TODAY?' 오늘':''}</h3>${work.length?work.map(e=>`<div class="mini"><b data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</b>${chips(e.w)}<div class="btns"><button class="edit" data-vw="${e.id}">자세히 ›</button><button class="edit" data-ed="${e.id}">수정 ›</button></div></div>`).join(''):'<div class="mini" style="color:var(--mute)">일정 없음</div>'}${offBox(d,l.filter(isOff))}</section>`}).join('');
+   return `<section class="day${d===TODAY?' today':''}"><h3>${lbl(d)}${d===TODAY?' 오늘':''}</h3>${work.length?work.map(e=>`<div class="mini"><b data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</b>${chips(e.w)}<div class="btns"><button class="edit" data-vw="${e.id}">노션 페이지 ›</button><button class="edit" data-ed="${e.id}">수정 ›</button></div></div>`).join(''):'<div class="mini" style="color:var(--mute)">일정 없음</div>'}${offBox(d,l.filter(isOff))}</section>`}).join('');
   $('#week').scrollLeft=0;
 }
 let selDay=TODAY;
@@ -630,7 +630,7 @@ let viewing=null;
 function openNotion(ev){if(!ev)return;const id=pid(ev.par||ev.url);if(!id){openView(ev);return}const u=N+id;
   if(PC.matches){const w=Math.min(1000,screen.availWidth-80),h=screen.availHeight-80;const win=window.open(u,'yl-notion',`popup,width=${w},height=${h},left=${Math.round((screen.availWidth-w)/2)},top=40`);if(win){win.focus();return}}
   const win=window.open(u,'_blank','noopener');if(!win)location.href=u}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-vw]');if(!b)return;e.preventDefault();openView(E[+b.dataset.vw])});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vw]');if(!b)return;e.preventDefault();openNotion(E[+b.dataset.vw])});
 // 노션 본문 그리기
 const NC={gray:'#787774',brown:'#9f6b53',orange:'#d9730d',yellow:'#cb912f',green:'#448361',blue:'#337ea9',purple:'#9065b0',pink:'#c14c8a',red:'#d44c47'};
 function rtH(r){return(r||[]).map(t=>{let h=esc(t.x).replace(/\n/g,'<br>');const a=t.a||{};if(a.code)h=`<code>${h}</code>`;if(a.bold)h=`<b>${h}</b>`;if(a.italic)h=`<i>${h}</i>`;if(a.strikethrough)h=`<s>${h}</s>`;if(a.underline)h=`<u>${h}</u>`;

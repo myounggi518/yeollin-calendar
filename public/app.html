@@ -99,6 +99,7 @@ a{color:inherit}
 .cal button.td>span{background:var(--bl);color:#fff;border-radius:999px;align-self:flex-start;min-width:20px;text-align:center}
 .cal button.sel{box-shadow:inset 0 0 0 2px var(--bl)}
 .cal b{display:block;font-size:10px;line-height:1.3;font-weight:600;color:#fff;border-radius:3px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.cal{--cp:1px}.cal b.sp{background:none}.cal b.cl{margin-left:calc(-1px - var(--cp));border-top-left-radius:0;border-bottom-left-radius:0}.cal b.cr{margin-right:calc(0px - var(--cp));border-top-right-radius:0;border-bottom-right-radius:0}
 .cal b.offb{background:#e03131;color:#fff}
 .cal em{font-style:normal;font-size:10px;color:var(--mute);padding-left:2px}
 .cal .blank{background:var(--bg)}
@@ -176,7 +177,7 @@ a{color:inherit}
   #pc-cal .sec{margin-top:10px}.pc-add{width:auto;min-height:38px;padding:0 16px;margin:0;font-size:15px;background:var(--bl)}
   .home-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:4px}
   .cal{margin:0}#pc-cal .cal button{min-height:max(130px,calc((100vh - 300px)/5));padding:4px 4px 5px;gap:2px}#pc-cal .cal button>span{font-size:16px}#pc-cal .cal .w{font-size:14px;padding:6px 0}
-  #pc-cal .cal b{font-size:13px;line-height:1.45;padding:1px 5px;border-radius:4px}#pc-cal .cal em{font-size:12px}#pc-cal #cm-lbl{font-size:22px!important}
+  #pc-cal .cal{--cp:4px}#pc-cal .cal b{font-size:13px;line-height:1.45;padding:1px 5px;border-radius:4px}#pc-cal .cal em{font-size:12px}#pc-cal #cm-lbl{font-size:22px!important}
   .home-side{font-size:14px}.home-side .sec{margin:12px 0 6px}.home-side .sec h2{font-size:16px}
   .home-side .job{grid-template-columns:48px minmax(0,1fr);padding:10px;gap:2px 8px;margin:6px 0}.home-side .job .t{font-size:14px}.home-side .job h3{font-size:14px}
   .home-side .chip{font-size:12px;padding:2px 7px}.home-side .job .meta,.home-side .job .note{font-size:12px}.home-side .edit{font-size:12px;min-height:28px;padding:2px 0}
@@ -551,10 +552,42 @@ let selDay=TODAY;
 const KC={'열린기획 일정':'#1c6fd1','only음향':'#e8590c','only영상':'#7048e8','only구조물':'#0c8599','세팅':'#2b8a3e','철수':'#8c5a2b','정비':'#868e96'};
 const kc=e=>KC[e.k]||'#495057';
 let calMon=TODAY.slice(0,7);
+
+// ── 월달력 배치: 장기일정은 맨 위 같은 줄에 이어진 막대로, 이어지는 같은 행사(세팅→본행사 등)는 같은 높이에 ──
+const SAME_STOP=new Set('세팅 철수 음향 영상 행사 근무 정비 휴무 설치 사무 출근 지원 광주 전남 현장 업무 일정 준비 리허 허설 점검 공연 개관 축제 대회 기념 행사장'.split(' '));
+const bigr=t=>{const x=String(t).replace(/[^가-힣A-Za-z0-9]/g,''),o=new Set();for(let i=0;i<x.length-1;i++){const g=x.slice(i,i+2);if(/[가-힣]{2}|[A-Za-z0-9]{2}/.test(g)&&!SAME_STOP.has(g))o.add(g)}return o};
+const gidOf=e=>e.par?pid(e.par):(e.s<e.e?pid(e.url)||e.t:null);
+function linked(a,b){const ga=gidOf(a),gb=gidOf(b);if(ga&&ga===gb)return 3;if(a.t===b.t)return 2;const A=bigr(a.t);for(const g of bigr(b.t))if(A.has(g))return 1;return 0}
+function monthLayout(cm,nd,pad){const out={};
+  for(let w0=1-pad;w0<=nd;w0+=7){
+    const days=[];for(let k=0;k<7;k++){const n=w0+k;if(n>=1&&n<=nd)days.push({k,d:`${cm}-${String(n).padStart(2,'0')}`})}
+    const chains=[];let prev=[];
+    for(const {k,d} of days){const evs=onDay(d).filter(e=>!isOff(e)),cur=[],used=new Set();
+      // 앞날 사슬에 이어 붙이기 (같은 행사 > 같은 이름 > 비슷한 이름 순)
+      const cand=[];evs.forEach((e,ei)=>prev.forEach(c=>{const last=c.items[c.items.length-1];if(last.k!==k-1)return;const sc=linked(last.e,e);if(sc)cand.push({sc,ei,c})}));
+      cand.sort((a,b)=>b.sc-a.sc);const taken=new Set();
+      for(const x of cand){if(used.has(x.ei)||taken.has(x.c))continue;used.add(x.ei);taken.add(x.c);x.c.items.push({k,d,e:evs[x.ei],sc:x.sc});cur.push(x.c)}
+      evs.forEach((e,ei)=>{if(used.has(ei))return;const c={items:[{k,d,e,sc:0}],ord:chains.length};chains.push(c);cur.push(c)});
+      prev=cur}
+    const isLong=c=>c.items.some(x=>gidOf(x.e));
+    chains.sort((a,b)=>(isLong(b)-isLong(a))||(a.items[0].k-b.items[0].k)||(b.items.length-a.items.length)||(a.ord-b.ord));
+    const occ=[];// occ[slot] = Set of k
+    for(const c of chains){let s=0;for(;;s++){occ[s]=occ[s]||new Set();if(c.items.every(x=>!occ[s].has(x.k)))break}
+      c.items.forEach((x,j)=>{occ[s].add(x.k);const p=c.items[j-1],n=c.items[j+1];
+        const join=(a,b)=>a&&b&&a.sc!==undefined&&gidOf(a.e)&&gidOf(a.e)===gidOf(b.e);
+        const cl=!!(p&&join(p,x)),cr=!!(n&&join(x,n));
+        (out[x.d]=out[x.d]||[])[s]={e:x.e,cl,cr,txt:!cl}})}
+    for(const {d} of days){const a=out[d]||[];for(let s=0;s<a.length;s++)if(!a[s])a[s]=null;out[d]=a}}
+  return out}
 function renderMonth(){
   const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=first.getDay();let h=WD.split('').map((w,i)=>`<div class="w${i?'':' sun'}">${w}</div>`).join('')+'<div class="blank"></div>'.repeat(pad);
-  for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,l=onDay(d),work=l.filter(e=>!isOff(e)),off=l.filter(isOff);
-   const MX=PC.matches?9:4,bars=work.slice(0,MX).map(e=>`<b style="background:${kc(e)}">${esc(e.t)}</b>`).join('')+(work.length>MX?`<em>+${work.length-MX}</em>`:'')+(off.length&&work.length<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
+  const L=monthLayout(cm,nd,pad),MX=PC.matches?9:4;
+  for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,off=onDay(d).filter(isOff),cell=L[d]||[];
+   const shown=cell.slice(0,MX),hidden=cell.slice(MX).filter(Boolean).length;
+   // 빈 칸(다른 날 막대와 높이 맞추기)은 뒤쪽 것만 잘라냄
+   let last=shown.length;while(last>0&&!shown[last-1])last--;
+   const bars=shown.slice(0,last).map(x=>!x?'<b class="sp">&nbsp;</b>':`<b class="${x.cl?'cl ':''}${x.cr?'cr':''}" style="background:${kc(x.e)}" title="${esc(x.e.t)}">${x.txt?esc(x.e.t):'&nbsp;'}</b>`).join('')
+     +(hidden?`<em>+${hidden}</em>`:'')+(off.length&&last<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
    h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7?'':'sun'}">${i}</span>${bars}</button>`}
   $('#month').innerHTML=h;$('#m-day').textContent=lbl(selDay);$('#m-list').innerHTML=dayBlock(selDay);
   $('#legend').innerHTML=Object.entries(KC).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join('')+'<span><i style="background:#495057"></i>미분류</span>';

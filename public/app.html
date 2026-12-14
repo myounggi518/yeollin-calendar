@@ -915,8 +915,7 @@ function renderEq(){const el=$('#mng-eq');if(!el)return;const cfg=EQF[eqF],q=QC[
   ${IC[eqF]?`<div class="sec"><h2 style="font-size:17px">🛠️ 이슈 기록 <span style="font-size:13px;color:#7048e8">${open.length?'열린 이슈 '+open.length+'건':''}</span></h2><button class="edit" id="i-add">+ 이슈 쓰기</button></div>
   <div class="fchips" id="is-f">${['열린 이슈','확인필요','고장','수리중','사용주의','완료','전체'].map(f=>`<button class="${f===isF?'on':''}" data-if="${f}">${f}</button>`).join('')}</div>
   ${isList.length?isList.map(x=>`<button class="isu" data-is="${x.id}"><span class="st" style="background:${STC[x.st]||'#495057'}">${esc(x.st||'—')}</span><b>${esc(x.t)}</b><span class="m">${[x.m,x.rk,x.no?x.no+'번':'',x.y,x.d?ymd(x.d):'',x.w].filter(Boolean).map(esc).join(' · ')}</span></button>`).join(''):'<div class="empty">해당하는 이슈가 없어요</div>'}`:''}
-  <div class="sec"><h2 style="font-size:17px">📦 반출목록</h2></div><p class="demo" style="margin:0 0 8px">반출목록은 일정 → 「자세히 · 게시물」 → 🔊 음향 / 🎬 영상 반출목록 버튼으로 열어요</p>
-  <div class="sec"><h2 style="font-size:17px">노션에서 열기</h2></div>`+EQ.map((x,i)=>`<a class="eq" href="${N+x[2]}" target="_blank" rel="noopener"><div class="n" style="background:${x[3]}">${i+1}</div><div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div></a>`).join('');
+  <div class="sec"><h2 style="font-size:17px">📦 반출목록</h2></div><p class="demo" style="margin:0 0 8px">반출목록은 일정 → 「자세히 · 게시물」 → 🔊 음향 / 🎬 영상 반출목록 버튼으로 열어요</p>`;
   if(mcp&&!eqLoading&&!(eqF in IC))loadEq(eqF)}
 document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-ef]')){eqF=b.dataset.ef;renderEq()}

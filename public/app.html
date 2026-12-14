@@ -94,6 +94,7 @@ a{color:inherit}
 .mini .chips{margin-top:4px}
 .wk-nav{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
 .wk-nav button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;flex:1;font-weight:700}
+.dcnt{font-size:14px;font-weight:700;color:var(--bl);margin-left:6px;vertical-align:middle}
 .tocal{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer}#m-day-sec{scroll-margin-top:8px}#cal-m{scroll-margin-top:8px}
 .cm-today[hidden]{display:none}.cm-today{display:block;margin:-4px auto 8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 -8px}
@@ -597,7 +598,7 @@ function renderMonth(){
    const bars=shown.slice(0,last).map(x=>!x?'<b class="sp">&nbsp;</b>':`<b class="${x.cl?'cl ':''}${x.cr?'cr':''}" style="background:${kc(x.e)}" title="${esc(x.e.t)}">${x.txt?esc(x.e.t):'&nbsp;'}</b>`).join('')
      +(hidden?`<em>+${hidden}</em>`:'')+(off.length&&last<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
    h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7===6?'sun':''}">${i}</span>${bars}</button>`}
-  $('#month').innerHTML=h;$('#m-day').textContent=lbl(selDay);$('#m-list').innerHTML=dayBlock(selDay);
+  $('#month').innerHTML=h;{const n=onDay(selDay).filter(e=>!isOff(e)).length;$('#m-day').innerHTML=`${lbl(selDay)} <span class="dcnt">일정 ${n}건</span>`}$('#m-list').innerHTML=dayBlock(selDay);
   $('#legend').innerHTML=Object.entries(KC).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join('')+'<span><i style="background:#495057"></i>미분류</span>';
 }
 function renderNotes(){

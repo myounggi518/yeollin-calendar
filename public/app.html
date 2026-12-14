@@ -682,7 +682,7 @@ function openForm(ev){editing=ev;$('#e-del').hidden=!ev;$('#e-title').textConten
   $('#e-t').value=ev?ev.t:'';$('#e-s').value=ev?ev.s:(selDay||TODAY);$('#e-e').value=ev&&ev.e!==ev.s?ev.e:'';
   $('#e-h').value=ev?ev.h:'';$('#e-p').value=ev?ev.p:'';$('#e-d').value=ev?ev.d:'';$('#e-k').value=ev?ev.k:'';
   epick=new Set(ev?ev.w.filter(n=>STAFF.includes(n)):[]);cpick=new Set(ev?ev.c:[]);
-  CARL.splice(0,CARL.length,...new Set([...CARL,...cpick]));drawE();$('#sh-e').classList.add('on')}
+  CARL.splice(0,CARL.length,...new Set([...CARL,...cpick]));drawE();const sh=$('#sh-e .sheet');if(sh)sh.scrollTop=0;$('#sh-e').classList.add('on');requestAnimationFrame(()=>{if(sh)sh.scrollTop=0})} /* 열 때마다 맨 위(제목·날짜)부터 보이게 */
 const openEdit=ev=>openForm(ev);
 $('#ev-open').onclick=()=>openForm(null);
 $('#e-ok').onclick=async()=>{const t=$('#e-t').value.trim(),st=$('#e-s').value,en=$('#e-e').value,btn=$('#e-ok'),label=btn.textContent;

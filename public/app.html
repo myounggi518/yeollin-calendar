@@ -52,6 +52,8 @@ a{color:inherit}
 .job .jb{display:flex;flex-direction:column;gap:6px;min-width:0;border-left:2px solid var(--line);padding-left:12px;margin-left:-4px}.job .jb>*{grid-column:auto}
 .job .t small{display:block;font-size:12px;font-weight:500;color:var(--mute);white-space:normal}
 .job h3{margin:0;font-size:17px;line-height:1.35}
+.jrow{display:flex;align-items:flex-start;gap:6px;font-size:14px;color:var(--mute)}.jrow>i{font-style:normal;width:18px;flex:none;text-align:center}.jrow .cars{display:flex;flex-wrap:wrap;gap:5px}
+.ktag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;color:var(--kc);background:color-mix(in srgb,var(--kc) 14%,transparent)}
 .job .meta{grid-column:2;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px}
 .job .note{grid-column:2;font-size:14px;background:var(--chip);border-radius:8px;padding:6px 8px;white-space:pre-line}
 .chips{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}
@@ -181,7 +183,7 @@ a{color:inherit}
   #pc-cal .cal{--cp:4px}#pc-cal .cal b{font-size:13px;line-height:1.45;padding:1px 5px;border-radius:4px}#pc-cal .cal em{font-size:12px}#pc-cal #cm-lbl{font-size:22px!important}
   .home-side{font-size:14px}.home-side .sec{margin:12px 0 6px}.home-side .sec h2{font-size:16px}
   .home-side .job{grid-template-columns:48px minmax(0,1fr);padding:10px;gap:2px 8px;margin:6px 0}.home-side .job .t{font-size:14px}.home-side .job h3{font-size:14px}
-  .home-side .chip{font-size:12px;padding:2px 7px}.home-side .job .meta,.home-side .job .note{font-size:12px}.home-side .edit{font-size:12px;min-height:28px;padding:2px 0}
+  .home-side .chip{font-size:12px;padding:2px 7px}.home-side .job .meta,.home-side .job .note,.home-side .jrow{font-size:12px}.home-side .edit{font-size:12px;min-height:28px;padding:2px 0}
   .home-side .off{font-size:12px;padding:6px 8px}.home-side .note-row,.home-side .urg{padding:8px 10px}.home-side .note-row b,.home-side .urg b{font-size:14px}
   .cal button:hover{background:light-dark(#f7f6f3,#242424)}
   #pc-cal #m-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:0 12px}
@@ -521,10 +523,13 @@ function onDay(day){
 }
 const chips=w=>w.length?`<div class="chips">${w.map(n=>`<span class="chip${n.includes('미배치')?' warn':''}">${esc(n.replace('⚠️',''))}</span>`).join('')}</div>`:`<div class="chips"><span class="chip warn">근무자 없음</span></div>`;
 function job(e){
-  const meta=[e.p&&`📍 ${esc(e.p)}`,e.c.length&&e.c.map(c=>`<span class="car">${esc(c)}</span>`).join(' '),e.k&&esc(e.k)].filter(Boolean);
+  // 장소 · 차량 · 업무속성을 줄마다 따로
+  const meta=(e.p?`<div class="jrow"><i>📍</i><span>${esc(e.p)}</span></div>`:'')
+    +(e.c.length?`<div class="jrow"><i>🚚</i><span class="cars">${e.c.map(c=>`<span class="car">${esc(c)}</span>`).join('')}</span></div>`:'')
+    +(e.k?`<div class="jrow"><span class="ktag" style="--kc:${kc(e)}">${esc(e.k)}</span></div>`:'');
   const ht=e.h?e.h.replace(/사무실\s?/,''):'—',isTime=/^\d{1,2}[:시]/.test(ht.trim())||ht==='—';
   return `<article class="job"><div class="t${isTime?'':' tx'}">${esc(ht)}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div><div class="jb">
-  <h3 data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</h3>${chips(e.w)}${meta.length?`<div class="meta">${meta.join('<span>·</span>')}</div>`:''}
+  <h3 data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</h3>${chips(e.w)}${meta}
   ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><a class="edit" data-vw="${e.id}" href="${nUrl(e)}" target="_blank" rel="noopener">노션 페이지 ›</a><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></div></article>`;
 }
 // 휴무: 줄마다 눌러서 고치기, ＋로 추가

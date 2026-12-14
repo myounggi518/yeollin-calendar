@@ -24,12 +24,17 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     '76062362-f238-4f57-8eb1-24b808f5404b', '277acdd6-e862-4aa7-ae55-41d92d523c82',
     '3abb973b-ea57-4078-b150-f56e8efb9956', '7849a27b-75e2-44ab-8770-cd67792dacac',
     '73548731-40be-4fc9-89ea-10297cc37a6b', 'e3a82f75-0922-4b45-8c2b-20df39d2f387',
+    '1e0d0f4f-4a33-4a59-9a31-144766e25980', 'ec4896e7-3c00-433f-8f37-84b78ff3973b', // 영상장비 이슈 기록 5곳
+    '44c61b30-32af-4b01-9d8d-dde11145c0f6', 'afcddb55-3334-4c4e-a7c0-fcad95fbe89c', 'f45104b2-1082-47de-9d76-16cedfa75cc9',
   ].map(nid));
   const NOTICE_DS = nid('41bd2f7f-5131-8169-86ef-000bdd8a6bb2');
   // 읽기만 하는 장비 분야 페이지(연도별 수량표)
   const READ_PAGES = new Set(['413d2f7f513181e88823ff43b026da51', '413d2f7f51318126a14df14b4aa6d05c', '413d2f7f513181f5bbc4c6563a5ed24d',
     '413d2f7f513181e9b474cf47fb2a1b1b', '413d2f7f513181468ec5c067e3fe6907', '413d2f7f5131819bb505dd3ff7e8032e',
-    '413d2f7f5131814f82cae68d7964404f', '413d2f7f5131818ca2b4cf825882f7ae']);
+    '413d2f7f5131814f82cae68d7964404f', '413d2f7f5131818ca2b4cf825882f7ae',
+    // 영상장비 분야 페이지
+    '414d2f7f5131816fb522ef768accfa8e', '414d2f7f513181428a94ebfa4eada6b7', '414d2f7f513181b98650e3b754a22d38',
+    '414d2f7f513181719823dd43522bc47a', '414d2f7f51318110953cd857f73b778c']);
 
   const api = (method, p, body) => notionRequest(method, p, body, KEY);
   const deny = () => { throw new AppError('APP_FORBIDDEN'); };

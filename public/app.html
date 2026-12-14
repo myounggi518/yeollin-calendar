@@ -286,7 +286,7 @@ a{color:inherit}
 .qt td{padding:9px 4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.qt tr[data-q]{cursor:pointer}.qt td.up{color:var(--gr);font-weight:800}.qt td.dn{color:#e03131;font-weight:800}.qt td:last-child{padding-right:10px}
 .grp{font-size:15px;font-weight:800;margin:10px 0 2px}
 .st{font-size:12px;font-weight:800;border-radius:5px;padding:1px 6px;margin-right:6px;color:#fff;white-space:nowrap}
-.isu{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:7px 0;cursor:pointer}.isu b{font-size:15px}.isu span.m{display:block;font-size:13px;color:var(--mute);margin-top:3px}
+.isu{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:7px 0;cursor:pointer}.isu:disabled{cursor:default;opacity:1}.isu b{font-size:15px}.isu span.m{display:block;font-size:13px;color:var(--mute);margin-top:3px}
 .rwrap{overflow-x:auto;margin:6px -16px 10px;padding:0;border-top:1px solid var(--line)}
 .ros{border-collapse:separate;border-spacing:0;font-size:11px;background:var(--card)}
 .ros th,.ros td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0;text-align:center;min-width:34px;height:34px}
@@ -883,8 +883,14 @@ const EQF={
  '유선마이크 · DI':{pg:'413d2f7f513181468ec5c067e3fe6907',ds:'3abb973b-ea57-4078-b150-f56e8efb9956',m:['SM58','SM57','ISO2','ice cube','mke2','AR133','4099 클립','핀·이어셋','콘덴서']},
  '케이블':{pg:'413d2f7f5131819bb505dd3ff7e8032e',ds:'7849a27b-75e2-44ab-8770-cd67792dacac',m:['XLR','라인·디지털','전기선','스피커선','광케이블','멀티','멀티 패치','UTP'],make:true},
  '스탠드':{pg:'413d2f7f5131814f82cae68d7964404f',ds:'73548731-40be-4fc9-89ea-10297cc37a6b',m:['마이크 스탠드','스피커 스탠드','자바라','Kick','포디움']},
- '기타 음향장비':{pg:'413d2f7f5131818ca2b4cf825882f7ae',ds:'e3a82f75-0922-4b45-8c2b-20df39d2f387',m:['퍼스널 믹서','전원분배기','스플리터','인터컴','모터','무전기','레코딩·기타']}};
-const FIELDS=Object.keys(EQF);
+ '기타 음향장비':{pg:'413d2f7f5131818ca2b4cf825882f7ae',ds:'e3a82f75-0922-4b45-8c2b-20df39d2f387',m:['퍼스널 믹서','전원분배기','스플리터','인터컴','모터','무전기','레코딩·기타']},
+ /* 영상장비 */
+ 'LED':{v:1,pg:'414d2f7f5131816fb522ef768accfa8e',ds:'1e0d0f4f-4a33-4a59-9a31-144766e25980',m:['Dicolor 4mm','Dicolor 3mm','Gloshine VA','Gloshine DN','Gloshine AR']},
+ '영상 콘솔':{v:1,l:'콘솔',pg:'414d2f7f513181428a94ebfa4eada6b7',ds:'ec4896e7-3c00-433f-8f37-84b78ff3973b',m:['PIXELHUE U5','PIXELHUE P80','PIXELHUE P20','PIXELHUE GO4K','C1 + N9']},
+ '프로세서 · OPTI':{v:1,pg:'414d2f7f513181b98650e3b754a22d38',ds:'44c61b30-32af-4b01-9d8d-dde11145c0f6',m:['MCTR660','Vx1000','Vx1000 pro','Vx2000 pro','MCTR 4k','광DVI','지빅']},
+ '케이블 · 파워팩':{v:1,pg:'414d2f7f513181719823dd43522bc47a',ds:'afcddb55-3334-4c4e-a7c0-fcad95fbe89c',m:['Gloshine power','Dicolor power','VA 케이블','POWER PACK','LAN','OPTI CABLE','HDMI','SDI']},
+ '기타 영상장비':{v:1,l:'기타 장비',pg:'414d2f7f51318110953cd857f73b778c',ds:'f45104b2-1082-47de-9d76-16cedfa75cc9',m:['ETC','노트북 · PC','MONITOR','TV']}};
+const FIELDS=Object.keys(EQF);let eqV=0;
 const RACKS=[...Array(14)].map((_,i)=>'V-rack '+(i+1)).concat([...Array(8)].map((_,i)=>'4x3500 -'+(i+1)),['낱개']);
 const STC={'고장':'#e03131','수리중':'#e8590c','사용주의':'#f08c00','확인필요':'#7048e8','완료':'#2b8a3e','분실':'#868e96','처분':'#8c5a2b','제작':'#1c6fd1'};
 let QC={},IC={},liveQ=false,eqF='스피커',isF='열린 이슈',iCur=null,iSt='확인필요',eqLoading=false;
@@ -904,21 +910,20 @@ async function loadEq(f){const cfg=EQF[f];if(!cfg||!mcp)return;eqLoading=true;re
   eqLoading=false;renderEq()}
 function renderEq(){const el=$('#mng-eq');if(!el)return;const cfg=EQF[eqF],q=QC[eqF],is=IC[eqF]||[],open=is.filter(x=>!['완료','처분'].includes(x.st));
   const isList=is.filter(x=>isF==='전체'?true:isF==='열린 이슈'?!['완료','처분'].includes(x.st):x.st===isF);
-  el.innerHTML=`<div class="sec"><h2>🔊 장비 목록</h2></div>
-  <div class="fchips" id="eq-f">${FIELDS.map(f=>`<button class="${f===eqF?'on':''}" data-ef="${esc(f)}">${esc(f)}</button>`).join('')}</div>
+  el.innerHTML=`<div class="seg" id="eq-v"><button class="${eqV?'':'on'}" data-ev="0">🔊 음향재고보기</button><button class="${eqV?'on':''}" data-ev="1">🎬 영상재고보기</button></div>
+  <div class="fchips" id="eq-f">${FIELDS.filter(f=>!!EQF[f].v===!!eqV).map(f=>`<button class="${f===eqF?'on':''}" data-ef="${esc(f)}">${esc(EQF[f].l||f)}</button>`).join('')}</div>
   ${eqLoading?'<div class="empty">노션에서 불러오는 중…</div>':''}
   ${!mcp?'<div class="empty">노션에 연결되면 수량표와 이슈 기록이 보여요</div>':''}
-  ${q?`<div class="sec"><h2 style="font-size:17px">📈 연도별 수량</h2><a class="edit" href="${N+cfg.pg}" target="_blank" rel="noopener">노션에서 고치기 ›</a></div>
-  <p class="demo" style="margin:0 0 6px">수량은 노션 표에서 고쳐요 · 반출목록이 이 표 숫자를 따라요 · 앱에서는 보기만</p>
-  ${q.map(t=>`${t.g?`<div class="grp">${esc(t.g)}</div>`:''}<table class="qt"><thead><tr>${t.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>{const yi=t.head.indexOf('2026년'),pi=t.head.indexOf('2025년'),a=yi>=0?nOf(r[yi]):null,b=pi>=0?nOf(r[pi]):null;
+  ${q?`<div class="sec"><h2 style="font-size:17px">📈 연도별 수량</h2></div>
+  ${q.map(t=>`${t.g?`<div class="grp">${esc(t.g)}</div>`:''}<table class="qt"><thead><tr>${t.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>{const yi=t.head.findIndex(h=>/^2026년/.test(h)),pi=t.head.findIndex(h=>/^2025년/.test(h)),a=yi>=0?nOf(r[yi]):null,b=pi>=0?nOf(r[pi]):null;
     return `<tr>${r.map((v,i)=>{let cls='';if(/🆕/.test(v))cls='up';else if(i===yi&&a!=null&&b!=null)cls=a>b?'up':a<b?'dn':'';else if(i===yi&&/–/.test(v)&&b)cls='dn';return `<td class="${cls}">${esc(v)}</td>`}).join('')}</tr>`}).join('')}</tbody></table>`).join('')}`:''}
-  ${IC[eqF]?`<div class="sec"><h2 style="font-size:17px">🛠️ 이슈 기록 <span style="font-size:13px;color:#7048e8">${open.length?'열린 이슈 '+open.length+'건':''}</span></h2><button class="edit" id="i-add">+ 이슈 쓰기</button></div>
+  ${IC[eqF]?`<div class="sec"><h2 style="font-size:17px">🛠️ 이슈 기록 <span style="font-size:13px;color:#7048e8">${open.length?'열린 이슈 '+open.length+'건':''}</span></h2>${cfg.v?'':'<button class="edit" id="i-add">+ 이슈 쓰기</button>'}</div>
   <div class="fchips" id="is-f">${['열린 이슈','확인필요','고장','수리중','사용주의','완료','전체'].map(f=>`<button class="${f===isF?'on':''}" data-if="${f}">${f}</button>`).join('')}</div>
-  ${isList.length?isList.map(x=>`<button class="isu" data-is="${x.id}"><span class="st" style="background:${STC[x.st]||'#495057'}">${esc(x.st||'—')}</span><b>${esc(x.t)}</b><span class="m">${[x.m,x.rk,x.no?x.no+'번':'',x.y,x.d?ymd(x.d):'',x.w].filter(Boolean).map(esc).join(' · ')}</span></button>`).join(''):'<div class="empty">해당하는 이슈가 없어요</div>'}`:''}
-  <div class="sec"><h2 style="font-size:17px">📦 반출목록</h2></div><p class="demo" style="margin:0 0 8px">반출목록은 일정 → 「자세히 · 게시물」 → 🔊 음향 / 🎬 영상 반출목록 버튼으로 열어요</p>`;
+  ${isList.length?isList.map(x=>`<button class="isu" ${cfg.v?'disabled':'data-is="'+x.id+'"'}><span class="st" style="background:${STC[x.st]||'#495057'}">${esc(x.st||'—')}</span><b>${esc(x.t)}</b><span class="m">${[x.m,x.rk,x.no?x.no+'번':'',x.y,x.d?ymd(x.d):'',x.w].filter(Boolean).map(esc).join(' · ')}</span></button>`).join(''):'<div class="empty">해당하는 이슈가 없어요</div>'}`:''}`;
   if(mcp&&!eqLoading&&!(eqF in IC))loadEq(eqF)}
 document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-ef]')){eqF=b.dataset.ef;renderEq()}
+  if(b=e.target.closest('[data-ev]')){eqV=+b.dataset.ev;eqF=FIELDS.find(f=>!!EQF[f].v===!!eqV);renderEq()}
   if(b=e.target.closest('[data-if]')){isF=b.dataset.if;renderEq()}
   if(b=e.target.closest('[data-is]'))openI((IC[eqF]||[]).find(x=>x.id===+b.dataset.is));
   if(e.target.closest('#i-add'))openI(null);

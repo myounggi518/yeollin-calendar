@@ -143,6 +143,7 @@ a{color:inherit}
 .vcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
 .vcard .hd{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .vcard h3{margin:0;font-size:17px}.plate{font-size:21px;font-weight:800;letter-spacing:.5px;line-height:1.2;border:2.5px solid var(--ink);border-radius:8px;padding:3px 10px;white-space:nowrap}
+.fuel{display:inline-block;font-weight:800;font-size:13px;padding:1px 9px;border-radius:999px;background:#495057;color:#fff}.fuel.f1{background:#e8590c}.fuel.f2{background:#1c7ed6}
 .vcard dl{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:3px 8px;margin:10px 0 0;font-size:14px}
 .vcard dt{color:var(--mute)}.vcard dd{margin:0}
 .dd{font-weight:800}.dd.soon{color:#c92a2a}
@@ -511,6 +512,9 @@ const NOTES=[
 const WRITERS=['정성훈','양정모','이득영','안준용','정명기','조인기','정덕수','윤상묵','김상연','김광헌','이영범','김영인'];
 /* 관리 › 차량 순서: 노션 차량목록과 같은 순서(차량번호 기준), 없는 차는 맨 뒤 */
 const CAR_ORDER=['83로2000','91오4255','82도1923','82거5669','87보5626','808머7802','93고4063','225머9413','177호6875','광주04다2939'];
+/* 연료: 차량번호 기준, 목록에 없으면 경유 */
+const CAR_FUEL={'87보5626':'LPG','808머7802':'LPG','93고4063':'전기'};
+const carFuel=c=>CAR_FUEL[String(c.num||'').replace(/\s/g,'')]||'경유';
 const carRank=c=>{const i=CAR_ORDER.indexOf(String(c.num||'').replace(/\s/g,''));return i<0?99+c.id:i};
 const CARS=[
 ['메가트럭5톤 탑차','83로2000','KB손해보험','1544-0114','매직카 24시간, 6회','2027-01-26','2027-08-18'],
@@ -634,7 +638,7 @@ function renderMng(){
   const tel=c=>String(c||'').replace(/[^0-9-]/g,'');
   $('#mng-car').innerHTML=`<div class="sec"><h2>🚚 차량</h2><span style="font-size:13px;color:var(--mute)">검사 만기 가까운 순</span></div><button class="add" id="car-add" style="background:var(--gr)">+ 차량 추가</button>`+
    [...CARS].sort((a,b)=>carRank(a)-carRank(b)).map(c=>`<article class="vcard"><div class="hd"><h3>${esc(c.n)}</h3><span class="plate${/EV|전기/i.test(c.n)?' ev':/지게차/.test(c.n)?' fork':''}">${esc(c.num)}</span></div>
-   <dl>${c.chkE?`<dt>검사 만기</dt><dd>${dday(c.chkE)}</dd>`:''}${c.insE?`<dt>보험 만기</dt><dd>${dday(c.insE)}</dd>`:''}${c.ins?`<dt>보험사</dt><dd>${esc(c.ins)}</dd>`:''}${c.sos?`<dt>긴급출동</dt><dd>${esc(c.sos)}</dd>`:''}${c.drv?`<dt>운전자</dt><dd>${esc(c.drv)}</dd>`:''}${c.own?`<dt>소유</dt><dd>${esc(c.own)}</dd>`:''}${c.memo?`<dt>메모</dt><dd>${esc(c.memo)}</dd>`:''}</dl>
+   <dl><dt>연료</dt><dd><span class="fuel f${{'LPG':1,'전기':2}[carFuel(c)]||0}">${carFuel(c)}</span></dd>${c.chkE?`<dt>검사 만기</dt><dd>${dday(c.chkE)}</dd>`:''}${c.insE?`<dt>보험 만기</dt><dd>${dday(c.insE)}</dd>`:''}${c.ins?`<dt>보험사</dt><dd>${esc(c.ins)}</dd>`:''}${c.sos?`<dt>긴급출동</dt><dd>${esc(c.sos)}</dd>`:''}${c.drv?`<dt>운전자</dt><dd>${esc(c.drv)}</dd>`:''}${c.own?`<dt>소유</dt><dd>${esc(c.own)}</dd>`:''}${c.memo?`<dt>메모</dt><dd>${esc(c.memo)}</dd>`:''}</dl>
    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${tel(c.call)?`<a class="call" href="tel:${tel(c.call)}">📞 사고접수 ${esc(c.call)}</a>`:''}<button class="edit" data-car="${c.id}" style="margin-top:10px">수정하기 ›</button></div><button class="mbtn" data-mt="${c.id}">🔧 정비·수리 내역 보기 ›</button></article>`).join('');
   renderEq();
   $('#mng-file').innerHTML=FILES.map(f=>`<div class="sec"><h2>${f[0]}</h2></div>`+f[1].map(x=>`<a class="file" href="${N+x[2]}" target="_blank" rel="noopener"><b>${esc(x[0])}</b><span>${lbl(x[1])}</span></a>`).join('')).join('')+'<p class="demo" style="margin:14px 0">큰 파일 올리기는 지금처럼 노션에서 해 주세요</p>';

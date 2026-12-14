@@ -48,7 +48,8 @@ a{color:inherit}
 .sec h2{margin:0;font-size:20px;font-weight:800}
 .sec .tag{font-size:13px;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;white-space:nowrap}
 .job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 12px}
-.job .t{font-size:17px;font-weight:800;line-height:1.2;white-space:nowrap}
+.job .t{font-size:17px;font-weight:800;line-height:1.2;min-width:0;overflow-wrap:anywhere;word-break:keep-all}.job .t.tx{font-size:13px;line-height:1.3;color:var(--ink)}
+.job .jb{display:flex;flex-direction:column;gap:6px;min-width:0;border-left:2px solid var(--line);padding-left:12px;margin-left:-4px}.job .jb>*{grid-column:auto}
 .job .t small{display:block;font-size:12px;font-weight:500;color:var(--mute);white-space:normal}
 .job h3{margin:0;font-size:17px;line-height:1.35}
 .job .meta{grid-column:2;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px}
@@ -521,9 +522,10 @@ function onDay(day){
 const chips=w=>w.length?`<div class="chips">${w.map(n=>`<span class="chip${n.includes('미배치')?' warn':''}">${esc(n.replace('⚠️',''))}</span>`).join('')}</div>`:`<div class="chips"><span class="chip warn">근무자 없음</span></div>`;
 function job(e){
   const meta=[e.p&&`📍 ${esc(e.p)}`,e.c.length&&e.c.map(c=>`<span class="car">${esc(c)}</span>`).join(' '),e.k&&esc(e.k)].filter(Boolean);
-  return `<article class="job"><div class="t">${esc(e.h?e.h.replace(/사무실\s?/,''):'—')}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div>
+  const ht=e.h?e.h.replace(/사무실\s?/,''):'—',isTime=/^\d{1,2}[:시]/.test(ht.trim())||ht==='—';
+  return `<article class="job"><div class="t${isTime?'':' tx'}">${esc(ht)}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div><div class="jb">
   <h3 data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</h3>${chips(e.w)}${meta.length?`<div class="meta">${meta.join('<span>·</span>')}</div>`:''}
-  ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><a class="edit" data-vw="${e.id}" href="${nUrl(e)}" target="_blank" rel="noopener">노션 페이지 ›</a><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></article>`;
+  ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><a class="edit" data-vw="${e.id}" href="${nUrl(e)}" target="_blank" rel="noopener">노션 페이지 ›</a><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></div></article>`;
 }
 // 휴무: 줄마다 눌러서 고치기, ＋로 추가
 function offBox(day,offs){

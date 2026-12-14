@@ -156,6 +156,25 @@ a{color:inherit}
   <div class="seg" id="mng-seg"><button class="on" data-m="car">차량</button><button data-m="eq">장비</button><button data-m="ros">근무표</button><button data-m="file">자료실</button></div>
   <div id="mng-car"></div><div id="mng-eq" hidden></div><div id="mng-ros" hidden></div><div id="mng-file" hidden></div>
 </main>
+<style>
+.lk-main{display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--card);border-radius:16px;padding:16px 18px;margin:14px 0 4px;text-decoration:none}
+.lk-main em{font-style:normal;font-size:30px}.lk-main b{font-size:18px;display:block}.lk-main span{font-size:13px;opacity:.75}
+.lk-sec{margin:20px 0 8px;font-size:17px;font-weight:800;padding-left:10px;border-left:4px solid var(--lc)}
+.lk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:92px;padding:10px 6px;text-decoration:none;color:var(--ink);text-align:center}
+.lk em{font-style:normal;font-size:28px;line-height:1}.lk b{font-size:13px;font-weight:700;word-break:keep-all}
+.lk:active,.lk-main:active{transform:scale(.97)}
+@media(min-width:1100px){#v-lnk{max-width:720px}.lk-grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+<main id="v-lnk" class="view">
+  <a class="lk-main" href="https://www.notion.so/55bd2f7f513182c584b701fcbc75bd01" target="_blank" rel="noopener"><em>🎤</em><div><b>노션 메인페이지 열기</b><span>주)열린기획</span></div></a>
+  <div class="lk-sec" style="--lc:#f08c00">📌 공지 · 자료</div>
+  <div class="lk-grid"><a class="lk" href="https://www.notion.so/ca6d2f7f513183588d5201de6b5d0332" target="_blank" rel="noopener"><em>📢</em><b>공지사항</b></a><a class="lk" href="https://www.notion.so/4ccd2f7f51318292976001dfb617eeaf" target="_blank" rel="noopener"><em>🗂️</em><b>회사자료실</b></a><a class="lk" href="https://www.notion.so/429d2f7f513181ccba27c8ee1d59e4e4" target="_blank" rel="noopener"><em>💡</em><b>시스템 자료실</b></a><a class="lk" href="https://www.notion.so/418d2f7f5131802ca23fdaabc2bd54c8" target="_blank" rel="noopener"><em>🚨</em><b>긴급안건</b></a></div>
+  <div class="lk-sec" style="--lc:#1c7ed6">📅 일정</div>
+  <div class="lk-grid"><a class="lk" href="https://www.notion.so/40bd2f7f513181f18dd1c1c38d1934de?v=421d2f7f513181debfe9000caa555b96" target="_blank" rel="noopener"><em>🗓️</em><b>주간 일정</b></a><a class="lk" href="https://www.notion.so/5f4d2f7f513182c983ad8168a1146781" target="_blank" rel="noopener"><em>📅</em><b>월간일정표</b></a><a class="lk" href="https://mail.daum.net/top/ALL" target="_blank" rel="noopener"><em>📧</em><b>회사 메일</b></a></div>
+  <div class="lk-sec" style="--lc:#7048e8">🗂️ 관리</div>
+  <div class="lk-grid"><a class="lk" href="https://www.notion.so/40dd2f7f513181c0804cea4ee84032f2" target="_blank" rel="noopener"><em>😤</em><b>월간 근무표</b></a><a class="lk" href="https://www.notion.so/67ad2f7f513182b49346814767a2eca0" target="_blank" rel="noopener"><em>🚚</em><b>차량 관리 대장</b></a><a class="lk" href="https://www.notion.so/7b2d2f7f513182209ee0011f51f3b560" target="_blank" rel="noopener"><em>🔊</em><b>장비리스트</b></a><a class="lk" href="https://www.notion.so/424d2f7f513181bb995ec05cb7169fd6" target="_blank" rel="noopener"><em>🔧</em><b>정비일정현황</b></a></div>
+</main>
 
 <style>
 .tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
@@ -208,6 +227,7 @@ a{color:inherit}
   <button data-v="cal"><em>📅</em>일정</button>
   <button data-v="note"><em>📢</em>공지</button>
   <button data-v="mng"><em>🗂️</em>관리</button>
+  <button data-v="lnk"><em>🔗</em>노션</button>
 </div></nav>
 
 <style>

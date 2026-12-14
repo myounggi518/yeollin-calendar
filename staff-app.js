@@ -183,7 +183,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     do { const r = await api('GET', `/v1/blocks/${dash(id)}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`); all.push(...(r.results || [])); cursor = r.has_more ? r.next_cursor : null; } while (cursor && all.length < 1000);
     return all;
   }
-  async function toMd(blocks) {
+  async function toMd(blocks, deep) {
     const out = [];
     for (const b of blocks) {
       const v = b[b.type] || {};
@@ -201,7 +201,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
         case 'to_do': out.push(`- [${v.checked ? 'x' : ' '}] ${txt}`); break;
         case 'quote': out.push(`> ${txt}`); break;
         case 'callout': out.push(`<callout>\n${txt}\n</callout>`); break;
-        case 'toggle': out.push(`<toggle>${txt}</toggle>`); break;
+        case 'toggle': out.push(deep && b.has_children ? `<toggle>${txt}\n\n${await toMd(await children(b.id), false)}\n</toggle>` : `<toggle>${txt}</toggle>`); break;
         case 'divider': out.push('---'); break;
         case 'child_page': out.push(`<page url="${pageUrl(b.id)}">${(v.title || '').replace(/[<>]/g, '')}</page>`); break;
         case 'child_database': out.push(`<database>${(v.title || '').replace(/[<>]/g, '')}</database>`); break;
@@ -219,7 +219,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
   async function fetchPage(id) {
     id = nid(id);
     if (!READ_PAGES.has(id)) { const info = await pageInfo(id); if (!info.ok) deny(); }
-    const md = await toMd(await children(id));
+    const md = await toMd(await children(id), READ_PAGES.has(id)); // 장비 분야 페이지는 토글 안(리시버별 주파수 등)까지 읽음
     return { text: `<content>\n${md}\n</content>` };
   }
 

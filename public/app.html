@@ -893,7 +893,7 @@ const EQF={
 const FIELDS=Object.keys(EQF);let eqV=0;
 const RACKS=[...Array(14)].map((_,i)=>'V-rack '+(i+1)).concat([...Array(8)].map((_,i)=>'4x3500 -'+(i+1)),['낱개']);
 const STC={'고장':'#e03131','수리중':'#e8590c','사용주의':'#f08c00','확인필요':'#7048e8','완료':'#2b8a3e','분실':'#868e96','처분':'#8c5a2b','제작':'#1c6fd1'};
-let QC={},IC={},liveQ=false,eqF='스피커',isF='열린 이슈',iCur=null,iSt='확인필요',eqLoading=false;
+let QC={},IC={},FQ={},liveQ=false,eqF='스피커',isF='열린 이슈',iCur=null,iSt='확인필요',eqLoading=false;
 const nOf=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:null};
 function parseQty(text){const c=(String(text).split('<content>')[1]||'').split('</content>')[0];
   const st=c.indexOf('📈 연도별 수량');if(st<0)return[];let sec=c.slice(st);const nx=sec.slice(5).search(/\n## /);if(nx>=0)sec=sec.slice(0,nx+5);
@@ -901,13 +901,19 @@ function parseQty(text){const c=(String(text).split('<content>')[1]||'').split('
   while(m=re.exec(sec)){const rows=[...m[2].matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(r=>[...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>|<td[^>]*\/>/g)].map(x=>(x[1]||'').replace(/<[^>]+>/g,'').trim()));
     if(rows.length<2)continue;const keep=rows[0].map((h,i)=>i===0||rows.slice(1).some(r=>(r[i]||'')!==''));const pick=r=>r.filter((_,i)=>keep[i]);out.push({g:(m[1]||'').replace(/<[^>]+>/g,'').trim(),head:pick(rows[0]),rows:rows.slice(1).map(pick)})}
   return out}
+function parseFreq(text){const c=(String(text).split('<content>')[1]||'').split('</content>')[0];
+  const st=c.indexOf('📻');if(st<0)return null;let sec=c.slice(st);const nx=sec.slice(5).search(/\n(## |---)/);if(nx>=0)sec=sec.slice(0,nx+5);
+  const title=(sec.split('\n')[0]||'').replace(/^📻\s*/,'').trim();
+  const cell=x=>(x||'').replace(/<[^>]+>/g,'').replace(/\\/g,'').trim();
+  const groups=[...sec.matchAll(/<toggle>([^\n]*)\n([\s\S]*?)<\/toggle>/g)].map(m=>{const body=m[2];
+    const tables=[...body.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/g)].map(t=>[...t[1].matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(r=>[...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>|<td[^>]*\/>/g)].map(x=>cell(x[1]))));
+    const notes=body.replace(/<table[\s\S]*?<\/table>/g,'').split('\n').map(l=>cell(l.replace(/^-\s*/,''))).filter(Boolean);
+    return {t:cell(m[1]),tables,notes}});
+  return groups.length?{title,groups}:null}
 async function loadEq(f){const cfg=EQF[f];if(!cfg||!mcp)return;eqLoading=true;renderEq();
-  const [pr,ir]=await Promise.allSettled([mcp.callTool(SRV,'notion-fetch',{id:cfg.pg},{cache:false}),rowsOf('collection://'+cfg.ds)]);
-  if(pr.status==='fulfilled'){let p=pr.value.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){p={text:p}}}QC[f]=parseQty((p&&p.text)||'')}else QC[f]=null;
-  if(ir.status==='fulfilled'){const rank={'고장':0,'수리중':1,'확인필요':2,'사용주의':3,'제작':4,'분실':5,'처분':6,'완료':7};
-    IC[f]=ir.value.map((r,i)=>({id:i,url:r.url||'',t:String(r['내용']||''),m:String(r['모델']||''),no:String(r['번호']||''),st:String(r['상태']||''),y:String(r['연도']||''),d:day10(r['date:날짜:start']),w:String(r['작성자 이름']||''),rk:String(r['랙']||'')})).sort((a,b)=>(rank[a.st]??9)-(rank[b.st]??9)||(b.d||'').localeCompare(a.d||''));liveQ=true}
-  else{IC[f]=null;toast(why(ir.reason))}
-  eqLoading=false;renderEq()}
+  const [pr]=await Promise.allSettled([mcp.callTool(SRV,'notion-fetch',{id:cfg.pg},{cache:false})]);
+  if(pr.status==='fulfilled'){let p=pr.value.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){p={text:p}}}QC[f]=parseQty((p&&p.text)||'');FQ[f]=parseFreq((p&&p.text)||'');liveQ=true}else{QC[f]=null;toast(why(pr.reason))}
+  IC[f]=null;eqLoading=false;renderEq()}
 function renderEq(){const el=$('#mng-eq');if(!el)return;const cfg=EQF[eqF],q=QC[eqF],is=IC[eqF]||[],open=is.filter(x=>!['완료','처분'].includes(x.st));
   const isList=is.filter(x=>isF==='전체'?true:isF==='열린 이슈'?!['완료','처분'].includes(x.st):x.st===isF);
   el.innerHTML=`<div class="seg" id="eq-v"><button class="${eqV?'':'on'}" data-ev="0">🔊 음향재고보기</button><button class="${eqV?'on':''}" data-ev="1">🎬 영상재고보기</button></div>
@@ -917,9 +923,7 @@ function renderEq(){const el=$('#mng-eq');if(!el)return;const cfg=EQF[eqF],q=QC[
   ${q?`<div class="sec"><h2 style="font-size:17px">📈 연도별 수량</h2></div>
   ${q.map(t=>`${t.g?`<div class="grp">${esc(t.g)}</div>`:''}<table class="qt"><thead><tr>${t.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>{const yi=t.head.findIndex(h=>/^2026년/.test(h)),pi=t.head.findIndex(h=>/^2025년/.test(h)),a=yi>=0?nOf(r[yi]):null,b=pi>=0?nOf(r[pi]):null;
     return `<tr>${r.map((v,i)=>{let cls='';if(/🆕/.test(v))cls='up';else if(i===yi&&a!=null&&b!=null)cls=a>b?'up':a<b?'dn':'';else if(i===yi&&/–/.test(v)&&b)cls='dn';return `<td class="${cls}">${esc(v)}</td>`}).join('')}</tr>`}).join('')}</tbody></table>`).join('')}`:''}
-  ${IC[eqF]?`<div class="sec"><h2 style="font-size:17px">🛠️ 이슈 기록 <span style="font-size:13px;color:#7048e8">${open.length?'열린 이슈 '+open.length+'건':''}</span></h2>${cfg.v?'':'<button class="edit" id="i-add">+ 이슈 쓰기</button>'}</div>
-  <div class="fchips" id="is-f">${['열린 이슈','확인필요','고장','수리중','사용주의','완료','전체'].map(f=>`<button class="${f===isF?'on':''}" data-if="${f}">${f}</button>`).join('')}</div>
-  ${isList.length?isList.map(x=>`<button class="isu" ${cfg.v?'disabled':'data-is="'+x.id+'"'}><span class="st" style="background:${STC[x.st]||'#495057'}">${esc(x.st||'—')}</span><b>${esc(x.t)}</b><span class="m">${[x.m,x.rk,x.no?x.no+'번':'',x.y,x.d?ymd(x.d):'',x.w].filter(Boolean).map(esc).join(' · ')}</span></button>`).join(''):'<div class="empty">해당하는 이슈가 없어요</div>'}`:''}`;
+  ${FQ[eqF]?`<div class="sec"><h2 style="font-size:17px">📻 ${esc(FQ[eqF].title)}</h2></div>${FQ[eqF].groups.map(g=>`<div class="grp">${esc(g.t)}</div>${g.tables.map(t=>`<table class="qt"><thead><tr>${t[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.slice(1).map(r=>`<tr>${r.map(v=>`<td style="text-align:left">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')}${g.notes.map(n=>`<p class="demo" style="margin:4px 0">· ${esc(n)}</p>`).join('')}`).join('')}`:''}`;
   if(mcp&&!eqLoading&&!(eqF in IC))loadEq(eqF)}
 document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-ef]')){eqF=b.dataset.ef;renderEq()}

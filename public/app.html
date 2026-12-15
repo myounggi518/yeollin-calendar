@@ -51,6 +51,10 @@ a{color:inherit}
 .job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 12px}
 .job .t{align-self:center;text-align:center;font-size:17px;font-weight:800;line-height:1.2;min-width:0;overflow-wrap:anywhere;word-break:keep-all}.job .t.tx{font-size:13px;line-height:1.3;color:var(--ink)}
 .job .jb{display:flex;flex-direction:column;gap:6px;min-width:0;border-left:2px solid var(--line);padding-left:12px;margin-left:-4px}.job .jb>*{grid-column:auto}
+.runner{display:block;width:50px;height:44px;margin:0 auto 2px;overflow:visible}
+.runner .rb{animation:rbob .45s ease-in-out infinite}.runner .spd{animation:rspd .45s linear infinite}.runner .sw{animation:rsw .9s ease-in infinite}
+@keyframes rbob{50%{transform:translateY(-2.5px)}}@keyframes rspd{0%{transform:translateX(4px);opacity:.2}50%{opacity:1}100%{transform:translateX(-4px);opacity:.2}}@keyframes rsw{0%{transform:translate(0,0);opacity:1}100%{transform:translate(4px,-3px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.runner *{animation:none!important}}
 .job .t small{display:block;font-size:12px;font-weight:500;color:var(--mute);white-space:normal}
 .job h3{margin:0;font-size:17px;line-height:1.35}
 .jrow{display:flex;align-items:flex-start;gap:6px;font-size:14px;color:var(--mute)}.jrow>i{font-style:normal;width:18px;flex:none;text-align:center}.jrow .cars{display:flex;flex-wrap:wrap;gap:5px}
@@ -205,7 +209,7 @@ a{color:inherit}
   .cal{margin:0}#pc-cal .cal button{min-height:max(130px,calc((100vh - 300px)/5));padding:4px 4px 5px;gap:2px}#pc-cal .cal button>span{font-size:16px}#pc-cal .cal .w{font-size:14px;padding:6px 0}
   #pc-cal .cal{--cp:4px}#pc-cal .cal b{font-size:13px;line-height:1.45;padding:1px 5px;border-radius:4px}#pc-cal .cal em{font-size:12px}#pc-cal #cm-lbl{font-size:22px!important}
   .home-side{font-size:14px}.home-side .sec{margin:12px 0 6px}.home-side .sec h2{font-size:16px}
-  .home-side .job{grid-template-columns:48px minmax(0,1fr);padding:10px;gap:2px 8px;margin:6px 0}.home-side .job .t{font-size:14px}.home-side .job h3{font-size:14px}
+  .home-side .job{grid-template-columns:48px minmax(0,1fr);padding:10px;gap:2px 8px;margin:6px 0}.home-side .job .t{font-size:14px}.home-side .runner{width:38px;height:34px}.home-side .job h3{font-size:14px}
   .home-side .chip{font-size:12px;padding:2px 7px}.home-side .job .meta,.home-side .job .note,.home-side .jrow{font-size:12px}.home-side .edit{font-size:12px;min-height:28px;padding:2px 0}
   .home-side .off{font-size:12px;padding:6px 8px}.home-side .note-row,.home-side .urg{padding:8px 10px}.home-side .note-row b,.home-side .urg b{font-size:14px}
   .cal button:hover{background:light-dark(#f7f6f3,#242424)}
@@ -510,6 +514,8 @@ const NOTES=[
 ['반출목록 업데이트 — 팝업으로 고르기 (12/6)','2026-12-06'],['시스템 자료실 새로 열림 (12/1)','2026-12-01'],['자료·사진 개수 표시 & 반출표 작성 표시 (11/29)','2026-11-29'],
 ['메인 페이지 새 단장 & 주간일정 업데이트','2026-11-23'],['반출목록 업데이트 (11/17)','2026-11-17'],['기간 일정 & 날짜별 근무 업데이트','2026-11-17']].map((n,i)=>({id:i,url:'',t:n[0],d:n[1],k:'업데이트',w:'정명기',pin:false}));
 const WRITERS=['정성훈','양정모','이득영','안준용','정명기','조인기','정덕수','윤상묵','김상연','김광헌','이영범','김영인'];
+/* 바쁘게 출근하는 직장인 그림 (모든 일정 카드 시간 위) */
+const RUNNER='<svg class="runner" viewBox="0 0 64 56" aria-hidden="true"><g class="spd" stroke="#adb5bd" stroke-width="2.6" stroke-linecap="round"><path d="M3 22h10M1 30h12M5 38h8"/></g><g class="rb"><path class="lg2" d="M30 36l-6 9-6-1" fill="none" stroke="#343a40" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path class="ar2" d="M33 22l-8 3-4 6" fill="none" stroke="#343a40" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="14" y="29" width="11" height="8" rx="1.8" fill="#8d5524"/><path d="M17 29v-2h5v2" fill="none" stroke="#8d5524" stroke-width="1.6"/><path d="M27 20l9-1 2 17-11 1z" fill="#1c7ed6"/><path d="M32 20l1.6 3-1 8-1.6-2.6z" fill="#e03131"/><path class="lg1" d="M34 36l7 7 6-2" fill="none" stroke="#212529" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><path class="ar1" d="M36 22l8 4 5-4" fill="none" stroke="#1971c2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="37" cy="12" r="7" fill="#ffd8a8"/><path d="M30.5 10.5c1-5 9-7 13-2-3-1-8-1-13 2z" fill="#343a40"/><circle cx="40.4" cy="11.6" r="1.1" fill="#212529"/><g transform="rotate(-12 45 16)"><rect x="41.5" y="13.2" width="7" height="6" rx="1.6" fill="#f08c00"/><rect x="42.4" y="14.1" width="5.2" height="4.2" rx="1.1" fill="#ffe8a1"/></g><path class="sw" d="M47 6q2.4 3.2 0 4.6-2.4-1.4 0-4.6z" fill="#74c0fc"/></g></svg>';
 /* 관리 › 차량 순서: 노션 차량목록과 같은 순서(차량번호 기준), 없는 차는 맨 뒤 */
 const CAR_ORDER=['83로2000','91오4255','82도1923','82거5669','87보5626','808머7802','93고4063','225머9413','177호6875','광주04다2939'];
 /* 연료: 차량번호 기준, 목록에 없으면 경유 */
@@ -558,7 +564,7 @@ function job(e){
     +(e.c.length?`<div class="jrow"><i>🚚</i><span class="cars">${e.c.map(c=>`<span class="car">${esc(c)}</span>`).join('')}</span></div>`:'')
     +(e.k?`<div class="jrow"><span class="ktag" style="--kc:${kc(e)}">${esc(e.k)}</span></div>`:'');
   const ht=e.h?e.h.replace(/사무실\s?/,''):'—',isTime=/^\d{1,2}[:시]/.test(ht.trim())||ht==='—';
-  return `<article class="job"><div class="t${isTime?'':' tx'}">${esc(ht)}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div><div class="jb">
+  return `<article class="job"><div class="t${isTime?'':' tx'}">${RUNNER}${esc(ht)}<small>${e.h&&/사무실/.test(e.h)?'사무실 집합':e.s!==e.e?lbl(e.s)+'~':''}</small></div><div class="jb">
   <h3 data-vw="${e.id}" style="cursor:pointer">${esc(e.t)}</h3>${chips(e.w)}${meta}
   ${e.d?`<div class="note">${esc(e.d)}</div>`:''}<div class="btns"><a class="edit" data-vw="${e.id}" href="${nUrl(e)}" target="_blank" rel="noopener">노션 페이지 ›</a><button class="edit" data-ed="${e.id}">수정하기 ›</button></div></div></article>`;
 }

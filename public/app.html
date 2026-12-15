@@ -1069,7 +1069,7 @@ function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');
   /* 홈 화면 앱은 주소 뒤 글자를 못 받으므로: 왼쪽 위 「열」 로고를 5번 빠르게 누르면 코드 입력 */
   let taps=0,tt=null;const lg=document.querySelector('.logo');if(lg)lg.addEventListener('click',()=>{taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2500);
     if(taps>=5){taps=0;const c=(prompt('관리자 코드를 입력해 주세요')||'').replace(/\D/g,'');
-      if(c==='5652302981'){try{localStorage.setItem('yl-boss','5652302981')}catch(_){}showK();toast('카톡 보내기 버튼을 켰어요')}else if(c)toast('코드가 맞지 않아요')}});
+      if(c==='7730'){try{localStorage.setItem('yl-boss','5652302981')}catch(_){}showK();toast('카톡 보내기 버튼을 켰어요')}else if(c)toast('코드가 맞지 않아요')}});
   let boss=false;try{boss=localStorage.getItem('yl-boss')==='5652302981'}catch(_){}
   const b=document.getElementById('kk-send');if(!b)return;
   function showK(){b.hidden=false}

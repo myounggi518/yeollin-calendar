@@ -48,6 +48,7 @@ a{color:inherit}
 .sec h2{margin:0;font-size:20px;font-weight:800}
 .sec .tag{font-size:13px;color:#fff;border-radius:6px;padding:2px 8px;font-weight:700;white-space:nowrap}
 .plate.ev{background:#5cb3e6;color:#111;border-color:#111}/* 전기차 번호판: 하늘색 바탕 · 검정 글씨 */.plate.fork{background:#ffd43b;color:#111;border-color:#111}/* 지게차: 노란 바탕 · 검정 글씨 */
+.kakao{display:block;width:100%;margin:4px 0 8px;padding:12px;border:0;border-radius:12px;background:#fee500;color:#191919;font-size:15px;font-weight:800;cursor:pointer}.kakao[hidden]{display:none}
 .job{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 12px}
 .job .t{align-self:center;text-align:center;font-size:17px;font-weight:800;line-height:1.2;min-width:0;overflow-wrap:anywhere;word-break:keep-all}.job .t.tx{font-size:13px;line-height:1.3;color:var(--ink)}
 .job .jb{display:flex;flex-direction:column;gap:6px;min-width:0;border-left:2px solid var(--line);padding-left:12px;margin-left:-4px}.job .jb>*{grid-column:auto}
@@ -83,6 +84,7 @@ a{color:inherit}
   <div class="sec"><h2 id="h-today">오늘 근무</h2><span class="tag" style="background:var(--or)">오늘</span></div>
   <div id="today"></div>
   <div class="sec"><h2 id="h-tom">내일 근무</h2><span class="tag" style="background:var(--rd)">내일</span></div>
+  <button class="kakao" id="kk-send" hidden>💬 카톡 단톡방에 「내일 근무 확정」 보내기</button>
   <div id="tom"></div>
   <div class="sec"><h2>긴급안건 · 최신 공지</h2></div>
   <div id="home-notes"></div>
@@ -1061,6 +1063,17 @@ rerender();renderNotes();renderMng();
 function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');if(s&&s.rows&&s.rows.length){E.length=0;mergeRows(s.rows,s.a,s.b);rerender();setStatus('📦 지난번 내용을 먼저 보여 줘요 · 노션에서 새로 불러오는 중…')}}catch(_){}
   const real=mcp;mcp=CACHEMCP;const done=[loadN(),loadU(),loadC()];mcp=real;Promise.allSettled(done)}
 (ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;if(ONSRV)warm();load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
+/* 카톡 단톡방 보내기 — 명기님 기기에만 보임. 비밀 주소(?boss=5652302981)로 한 번 열면 그 기기에 기억됨 */
+(()=>{try{const q=new URLSearchParams(location.search);if(q.get('boss')==='5652302981'){localStorage.setItem('yl-boss','5652302981');history.replaceState(null,'',location.pathname)}
+  if(localStorage.getItem('yl-boss')!=='5652302981')return}catch(_){return}
+  const b=document.getElementById('kk-send');if(!b)return;b.hidden=false;
+  b.onclick=async()=>{const now=new Date();
+    if(now.getHours()>=22||now.getHours()<7){if(!confirm('지금은 늦은 시간이에요. 그래도 단톡방에 보낼까요?'))return}
+    const text=lbl(add(TODAY,1))+'\n내일 근무가 확정되었습니다.\n직원분들은 현장 및 시간, 차량을 잘 확인해주세요.';
+    if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(text);toast('메시지를 복사했어요 · 카톡 단톡방에 붙여넣기 해 주세요')}catch(_){prompt('아래 내용을 복사해 카톡에 붙여넣어 주세요',text)}};
+})();
+
 }
 </script>
 </body>

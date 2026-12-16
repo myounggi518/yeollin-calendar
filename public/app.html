@@ -123,7 +123,7 @@ a{color:inherit}
 .wk-nav button{border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;flex:1;font-weight:700}
 .dcnt{font-size:14px;font-weight:700;color:var(--bl);margin-left:6px;vertical-align:middle}
 .tocal{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer}#m-day-sec{scroll-margin-top:8px}#cal-m{scroll-margin-top:8px}
-.cm-today[hidden]{display:none}.cm-today{display:block;margin:-4px auto 8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.cm-today[hidden]{display:none}.wks{display:flex;justify-content:flex-end;gap:4px;margin:0 0 6px}.wks button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--mute)}.mtdef{font-size:12px;font-weight:700;color:var(--mute);padding:3px 4px}.wks button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}.cm-today{display:block;margin:-4px auto 8px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 -8px}
 .cal .w{font-size:12px;color:var(--mute);padding:4px 0;background:var(--card);text-align:center;font-weight:700}
 .cal button{border:0;background:var(--card);min-height:92px;padding:2px 1px 3px;display:flex;flex-direction:column;align-items:stretch;gap:1px;text-align:left;border-radius:0}
@@ -144,7 +144,7 @@ a{color:inherit}
   <div class="seg" id="cal-seg"><button class="on" data-m="w">주간</button><button data-m="m" id="cal-mbtn">달력 보기</button></div>
   <div id="cal-w"><div class="week" id="week"></div>
     <div class="wk-nav"><button id="wk-prev">◀ 앞날</button><button id="wk-next">다음날 ▶</button></div></div>
-  <div id="cal-m" hidden><div class="rnav"><button id="cm-prev" aria-label="지난달">◀</button><b id="cm-lbl" style="font-size:18px"></b><button id="cm-next" aria-label="다음 달">▶</button></div><button class="cm-today" id="cm-today" hidden>이번 달로</button><div class="cal" id="month"></div><div class="legend" id="legend"></div><div class="sec" id="m-day-sec"><h2 id="m-day"></h2><button class="tocal" id="m-tocal">▲ 달력으로</button></div><div id="m-list"></div></div>
+  <div id="cal-m" hidden><div class="rnav"><button id="cm-prev" aria-label="지난달">◀</button><b id="cm-lbl" style="font-size:18px"></b><button id="cm-next" aria-label="다음 달">▶</button></div><button class="cm-today" id="cm-today" hidden>이번 달로</button><div class="wks" id="cm-wks"><button data-wks="mon">월요일 시작</button><button data-wks="sun">일요일 시작</button></div><div class="cal" id="month"></div><div class="legend" id="legend"></div><div class="sec" id="m-day-sec"><h2 id="m-day"></h2><button class="tocal" id="m-tocal">▲ 달력으로</button></div><div id="m-list"></div></div>
 </main>
 
 <style>
@@ -636,6 +636,10 @@ const SAME_STOP=new Set('세팅 철수 음향 영상 행사 근무 정비 휴무
 const bigr=t=>{const x=String(t).replace(/[^가-힣A-Za-z0-9]/g,''),o=new Set();for(let i=0;i<x.length-1;i++){const g=x.slice(i,i+2);if(/[가-힣]{2}|[A-Za-z0-9]{2}/.test(g)&&!SAME_STOP.has(g))o.add(g)}return o};
 const gidOf=e=>e.par?pid(e.par):(e.s<e.e?pid(e.url)||e.t:null);
 function linked(a,b){const ga=gidOf(a),gb=gidOf(b);if(ga&&ga===gb)return 3;if(a.t===b.t)return 2;const A=bigr(a.t);for(const g of bigr(b.t))if(A.has(g))return 1;return 0}
+/* 주 시작 요일 (휴대폰마다 저장 · 일정 달력과 정비일정 달력이 같이 따름) */
+const WKS=()=>{try{return localStorage.getItem('yl-wkstart')==='sun'?'sun':'mon'}catch(_){return 'mon'}};
+const wkPad=d=>WKS()==='sun'?d.getDay():(d.getDay()+6)%7;
+const wkHead=()=>(WKS()==='sun'?'일월화수목금토':'월화수목금토일').split('').map(w=>`<div class="w${w==='일'?' sun':''}">${w}</div>`).join('');
 function monthLayout(cm,nd,pad){const out={};
   for(let w0=1-pad;w0<=nd;w0+=7){
     const days=[];for(let k=0;k<7;k++){const n=w0+k;if(n>=1&&n<=nd)days.push({k,d:`${cm}-${String(n).padStart(2,'0')}`})}
@@ -658,7 +662,7 @@ function monthLayout(cm,nd,pad){const out={};
     for(const {d} of days){const a=out[d]||[];for(let s=0;s<a.length;s++)if(!a[s])a[s]=null;out[d]=a}}
   return out}
 function renderMonth(){
-  const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=(first.getDay()+6)%7;/* 월요일 시작 */let h='월화수목금토일'.split('').map((w,i)=>`<div class="w${i===6?' sun':''}">${w}</div>`).join('')+'<div class="blank"></div>'.repeat(pad);
+  const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=wkPad(first);/* 주 시작: 월/일 (설정) */let h=wkHead()+'<div class="blank"></div>'.repeat(pad);
   const L=monthLayout(cm,nd,pad),MX=PC.matches?9:4;
   for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,off=onDay(d).filter(isOff),cell=L[d]||[];
    const shown=cell.slice(0,MX),hidden=cell.slice(MX).filter(Boolean).length;
@@ -666,7 +670,7 @@ function renderMonth(){
    let last=shown.length;while(last>0&&!shown[last-1])last--;
    const bars=shown.slice(0,last).map(x=>!x?'<b class="sp">&nbsp;</b>':`<b class="${x.cl?'cl ':''}${x.cr?'cr':''}" style="background:${kc(x.e)}" title="${esc(x.e.t)}">${x.txt?esc(x.e.t):'&nbsp;'}</b>`).join('')
      +(hidden?`<em>+${hidden}</em>`:'')+(off.length&&last<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
-   h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7===6?'sun':''}">${i}</span>${bars}</button>`}
+   h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7===(WKS()==='sun'?0:6)?'sun':''}">${i}</span>${bars}</button>`}
   $('#month').innerHTML=h;{const n=onDay(selDay).filter(e=>!isOff(e)).length;$('#m-day').innerHTML=`${lbl(selDay)} <span class="dcnt">일정 ${n}건</span>`}$('#m-list').innerHTML=dayBlock(selDay);
   $('#legend').innerHTML=Object.entries(KC).map(([k,c])=>`<span><i style="background:${c}"></i>${esc(k)}</span>`).join('')+'<span><i style="background:#495057"></i>미분류</span>';
 }
@@ -1094,6 +1098,11 @@ rerender();renderNotes();renderMng();
 function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');if(s&&s.rows&&s.rows.length){E.length=0;mergeRows(s.rows,s.a,s.b);rerender();setStatus('📦 지난번 내용을 먼저 보여 줘요 · 노션에서 새로 불러오는 중…')}}catch(_){}
   const real=mcp;mcp=CACHEMCP;const done=[loadN(),loadU(),loadC()];mcp=real;Promise.allSettled(done)}
 (ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;if(ONSRV)warm();load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
+/* 달력 주 시작 전환 */
+function drawWks(){document.querySelectorAll('#cm-wks button').forEach(b=>b.classList.toggle('on',b.dataset.wks===WKS()))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-wks]');if(!b)return;try{localStorage.setItem('yl-wkstart',b.dataset.wks)}catch(_){}drawWks();renderMonth();if(typeof renderMt==='function'&&$('#mng-mt')&&!$('#mng-mt').hidden)renderMt()});
+drawWks();
+
 /* ── 관리 › 정비일정 (노션 「정비일정현황」 음향·영상정비 일정 DB) ── */
 const MT_DS={s:'collection://424d2f7f-5131-8191-b822-000bf86fdc30',v:'collection://424d2f7f-5131-81a8-b089-000b5418da90'};
 const MT_ENG=['안준용','정덕수','김상연','이영범'];
@@ -1103,7 +1112,8 @@ const mtNames=()=>mtTeam==='v'?MT_VW:Object.keys(NUSER);   /* 영상정비 엔�
 const NUSER={'이이사':'ee67a09c-194e-4359-87c0-52824f1f049c','양실장':'407d872b-594c-81bf-a6ac-000296f2dffc','안준용':'409d872b-594c-81c7-8d5e-00020ac6b2b6','조인기':'e3480cd3-1893-43dd-9a4c-d2e479f3ba30','정명기':'38cd872b-594c-81ef-87c8-000274048c5c','정덕수':'405d872b-594c-81b5-9791-000263a9a564','윤상묵':'408d872b-594c-8198-a46f-0002975539ef','김상연':'408d872b-594c-8173-9b4f-0002a23e9336','김광헌':'408d872b-594c-817c-929a-00021399fd79','이영범':'408d872b-594c-81e6-97bc-0002d55a099c','김영인':'31dd872b-594c-8180-b1af-00024405d40d'};
 const NALIAS={'양정모':'양실장','이득영':'이이사','인기 조':'조인기','김광큰':'김광헌','jeongseonghun':'정성훈','Mook_sound_89':'윤상묵'};
 const nName=n=>{n=String(n||'');const id=n.replace(/-/g,'');for(const[k,v]of Object.entries(NUSER))if(v.replace(/-/g,'')===id)return k;return NALIAS[n]||n};
-let mtTeam='s',mtMon=TODAY.slice(0,7),mtSel=TODAY,mtRows={},mtBusy={},mtCur=null,mtPick=new Set(),mtEng='';
+const mtDef=()=>{try{return localStorage.getItem('yl-mtteam')==='v'?'v':'s'}catch(_){return 's'}};   /* 기본 팀 (휴대폰마다 저장) */
+let mtTeam=mtDef(),mtMon=TODAY.slice(0,7),mtSel=TODAY,mtRows={},mtBusy={},mtCur=null,mtPick=new Set(),mtEng='';
 const mtKey=()=>mtTeam+mtMon;
 async function loadMt(){const k=mtKey();if(mtBusy[k])return;mtBusy[k]=1;
   const a=add(mtMon+'-01',-7),b=add(fmt(new Date(+mtMon.slice(0,4),+mtMon.slice(5,7),0)),7);
@@ -1123,11 +1133,11 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   if(!rows&&mcp)loadMt();
   const list=Array.isArray(rows)?rows:[],mOn=d=>list.filter(x=>x.d===d&&!x.co).sort((a,b)=>a.t.localeCompare(b.t));
   const cOn=d=>onDay(d).slice().sort((a,b)=>isOff(a)-isOff(b));   /* 회사 일정 = 앱 일정과 같은 근무 DB (보기 전용) */
-  const first=dt(mtMon+'-01'),pad=(first.getDay()+6)%7,days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
-  let cal='월화수목금토일'.split('').map((w,i)=>`<div class="w${i===6?' sun':''}">${w}</div>`).join('');
+  const first=dt(mtMon+'-01'),pad=wkPad(first),days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  let cal=wkHead();
   const start=add(mtMon+'-01',-pad),cells=Math.ceil((pad+days)/7)*7;
   for(let i=0;i<cells;i++){const d=add(start,i),ls=[...mOn(d).map(x=>({t:x.t,co:0})),...cOn(d).map(x=>({t:x.t,co:1}))];
-    cal+=`<div class="mt-d${d.slice(0,7)!==mtMon?' out':''}${d===mtSel?' sel':''}${d===TODAY?' today':''}${i%7===6?' sun':''}" data-mtd="${d}"><span class="n">${+d.slice(8)}</span>${ls.slice(0,2).map(x=>`<div class="l${x.co?' co':''}">${esc(x.t)}</div>`).join('')}${ls.length>2?`<div class="more">+${ls.length-2}</div>`:''}</div>`}
+    cal+=`<div class="mt-d${d.slice(0,7)!==mtMon?' out':''}${d===mtSel?' sel':''}${d===TODAY?' today':''}${dt(d).getDay()===0?' sun':''}" data-mtd="${d}"><span class="n">${+d.slice(8)}</span>${ls.slice(0,2).map(x=>`<div class="l${x.co?' co':''}">${esc(x.t)}</div>`).join('')}${ls.length>2?`<div class="more">+${ls.length-2}</div>`:''}</div>`}
   const ws=mtSel,wd=[...Array(7)].map((_,i)=>add(ws,i));   /* 일정 탭 주간처럼: 고른 날부터 7일, 앞날·다음날로 하루씩 */
   const head=d=>`<h4 class="${dt(d).getDay()===0?'sun':''}">${lbl(d)}${d===TODAY?' 오늘':''}</h4>`;
   const coCols=wd.map((d,i)=>{const es=cOn(d);return `<div class="mt-col${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
@@ -1135,7 +1145,8 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   const mtCols=wd.map((d,i)=>{const es=mOn(d);return `<div class="mt-col mt-col-m${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
     ${es.map(x=>`<button class="mtc" data-mti="${list.indexOf(x)}"><b>${esc(x.t)}</b>${x.w.length?`<div class="mt-row" title="근무자"><span class="mt-ic">👷</span>${chips(x.w)}</div>`:''}${mtTeam==='v'&&x.eng?`<div class="mt-row" title="엔지니어담당자"><span class="mt-ic"><svg class="ic-van" viewBox="0 0 32 20" aria-hidden="true"><path d="M2 15V6.5Q2 4 4.5 4H19l6 5.5h3.5q1.5 0 1.5 1.5V15z" fill="#1c7ed6"/><path d="M19.5 5.6l4.6 4.2h-4.6z" fill="#d0ebff"/><rect x="5" y="6.2" width="11" height="4.6" rx="1" fill="#d0ebff"/><circle cx="10.5" cy="7.6" r="1.4" fill="#f08c00"/><path d="M8.4 10.8q2.1-2.4 4.2 0z" fill="#f08c00"/><circle cx="8" cy="15.5" r="2.6" fill="#212529"/><circle cx="24" cy="15.5" r="2.6" fill="#212529"/><path d="M0 8h-0" /></svg></span><b class="mt-eng">${esc(x.eng)}</b></div>`:''}</button>`).join('')}
     <button class="mt-add" data-mtadd="${d}">＋ 정비 추가</button></div>`}).join('');
-  el.innerHTML=`<div class="seg" id="mt-team"><button class="${mtTeam==='s'?'on':''}" data-mtt="s">🔊 음향정비</button><button class="${mtTeam==='v'?'on':''}" data-mtt="v">🎬 영상정비</button></div>
+  el.innerHTML=`<div class="seg" id="mt-team"><button class="${mtTeam==='s'?'on':''}" data-mtt="s">🔊 음향정비${mtDef()==='s'?' ★':''}</button><button class="${mtTeam==='v'?'on':''}" data-mtt="v">🎬 영상정비${mtDef()==='v'?' ★':''}</button></div>
+  <div class="wks">${mtDef()===mtTeam?`<span class="mtdef">★ 기본 팀이에요</span>`:`<button data-mtdef="${mtTeam}">★ ${mtTeam==='s'?'음향':'영상'}을 기본 팀으로</button>`}</div>
   <div class="mt-cal"><div class="mt-nav"><button data-mtm="-1" aria-label="이전 달">‹</button><b>${+mtMon.slice(0,4)}년 ${+mtMon.slice(5)}월</b><button data-mtm="1" aria-label="다음 달">›</button></div>
   <div class="mt-g">${cal}</div>${rows&&rows.err?`<div class="empty">${esc(rows.err)}</div>`:!rows?'<div class="empty">노션에서 불러오는 중…</div>':''}</div>
   <div class="sec" id="mt-wsec"><h2 style="font-size:17px">주간보기 · 회사 일정</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(wd[6])}</span></div>
@@ -1149,6 +1160,7 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   ['#mt-wk-c','#mt-wk-m'].forEach(q=>{const wk=$(q);if(wk)wk.scrollLeft=0})}
 document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-mtt]')){mtTeam=b.dataset.mtt;renderMt();return}
+  if(b=e.target.closest('[data-mtdef]')){try{localStorage.setItem('yl-mtteam',b.dataset.mtdef)}catch(_){}toast('기본 팀으로 정했어요 · 다음부터 먼저 보여요');renderMt();return}
   if(b=e.target.closest('[data-mtday]')){mtSel=add(mtSel,+b.dataset.mtday);if(mtSel.slice(0,7)!==mtMon)mtMon=mtSel.slice(0,7);renderMt();return}
   if(b=e.target.closest('[data-mtm]')){const d=dt(mtMon+'-01');d.setMonth(d.getMonth()+ +b.dataset.mtm);mtMon=fmt(d).slice(0,7);mtSel=mtMon===TODAY.slice(0,7)?TODAY:mtMon+'-01';renderMt();return}
   if(b=e.target.closest('[data-mtd]')){mtSel=b.dataset.mtd;if(mtSel.slice(0,7)!==mtMon)mtMon=mtSel.slice(0,7);renderMt();requestAnimationFrame(()=>$('#mt-wsec')&&$('#mt-wsec').scrollIntoView({behavior:'smooth',block:'start'}));return}

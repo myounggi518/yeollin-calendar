@@ -41,7 +41,7 @@ a{color:inherit}
 .mtc.ro{cursor:default}.mt-none{font-size:13px;color:var(--mute);padding:6px 2px}
 .mt-col-m{background:#e7f5ff}.mt-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mt-row .chips{margin:0}.mt-ic{font-size:18px;line-height:1;flex:0 0 auto;display:inline-flex}.ic-van{width:30px;height:19px}.mt-eng{font-size:14px}
 .mt-add{border:1.5px dashed var(--line);background:none;border-radius:12px;min-height:40px;color:var(--mute);font-weight:700}
-@media(min-width:1100px){.mt-col{flex:0 0 220px}.mt-d{min-height:80px}}
+@media(min-width:1100px){.mt-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible}.mt-col{max-width:none}.mt-d{min-height:80px}}
 </style>
 </head>
 <body>
@@ -1126,8 +1126,8 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   const start=add(mtMon+'-01',-pad),cells=Math.ceil((pad+days)/7)*7;
   for(let i=0;i<cells;i++){const d=add(start,i),ls=[...mOn(d).map(x=>({t:x.t,co:0})),...cOn(d).map(x=>({t:x.t,co:1}))];
     cal+=`<div class="mt-d${d.slice(0,7)!==mtMon?' out':''}${d===mtSel?' sel':''}${d===TODAY?' today':''}${i%7===6?' sun':''}" data-mtd="${d}"><span class="n">${+d.slice(8)}</span>${ls.slice(0,2).map(x=>`<div class="l${x.co?' co':''}">${esc(x.t)}</div>`).join('')}${ls.length>2?`<div class="more">+${ls.length-2}</div>`:''}</div>`}
-  const ws=add(mtSel,-((dt(mtSel).getDay()+6)%7)),wd=[...Array(7)].map((_,i)=>add(ws,i));
-  const head=(d,i)=>`<h4 class="${i===6?'sun':''}">${lbl(d)}</h4>`;
+  const ws=mtSel,wd=[...Array(7)].map((_,i)=>add(ws,i));   /* 일정 탭 주간처럼: 고른 날부터 7일, 앞날·다음날로 하루씩 */
+  const head=d=>`<h4 class="${dt(d).getDay()===0?'sun':''}">${lbl(d)}${d===TODAY?' 오늘':''}</h4>`;
   const coCols=wd.map((d,i)=>{const es=cOn(d);return `<div class="mt-col${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
     ${es.length?es.map(e=>`<div class="mtc co ro"><b>${esc(e.t)}</b></div>`).join(''):'<div class="mt-none">일정 없음</div>'}</div>`}).join('');
   const mtCols=wd.map((d,i)=>{const es=mOn(d);return `<div class="mt-col mt-col-m${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
@@ -1140,12 +1140,14 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   <p class="demo" style="margin:-4px 0 6px">보기 전용이에요 · 고치려면 일정 탭이나 노션에서</p>
   <div class="mt-wk" id="mt-wk-c">${coCols}</div>
   <div class="sec"><h2 style="font-size:17px">🔧 ${mtTeam==='s'?'음향':'영상'}정비 일정</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(wd[6])}</span></div>
-  <div class="mt-wk" id="mt-wk-m">${mtCols}</div>`;
+  <div class="mt-wk" id="mt-wk-m">${mtCols}</div>
+  <div class="wk-nav"><button data-mtday="-1">◀ 앞날</button><button data-mtday="1">다음날 ▶</button></div>`;
   /* 회사 일정 줄과 정비 줄을 같이 밀기 (날짜 칸이 위아래로 맞게) */
   const A=$('#mt-wk-c'),B=$('#mt-wk-m');let lock=0;const sync=(x,y)=>x.addEventListener('scroll',()=>{if(lock)return;lock=1;y.scrollLeft=x.scrollLeft;requestAnimationFrame(()=>lock=0)},{passive:true});if(A&&B){sync(A,B);sync(B,A)}
-  ['#mt-wk-c','#mt-wk-m'].forEach(q=>{const wk=$(q),c=wk&&wk.querySelector(`[data-mtcol="${mtSel}"]`);if(c)wk.scrollLeft=c.offsetLeft-wk.offsetLeft-2})}
+  ['#mt-wk-c','#mt-wk-m'].forEach(q=>{const wk=$(q);if(wk)wk.scrollLeft=0})}
 document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-mtt]')){mtTeam=b.dataset.mtt;renderMt();return}
+  if(b=e.target.closest('[data-mtday]')){mtSel=add(mtSel,+b.dataset.mtday);if(mtSel.slice(0,7)!==mtMon)mtMon=mtSel.slice(0,7);renderMt();return}
   if(b=e.target.closest('[data-mtm]')){const d=dt(mtMon+'-01');d.setMonth(d.getMonth()+ +b.dataset.mtm);mtMon=fmt(d).slice(0,7);mtSel=mtMon===TODAY.slice(0,7)?TODAY:mtMon+'-01';renderMt();return}
   if(b=e.target.closest('[data-mtd]')){mtSel=b.dataset.mtd;if(mtSel.slice(0,7)!==mtMon)mtMon=mtSel.slice(0,7);renderMt();requestAnimationFrame(()=>$('#mt-wsec')&&$('#mt-wsec').scrollIntoView({behavior:'smooth',block:'start'}));return}
   if(b=e.target.closest('[data-mti]')){const x=(mtRows[mtKey()]||[])[+b.dataset.mti];if(!x||x.co)return;mtForm(x,x.d);return}

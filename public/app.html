@@ -1103,6 +1103,13 @@ function drawWks(){document.querySelectorAll('#cm-wks button').forEach(b=>b.clas
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wks]');if(!b)return;try{localStorage.setItem('yl-wkstart',b.dataset.wks)}catch(_){}drawWks();renderMonth();if(typeof renderMt==='function'&&$('#mng-mt')&&!$('#mng-mt').hidden)renderMt()});
 drawWks();
 
+/* 카톡 공유 (명기님 기기 전용 버튼에서 사용) */
+const isBoss=()=>{try{return localStorage.getItem('yl-boss')==='5652302981'}catch(_){return false}};
+async function shareKakao(text){const h=new Date().getHours();
+  if(h>=22||h<7){if(!confirm('지금은 늦은 시간이에요. 그래도 단톡방에 보낼까요?'))return}
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);toast('메시지를 복사했어요 · 카톡 단톡방에 붙여넣기 해 주세요')}catch(_){prompt('아래 내용을 복사해 카톡에 붙여넣어 주세요',text)}}
+
 /* ── 관리 › 정비일정 (노션 「정비일정현황」 음향·영상정비 일정 DB) ── */
 const MT_DS={s:'collection://424d2f7f-5131-8191-b822-000bf86fdc30',v:'collection://424d2f7f-5131-81a8-b089-000b5418da90'};
 const MT_ENG=['안준용','정덕수','김상연','이영범'];
@@ -1147,6 +1154,7 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
     <button class="mt-add" data-mtadd="${d}">＋ 정비 추가</button></div>`}).join('');
   el.innerHTML=`<div class="seg" id="mt-team"><button class="${mtTeam==='s'?'on':''}" data-mtt="s">🔊 음향정비${mtDef()==='s'?' ★':''}</button><button class="${mtTeam==='v'?'on':''}" data-mtt="v">🎬 영상정비${mtDef()==='v'?' ★':''}</button></div>
   <div class="wks">${mtDef()===mtTeam?`<span class="mtdef">★ 기본 팀이에요</span>`:`<button data-mtdef="${mtTeam}">★ ${mtTeam==='s'?'음향':'영상'}을 기본 팀으로</button>`}</div>
+  ${mtTeam==='v'&&isBoss()?'<button class="kakao" id="kk-mt">💬 카톡 단톡방에 「영상정비일정 확정」 보내기</button>':''}
   <div class="mt-cal"><div class="mt-nav"><button data-mtm="-1" aria-label="이전 달">‹</button><b>${+mtMon.slice(0,4)}년 ${+mtMon.slice(5)}월</b><button data-mtm="1" aria-label="다음 달">›</button></div>
   <div class="mt-g">${cal}</div>${rows&&rows.err?`<div class="empty">${esc(rows.err)}</div>`:!rows?'<div class="empty">노션에서 불러오는 중…</div>':''}</div>
   <div class="sec" id="mt-wsec"><h2 style="font-size:17px">주간보기 · 회사 일정</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(wd[6])}</span></div>
@@ -1160,6 +1168,7 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   ['#mt-wk-c','#mt-wk-m'].forEach(q=>{const wk=$(q);if(wk)wk.scrollLeft=0})}
 document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-mtt]')){mtTeam=b.dataset.mtt;renderMt();return}
+  if(e.target.closest('#kk-mt')){shareKakao('영상정비일정이 확정 되었습니다.\n팀원분들은 본인의 담당및 근무를 잘 확인해주세요');return}
   if(b=e.target.closest('[data-mtdef]')){try{localStorage.setItem('yl-mtteam',b.dataset.mtdef)}catch(_){}toast('기본 팀으로 정했어요 · 다음부터 먼저 보여요');renderMt();return}
   if(b=e.target.closest('[data-mtday]')){mtSel=add(mtSel,+b.dataset.mtday);if(mtSel.slice(0,7)!==mtMon)mtMon=mtSel.slice(0,7);renderMt();return}
   if(b=e.target.closest('[data-mtm]')){const d=dt(mtMon+'-01');d.setMonth(d.getMonth()+ +b.dataset.mtm);mtMon=fmt(d).slice(0,7);mtSel=mtMon===TODAY.slice(0,7)?TODAY:mtMon+'-01';renderMt();return}
@@ -1192,7 +1201,7 @@ $('#mt-del').onclick=()=>delPage($('#mt-del'),'🗑 이 정비 지우기',mtCur,
   /* 홈 화면 앱은 주소 뒤 글자를 못 받으므로: 왼쪽 위 「열」 로고를 5번 빠르게 누르면 코드 입력 */
   let taps=0,tt=null;const lg=document.querySelector('.logo');if(lg)lg.addEventListener('click',()=>{taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2500);
     if(taps>=5){taps=0;const c=(prompt('관리자 코드를 입력해 주세요')||'').replace(/\D/g,'');
-      if(c==='7730'){try{localStorage.setItem('yl-boss','5652302981')}catch(_){}showK();toast('카톡 보내기 버튼을 켰어요')}else if(c)toast('코드가 맞지 않아요')}});
+      if(c==='7730'){try{localStorage.setItem('yl-boss','5652302981')}catch(_){}showK();toast('카톡 보내기 버튼을 켰어요');if(typeof renderMt==='function'&&$('#mng-mt')&&!$('#mng-mt').hidden)renderMt()}else if(c)toast('코드가 맞지 않아요')}});
   let boss=false;try{boss=localStorage.getItem('yl-boss')==='5652302981'}catch(_){}
   const b=document.getElementById('kk-send');if(!b)return;
   function showK(){b.hidden=false}

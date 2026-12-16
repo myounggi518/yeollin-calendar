@@ -1160,7 +1160,7 @@ function drawMtPick(){$('#mt-w').innerHTML=mtNames().map(n=>`<button class="${mt
   $('#mt-eng').innerHTML=MT_ENG.map(n=>`<button class="${mtEng===n?'on':''}" data-n="${n}">${n}</button>`).join('')}
 function mtForm(x,d){mtCur=x;mtPick=new Set(x?x.w.filter(n=>mtNames().includes(n)):[]);mtEng=x?x.eng:'';
   $('#mt-ft').textContent=x?'정비 수정':'정비 추가';$('#mt-fteam').textContent=mtTeam==='s'?'🔊 음향정비':'🎬 영상정비';
-  $('#mt-n').value=x?x.t:'';$('#mt-s').value=x?(x.s||d):d;$('#mt-e').value=x&&x.e?x.e:'';$('#mt-engw').hidden=mtTeam!=='v';
+  $('#mt-n').value=x?x.t:'';$('#mt-n').placeholder=mtTeam==='s'?'예: 스피커 정비':'예: Va정비';$('#mt-s').value=x?(x.s||d):d;$('#mt-e').value=x&&x.e?x.e:'';$('#mt-engw').hidden=mtTeam!=='v';
   $('#mt-ok').textContent=x?'저장':'추가';$('#mt-del').hidden=!x;const o=$('#mt-open');o.hidden=!x;if(x)o.href=nUrl({url:x.url});
   drawMtPick();const sh=$('#sh-mt .sheet');if(sh)sh.scrollTop=0;$('#sh-mt').classList.add('on')}
 $('#mt-ok').onclick=async()=>{const t=$('#mt-n').value.trim(),s=$('#mt-s').value,e=$('#mt-e').value,btn=$('#mt-ok'),lab=btn.textContent;

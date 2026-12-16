@@ -1105,6 +1105,7 @@ drawWks();
 
 /* 카톡 공유 (명기님 기기 전용 버튼에서 사용) */
 const isBoss=()=>{try{return localStorage.getItem('yl-boss')==='5652302981'}catch(_){return false}};
+const isMedia=()=>{try{return isBoss()||localStorage.getItem('yl-media')==='1'}catch(_){return false}};   /* 영상정비 확정 버튼: 7730 또는 media */
 async function shareKakao(text){const h=new Date().getHours();
   if(h>=22||h<7){if(!confirm('지금은 늦은 시간이에요. 그래도 단톡방에 보낼까요?'))return}
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
@@ -1159,7 +1160,7 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   <div class="sec" id="mt-wsec"><h2 style="font-size:17px">주간보기 · 회사 일정</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(wd[6])}</span></div>
   <p class="demo" style="margin:-4px 0 6px">보기 전용이에요 · 고치려면 일정 탭이나 노션에서</p>
   <div class="mt-wk" id="mt-wk-c">${coCols}</div>
-  ${mtTeam==='v'&&isBoss()?'<button class="kakao" id="kk-mt">💬 카톡 단톡방에 「영상정비일정 확정」 보내기</button>':''}
+  ${mtTeam==='v'&&isMedia()?'<button class="kakao" id="kk-mt">💬 카톡 단톡방에 「영상정비일정 확정」 보내기</button>':''}
   <div class="sec"><h2 style="font-size:17px">🔧 ${mtTeam==='s'?'음향':'영상'}정비 일정</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(wd[6])}</span></div>
   <div class="mt-wk" id="mt-wk-m">${mtCols}</div>
   <div class="wk-nav"><button data-mtday="-1">◀ 앞날</button><button data-mtday="1">다음날 ▶</button></div>`;
@@ -1200,7 +1201,9 @@ $('#mt-del').onclick=()=>delPage($('#mt-del'),'🗑 이 정비 지우기',mtCur,
 }catch(_){}
   /* 홈 화면 앱은 주소 뒤 글자를 못 받으므로: 왼쪽 위 「열」 로고를 5번 빠르게 누르면 코드 입력 */
   let taps=0,tt=null;const lg=document.querySelector('.logo');if(lg)lg.addEventListener('click',()=>{taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,2500);
-    if(taps>=5){taps=0;const c=(prompt('관리자 코드를 입력해 주세요')||'').replace(/\D/g,'');
+    if(taps>=5){taps=0;const c=(prompt('관리자 코드를 입력해 주세요')||'').trim().toLowerCase().replace(/\s/g,'');
+      const reMt=()=>{if(typeof renderMt==='function'&&$('#mng-mt')&&!$('#mng-mt').hidden)renderMt()};
+      if(c==='media'){try{localStorage.setItem('yl-media','1')}catch(_){}toast('영상정비 카톡 버튼을 켰어요');reMt();return}   /* 영상정비 확정 버튼만 */
       if(c==='7730'){try{localStorage.setItem('yl-boss','5652302981')}catch(_){}showK();toast('카톡 보내기 버튼을 켰어요');if(typeof renderMt==='function'&&$('#mng-mt')&&!$('#mng-mt').hidden)renderMt()}else if(c)toast('코드가 맞지 않아요')}});
   let boss=false;try{boss=localStorage.getItem('yl-boss')==='5652302981'}catch(_){}
   const b=document.getElementById('kk-send');if(!b)return;

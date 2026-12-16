@@ -1154,12 +1154,12 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
     <button class="mt-add" data-mtadd="${d}">＋ 정비 추가</button></div>`}).join('');
   el.innerHTML=`<div class="seg" id="mt-team"><button class="${mtTeam==='s'?'on':''}" data-mtt="s">🔊 음향정비${mtDef()==='s'?' ★':''}</button><button class="${mtTeam==='v'?'on':''}" data-mtt="v">🎬 영상정비${mtDef()==='v'?' ★':''}</button></div>
   <div class="wks">${mtDef()===mtTeam?`<span class="mtdef">★ 기본 팀이에요</span>`:`<button data-mtdef="${mtTeam}">★ ${mtTeam==='s'?'음향':'영상'}을 기본 팀으로</button>`}</div>
-  ${mtTeam==='v'&&isBoss()?'<button class="kakao" id="kk-mt">💬 카톡 단톡방에 「영상정비일정 확정」 보내기</button>':''}
   <div class="mt-cal"><div class="mt-nav"><button data-mtm="-1" aria-label="이전 달">‹</button><b>${+mtMon.slice(0,4)}년 ${+mtMon.slice(5)}월</b><button data-mtm="1" aria-label="다음 달">›</button></div>
   <div class="mt-g">${cal}</div>${rows&&rows.err?`<div class="empty">${esc(rows.err)}</div>`:!rows?'<div class="empty">노션에서 불러오는 중…</div>':''}</div>
   <div class="sec" id="mt-wsec"><h2 style="font-size:17px">주간보기 · 회사 일정</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(wd[6])}</span></div>
   <p class="demo" style="margin:-4px 0 6px">보기 전용이에요 · 고치려면 일정 탭이나 노션에서</p>
   <div class="mt-wk" id="mt-wk-c">${coCols}</div>
+  ${mtTeam==='v'&&isBoss()?'<button class="kakao" id="kk-mt">💬 카톡 단톡방에 「영상정비일정 확정」 보내기</button>':''}
   <div class="sec"><h2 style="font-size:17px">🔧 ${mtTeam==='s'?'음향':'영상'}정비 일정</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(wd[6])}</span></div>
   <div class="mt-wk" id="mt-wk-m">${mtCols}</div>
   <div class="wk-nav"><button data-mtday="-1">◀ 앞날</button><button data-mtday="1">다음날 ▶</button></div>`;

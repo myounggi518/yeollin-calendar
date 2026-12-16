@@ -24,6 +24,22 @@ button{cursor:pointer}
 .app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:88px;position:relative}
 a{color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#mng-seg button{white-space:nowrap;font-size:14px;padding-left:2px;padding-right:2px}
+/* 관리 › 정비일정 */
+.mt-cal{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0 14px}
+.mt-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.mt-nav b{font-size:17px}.mt-nav button{border:0;background:var(--chip);border-radius:10px;min-width:44px;min-height:40px;font-size:18px;font-weight:800}
+.mt-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.mt-g .w{font-size:12px;text-align:center;color:var(--mute);padding:2px 0}.mt-g .w.sun{color:var(--rd)}
+.mt-d{min-height:64px;border-radius:8px;padding:3px 2px;cursor:pointer;overflow:hidden}.mt-d.out{opacity:.35}.mt-d.sel{outline:2px solid var(--or)}.mt-d.today .n{background:var(--or);color:#fff;border-radius:999px;padding:0 5px}
+.mt-d .n{font-size:12px;font-weight:700}.mt-d.sun .n{color:var(--rd)}.mt-d.today.sun .n{color:#fff}
+.mt-d .l{font-size:10px;line-height:1.25;margin-top:2px;padding:1px 3px;border-radius:4px;background:#e7f5ff;color:#1864ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mt-d .l.co{background:var(--chip);color:var(--mute)}.mt-d .more{font-size:10px;color:var(--mute)}
+.mt-wk{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 12px;-webkit-overflow-scrolling:touch}
+.mt-col{flex:0 0 74%;max-width:300px;scroll-snap-align:start;background:var(--chip);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.mt-col.today{outline:2px solid var(--or)}.mt-col h4{margin:0;font-size:15px}.mt-col h4.sun{color:var(--rd)}
+.mtc{background:var(--card);border:1px solid var(--line);border-left:5px solid #1c7ed6;border-radius:12px;padding:10px 12px;text-align:left;width:100%;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;gap:6px}
+.mtc.co{border-left-color:#adb5bd;background:#f8f9fa;color:var(--mute)}.mtc b{font-size:15px}.mtc .eng{font-size:13px}.mtc .eng i{font-style:normal;color:var(--mute)}
+.mt-add{border:1.5px dashed var(--line);background:none;border-radius:12px;min-height:40px;color:var(--mute);font-weight:700}
+@media(min-width:1100px){.mt-col{flex:0 0 220px}.mt-d{min-height:80px}}
 </style>
 </head>
 <body>
@@ -163,8 +179,8 @@ a{color:inherit}
 .file span{font-size:13px;color:var(--mute);white-space:nowrap}
 </style>
 <main id="v-mng" class="view">
-  <div class="seg" id="mng-seg"><button class="on" data-m="car">차량</button><button data-m="eq">장비</button><button data-m="ros">근무표</button><button data-m="file">자료실</button></div>
-  <div id="mng-car"></div><div id="mng-eq" hidden></div><div id="mng-ros" hidden></div><div id="mng-file" hidden></div>
+  <div class="seg" id="mng-seg"><button class="on" data-m="car">차량</button><button data-m="eq">장비</button><button data-m="ros">근무표</button><button data-m="file">자료실</button><button data-m="mt">정비일정</button></div>
+  <div id="mng-car"></div><div id="mng-eq" hidden></div><div id="mng-ros" hidden></div><div id="mng-file" hidden></div><div id="mng-mt" hidden></div>
 </main>
 <style>
 .lk-main{display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--card);border-radius:16px;padding:16px 18px;margin:14px 0 4px;text-decoration:none}
@@ -350,6 +366,17 @@ a{color:inherit}
   <label for="c-vin">차대번호</label><input id="c-vin">
     <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="c-ok">저장</button></div>
   <button class="del" id="c-del" hidden>🗑 이 차량 지우기</button>
+</div></div>
+<div class="sheet-bg" id="sh-mt"><div class="sheet">
+  <h3 id="mt-ft">정비 추가</h3><p id="mt-fteam"></p>
+  <label for="mt-n">정비명</label><input id="mt-n" placeholder="예: Va정비">
+  <label for="mt-s">날짜</label><input id="mt-s" type="date">
+  <label for="mt-e">끝나는 날 (여러 날일 때만)</label><input id="mt-e" type="date">
+  <label>근무자</label><div class="pick" id="mt-w"></div>
+  <div id="mt-engw"><label>엔지니어담당자</label><div class="pick" id="mt-eng"></div></div>
+  <a class="nlink" id="mt-open" href="#" target="_blank" rel="noopener" hidden>노션 원본에서 열기 ›</a>
+  <div class="row2"><button class="no" data-close>닫기</button><button class="ok" id="mt-ok">저장</button></div>
+  <button class="del" id="mt-del" hidden>🗑 이 정비 지우기</button>
 </div></div>
 <div class="sheet-bg" id="sh-m"><div class="sheet">
   <div id="m-listv">
@@ -660,7 +687,7 @@ function rerender(){renderHome();renderWeek();renderMonth();if(!$('#mng-ros').hi
 // 탭
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));scrollTo(0,0)});
 $('#cal-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#cal-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#cal-w').hidden=b.dataset.m!=='w';$('#cal-m').hidden=b.dataset.m!=='m'};
-$('#mng-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mng-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['car','eq','ros','file'].forEach(k=>$('#mng-'+k).hidden=k!==b.dataset.m);if(b.dataset.m==='ros')renderRos()};
+$('#mng-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mng-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['car','eq','ros','file','mt'].forEach(k=>$('#mng-'+k).hidden=k!==b.dataset.m);if(b.dataset.m==='ros')renderRos();if(b.dataset.m==='mt')renderMt()};
 $('#wk-prev').onclick=()=>{wkStart=add(wkStart,-1);renderWeek()};$('#wk-next').onclick=()=>{wkStart=add(wkStart,1);renderWeek()};
 $('#month').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){selDay=b.dataset.d;renderMonth();
   // 날짜를 누르면 아래 일정 목록으로 내려가기
@@ -1065,6 +1092,72 @@ rerender();renderNotes();renderMng();
 function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');if(s&&s.rows&&s.rows.length){E.length=0;mergeRows(s.rows,s.a,s.b);rerender();setStatus('📦 지난번 내용을 먼저 보여 줘요 · 노션에서 새로 불러오는 중…')}}catch(_){}
   const real=mcp;mcp=CACHEMCP;const done=[loadN(),loadU(),loadC()];mcp=real;Promise.allSettled(done)}
 (ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;if(ONSRV)warm();load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
+/* ── 관리 › 정비일정 (노션 「정비일정현황」 음향·영상정비 일정 DB) ── */
+const MT_DS={s:'collection://424d2f7f-5131-8191-b822-000bf86fdc30',v:'collection://424d2f7f-5131-81a8-b089-000b5418da90'};
+const MT_ENG=['안준용','정덕수','김상연','이영범'];   /* 영상정비 엔지니어담당자 (노션 선택지) */
+/* 노션 사용자 id ↔ 앱 이름 */
+const NUSER={'이이사':'ee67a09c-194e-4359-87c0-52824f1f049c','양실장':'407d872b-594c-81bf-a6ac-000296f2dffc','안준용':'409d872b-594c-81c7-8d5e-00020ac6b2b6','조인기':'e3480cd3-1893-43dd-9a4c-d2e479f3ba30','정명기':'38cd872b-594c-81ef-87c8-000274048c5c','정덕수':'405d872b-594c-81b5-9791-000263a9a564','윤상묵':'408d872b-594c-8198-a46f-0002975539ef','김상연':'408d872b-594c-8173-9b4f-0002a23e9336','김광헌':'408d872b-594c-817c-929a-00021399fd79','이영범':'408d872b-594c-81e6-97bc-0002d55a099c','김영인':'31dd872b-594c-8180-b1af-00024405d40d'};
+const NALIAS={'양정모':'양실장','이득영':'이이사','인기 조':'조인기','김광큰':'김광헌','jeongseonghun':'정성훈','Mook_sound_89':'윤상묵'};
+const nName=n=>{n=String(n||'');const id=n.replace(/-/g,'');for(const[k,v]of Object.entries(NUSER))if(v.replace(/-/g,'')===id)return k;return NALIAS[n]||n};
+let mtTeam='s',mtMon=TODAY.slice(0,7),mtSel=TODAY,mtRows={},mtBusy={},mtCur=null,mtPick=new Set(),mtEng='';
+const mtKey=()=>mtTeam+mtMon;
+async function loadMt(){const k=mtKey();if(mtBusy[k])return;mtBusy[k]=1;
+  const a=add(mtMon+'-01',-7),b=add(fmt(new Date(+mtMon.slice(0,4),+mtMon.slice(5,7),0)),7);
+  try{const res=await mcp.callTool(SRV,'notion-query-data-sources',{data:{mode:'rows',data_source_url:MT_DS[mtTeam],limit:100,filter:{type:'group',operator:'and',filters:[
+      {type:'property',property:'날짜',propertyType:'date',operator:'date_is_on_or_before',value:{type:'exact',value:b}},
+      {type:'property',property:'날짜',propertyType:'date',operator:'date_is_on_or_after',value:{type:'exact',value:a},use_end:true}]}}},{cache:false});
+    let p=res.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch(_){p={}}}
+    const raw=((p&&p.results)||[]).filter(r=>{const t=String(r['정비명']||'').trim();return t&&t!=='정비 미정'&&r['date:날짜:start']});
+    const par=new Set();raw.forEach(r=>{try{JSON.parse(r['상위 정비']||'[]').forEach(u=>par.add(pid(u)))}catch(_){}});
+    const arr=[];raw.forEach(r=>{const s=day10(r['date:날짜:start']),e=day10(r['date:날짜:end'])||s;
+      const o={url:r.url,t:String(r['정비명']),s,e:r['date:날짜:end']?e:'',co:r['분류']==='회사일정',eng:r['엔지니어담당자']||'',w:(()=>{try{return JSON.parse(r['정비인원']||'[]').map(nName)}catch(_){return[]}})()};
+      if(e>s&&par.has(pid(r.url)))return;   /* 날별 카드가 따로 있는 여러 날 원본은 건너뜀 */
+      for(let d=s;d<=e;d=add(d,1))arr.push({...o,d})});
+    mtRows[k]=arr}
+  catch(err){mtRows[k]={err:why(err)}}finally{mtBusy[k]=0;if($('#mng-mt')&&!$('#mng-mt').hidden)renderMt()}}
+function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtRows[k];
+  if(!rows&&mcp)loadMt();
+  const list=Array.isArray(rows)?rows:[],on=d=>list.filter(x=>x.d===d).sort((a,b)=>a.co-b.co||a.t.localeCompare(b.t));
+  const first=dt(mtMon+'-01'),pad=(first.getDay()+6)%7,days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  let cal='월화수목금토일'.split('').map((w,i)=>`<div class="w${i===6?' sun':''}">${w}</div>`).join('');
+  const start=add(mtMon+'-01',-pad),cells=Math.ceil((pad+days)/7)*7;
+  for(let i=0;i<cells;i++){const d=add(start,i),es=on(d);cal+=`<div class="mt-d${d.slice(0,7)!==mtMon?' out':''}${d===mtSel?' sel':''}${d===TODAY?' today':''}${i%7===6?' sun':''}" data-mtd="${d}"><span class="n">${+d.slice(8)}</span>${es.slice(0,2).map(x=>`<div class="l${x.co?' co':''}">${esc(x.t)}</div>`).join('')}${es.length>2?`<div class="more">+${es.length-2}</div>`:''}</div>`}
+  const ws=add(mtSel,-((dt(mtSel).getDay()+6)%7));
+  const cols=[...Array(7)].map((_,i)=>{const d=add(ws,i),es=on(d);return `<div class="mt-col${d===TODAY?' today':''}" data-mtcol="${d}"><h4 class="${i===6?'sun':''}">${lbl(d)}</h4>
+    ${es.map(x=>`<button class="mtc${x.co?' co':''}" data-mti="${list.indexOf(x)}"><b>${esc(x.t)}</b>${x.w.length?chips(x.w):''}${mtTeam==='v'&&x.eng?`<span class="eng"><i>엔지니어담당자</i> ${esc(x.eng)}</span>`:''}</button>`).join('')}
+    <button class="mt-add" data-mtadd="${d}">＋ 정비 추가</button></div>`}).join('');
+  el.innerHTML=`<div class="seg" id="mt-team"><button class="${mtTeam==='s'?'on':''}" data-mtt="s">🔊 음향정비</button><button class="${mtTeam==='v'?'on':''}" data-mtt="v">🎬 영상정비</button></div>
+  <div class="mt-cal"><div class="mt-nav"><button data-mtm="-1" aria-label="이전 달">‹</button><b>${+mtMon.slice(0,4)}년 ${+mtMon.slice(5)}월</b><button data-mtm="1" aria-label="다음 달">›</button></div>
+  <div class="mt-g">${cal}</div>${rows&&rows.err?`<div class="empty">${esc(rows.err)}</div>`:!rows?'<div class="empty">노션에서 불러오는 중…</div>':''}</div>
+  <div class="sec"><h2 style="font-size:17px">주간보기</h2><span class="dcnt">${lbl(ws)} ~ ${lbl(add(ws,6))}</span></div>
+  <div class="mt-wk" id="mt-wk">${cols}</div>`;
+  const c=el.querySelector(`[data-mtcol="${mtSel}"]`),wk=$('#mt-wk');if(c&&wk)wk.scrollLeft=c.offsetLeft-wk.offsetLeft-2}
+document.addEventListener('click',e=>{let b;
+  if(b=e.target.closest('[data-mtt]')){mtTeam=b.dataset.mtt;renderMt();return}
+  if(b=e.target.closest('[data-mtm]')){const d=dt(mtMon+'-01');d.setMonth(d.getMonth()+ +b.dataset.mtm);mtMon=fmt(d).slice(0,7);mtSel=mtMon===TODAY.slice(0,7)?TODAY:mtMon+'-01';renderMt();return}
+  if(b=e.target.closest('[data-mtd]')){mtSel=b.dataset.mtd;if(mtSel.slice(0,7)!==mtMon)mtMon=mtSel.slice(0,7);renderMt();requestAnimationFrame(()=>$('#mt-wk')&&$('#mt-wk').scrollIntoView({behavior:'smooth',block:'nearest'}));return}
+  if(b=e.target.closest('[data-mti]')){const x=(mtRows[mtKey()]||[])[+b.dataset.mti];if(!x)return;if(x.co){openNotion({url:x.url});return}mtForm(x,x.d);return}
+  if(b=e.target.closest('[data-mtadd]')){mtForm(null,b.dataset.mtadd);return}
+  if(b=e.target.closest('#mt-w button')){const n=b.dataset.n;mtPick.has(n)?mtPick.delete(n):mtPick.add(n);drawMtPick();return}
+  if(b=e.target.closest('#mt-eng button')){mtEng=mtEng===b.dataset.n?'':b.dataset.n;drawMtPick();return}});
+function drawMtPick(){$('#mt-w').innerHTML=Object.keys(NUSER).map(n=>`<button class="${mtPick.has(n)?'on':''}" data-n="${n}">${n}</button>`).join('');
+  $('#mt-eng').innerHTML=MT_ENG.map(n=>`<button class="${mtEng===n?'on':''}" data-n="${n}">${n}</button>`).join('')}
+function mtForm(x,d){mtCur=x;mtPick=new Set(x?x.w.filter(n=>NUSER[n]):[]);mtEng=x?x.eng:'';
+  $('#mt-ft').textContent=x?'정비 수정':'정비 추가';$('#mt-fteam').textContent=mtTeam==='s'?'🔊 음향정비':'🎬 영상정비';
+  $('#mt-n').value=x?x.t:'';$('#mt-s').value=x?(x.s||d):d;$('#mt-e').value=x&&x.e?x.e:'';$('#mt-engw').hidden=mtTeam!=='v';
+  $('#mt-ok').textContent=x?'저장':'추가';$('#mt-del').hidden=!x;const o=$('#mt-open');o.hidden=!x;if(x)o.href=nUrl({url:x.url});
+  drawMtPick();const sh=$('#sh-mt .sheet');if(sh)sh.scrollTop=0;$('#sh-mt').classList.add('on')}
+$('#mt-ok').onclick=async()=>{const t=$('#mt-n').value.trim(),s=$('#mt-s').value,e=$('#mt-e').value,btn=$('#mt-ok'),lab=btn.textContent;
+  if(!t){toast('정비명을 적어 주세요');return}if(!s){toast('날짜를 골라 주세요');return}if(e&&e<s){toast('끝나는 날이 시작보다 빨라요');return}
+  const p={'정비명':t,'date:날짜:start':s,'date:날짜:end':e&&e>s?e:null,'date:날짜:is_datetime':0,'정비인원':[...mtPick].map(n=>NUSER[n])};
+  if(mtTeam==='v')p['엔지니어담당자']=mtEng||null;if(!mtCur)p['분류']='정비';
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{if(mtCur)await mcp.callTool(SRV,'notion-update-page',{page_id:pid(mtCur.url),command:'update_properties',properties:p});
+    else await mcp.callTool(SRV,'notion-create-pages',{parent:{type:'data_source_id',data_source_id:MT_DS[mtTeam].replace('collection://','')},pages:[{properties:p}]});
+    toast(mtCur?'저장했어요 ✓':'정비를 추가했어요 ✓');$('#sh-mt').classList.remove('on');mtRows={};mtSel=s;mtMon=s.slice(0,7);renderMt()}
+  catch(err){toast(why(err,true))}finally{btn.disabled=false;btn.textContent=lab}};
+$('#mt-del').onclick=()=>delPage($('#mt-del'),'🗑 이 정비 지우기',mtCur,()=>{$('#sh-mt').classList.remove('on');mtRows={};renderMt()});
+
 /* 카톡 단톡방 보내기 — 명기님 기기에만 보임. 비밀 주소(?boss=5652302981)로 한 번 열면 그 기기에 기억됨 */
 (()=>{try{const q=new URLSearchParams(location.search);if(q.get('boss')==='5652302981'){localStorage.setItem('yl-boss','5652302981');history.replaceState(null,'',location.pathname)}
 }catch(_){}

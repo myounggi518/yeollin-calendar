@@ -1096,7 +1096,9 @@ function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');
 (ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;if(ONSRV)warm();load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
 /* ── 관리 › 정비일정 (노션 「정비일정현황」 음향·영상정비 일정 DB) ── */
 const MT_DS={s:'collection://424d2f7f-5131-8191-b822-000bf86fdc30',v:'collection://424d2f7f-5131-81a8-b089-000b5418da90'};
-const MT_ENG=['안준용','정덕수','김상연','이영범'];   /* 영상정비 엔지니어담당자 (노션 선택지) */
+const MT_ENG=['안준용','정덕수','김상연','이영범'];
+const MT_VW=['안준용','정덕수','김상연','이영범','정명기','조인기','윤상묵','김영인','김광헌'];   /* 영상정비 정비인원(다중 선택) 선택지 */
+const mtNames=()=>mtTeam==='v'?MT_VW:Object.keys(NUSER);   /* 영상정비 엔지니어담당자 (노션 선택지) */
 /* 노션 사용자 id ↔ 앱 이름 */
 const NUSER={'이이사':'ee67a09c-194e-4359-87c0-52824f1f049c','양실장':'407d872b-594c-81bf-a6ac-000296f2dffc','안준용':'409d872b-594c-81c7-8d5e-00020ac6b2b6','조인기':'e3480cd3-1893-43dd-9a4c-d2e479f3ba30','정명기':'38cd872b-594c-81ef-87c8-000274048c5c','정덕수':'405d872b-594c-81b5-9791-000263a9a564','윤상묵':'408d872b-594c-8198-a46f-0002975539ef','김상연':'408d872b-594c-8173-9b4f-0002a23e9336','김광헌':'408d872b-594c-817c-929a-00021399fd79','이영범':'408d872b-594c-81e6-97bc-0002d55a099c','김영인':'31dd872b-594c-8180-b1af-00024405d40d'};
 const NALIAS={'양정모':'양실장','이득영':'이이사','인기 조':'조인기','김광큰':'김광헌','jeongseonghun':'정성훈','Mook_sound_89':'윤상묵'};
@@ -1154,16 +1156,16 @@ document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-mtadd]')){mtForm(null,b.dataset.mtadd);return}
   if(b=e.target.closest('#mt-w button')){const n=b.dataset.n;mtPick.has(n)?mtPick.delete(n):mtPick.add(n);drawMtPick();return}
   if(b=e.target.closest('#mt-eng button')){mtEng=mtEng===b.dataset.n?'':b.dataset.n;drawMtPick();return}});
-function drawMtPick(){$('#mt-w').innerHTML=Object.keys(NUSER).map(n=>`<button class="${mtPick.has(n)?'on':''}" data-n="${n}">${n}</button>`).join('');
+function drawMtPick(){$('#mt-w').innerHTML=mtNames().map(n=>`<button class="${mtPick.has(n)?'on':''}" data-n="${n}">${n}</button>`).join('');
   $('#mt-eng').innerHTML=MT_ENG.map(n=>`<button class="${mtEng===n?'on':''}" data-n="${n}">${n}</button>`).join('')}
-function mtForm(x,d){mtCur=x;mtPick=new Set(x?x.w.filter(n=>NUSER[n]):[]);mtEng=x?x.eng:'';
+function mtForm(x,d){mtCur=x;mtPick=new Set(x?x.w.filter(n=>mtNames().includes(n)):[]);mtEng=x?x.eng:'';
   $('#mt-ft').textContent=x?'정비 수정':'정비 추가';$('#mt-fteam').textContent=mtTeam==='s'?'🔊 음향정비':'🎬 영상정비';
   $('#mt-n').value=x?x.t:'';$('#mt-s').value=x?(x.s||d):d;$('#mt-e').value=x&&x.e?x.e:'';$('#mt-engw').hidden=mtTeam!=='v';
   $('#mt-ok').textContent=x?'저장':'추가';$('#mt-del').hidden=!x;const o=$('#mt-open');o.hidden=!x;if(x)o.href=nUrl({url:x.url});
   drawMtPick();const sh=$('#sh-mt .sheet');if(sh)sh.scrollTop=0;$('#sh-mt').classList.add('on')}
 $('#mt-ok').onclick=async()=>{const t=$('#mt-n').value.trim(),s=$('#mt-s').value,e=$('#mt-e').value,btn=$('#mt-ok'),lab=btn.textContent;
   if(!t){toast('정비명을 적어 주세요');return}if(!s){toast('날짜를 골라 주세요');return}if(e&&e<s){toast('끝나는 날이 시작보다 빨라요');return}
-  const p={'정비명':t,'date:날짜:start':s,'date:날짜:end':e&&e>s?e:null,'date:날짜:is_datetime':0,'정비인원':[...mtPick].map(n=>NUSER[n])};
+  const p={'정비명':t,'date:날짜:start':s,'date:날짜:end':e&&e>s?e:null,'date:날짜:is_datetime':0,'정비인원':mtTeam==='v'?JSON.stringify(mtNames().filter(n=>mtPick.has(n))):[...mtPick].map(n=>NUSER[n])};   /* 영상: 다중 선택(이름) · 음향: 노션 사용자 */
   if(mtTeam==='v')p['엔지니어담당자']=mtEng||null;if(!mtCur)p['분류']='정비';
   btn.disabled=true;btn.textContent='저장 중…';
   try{if(mtCur)await mcp.callTool(SRV,'notion-update-page',{page_id:pid(mtCur.url),command:'update_properties',properties:p});

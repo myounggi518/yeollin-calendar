@@ -419,6 +419,14 @@ const holiday = require('./holiday')({
 });
 if (NOTION_WRITE_KEY && process.env.HOLIDAY_COVER !== 'off') holiday.start(Number(process.env.HOLIDAY_COVER_MS) || 10 * 60 * 1000);
 
+// ── 메인페이지 지킴이 (10분마다): 메인으로 빠져나온 근무 일정을 근무 DB로 되돌리고 명기님께 댓글 알림 ──
+const guard = require('./guard')({
+  notionRequest, writeKey: NOTION_WRITE_KEY, readKey: NOTION_API_KEY, dataSourceId: DATA_SOURCE_ID,
+  mainPageId: process.env.MAIN_PAGE_ID || '55bd2f7f513182c584b701fcbc75bd01',
+  notifyUserId: '38cd872b-594c-81ef-87c8-000274048c5c', moveVersion: COMMENT_EDIT_VERSION,
+});
+if (NOTION_WRITE_KEY && process.env.MAIN_GUARD !== 'off') guard.start(Number(process.env.MAIN_GUARD_MS) || 10 * 60 * 1000);
+
 // ── 🗳️ 투표 게시판 ──
 const vote = require('./vote')({
   notionRequest, writeKey: NOTION_WRITE_KEY, readKey: NOTION_API_KEY, staff: NOTIFY_STAFF, AppError,
@@ -687,6 +695,11 @@ async function handle(req, res) {
     }
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/guard/status') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(guard.status()));
+    return;
+  }
   if (req.method === 'GET' && url.pathname === '/holiday-red.png') {
     res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' });
     return res.end(HOLIDAY_PNG);

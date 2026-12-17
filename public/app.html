@@ -48,7 +48,7 @@ a{color:inherit}
 <div class="app">
 
 <style>
-.top{display:flex;align-items:center;gap:10px;padding:16px 16px 6px}
+.top{display:flex;align-items:center;gap:10px;padding:16px 16px 6px}.reload{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;font-weight:700;cursor:pointer}.reload.spin{opacity:.5}
 .logo{width:36px;height:36px;border-radius:10px;background:var(--or);display:grid;place-items:center;color:#fff;font-weight:800}
 .top h1{font-size:18px;margin:0;font-weight:800}
 .top small{display:block;color:var(--mute);font-size:13px}
@@ -57,6 +57,7 @@ a{color:inherit}
 <header class="top">
   <div class="logo">열</div>
   <div><h1>열린기획</h1><small id="today-lbl"></small></div>
+  <button class="reload" id="reload" aria-label="새로고침" onclick="this.classList.add('spin');location.reload()">⟳ 새로고침</button>
 </header>
 <p class="demo" id="status">노션에서 불러오는 중…</p>
 

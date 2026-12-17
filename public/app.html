@@ -593,7 +593,9 @@ function onDay(day){
   const daily=new Set(all.filter(e=>e.s===e.e).map(e=>e.t.slice(0,6)));
   return all.filter(e=>e.s===e.e||!daily.has(e.t.slice(0,6)));
 }
-const chips=w=>w.length?`<div class="chips">${w.map(n=>`<span class="chip${n.includes('미배치')?' warn':''}">${esc(n.replace('⚠️',''))}</span>`).join('')}</div>`:`<div class="chips"><span class="chip warn">근무자 없음</span></div>`;
+/* 노션의 「⚠️미배치」는 앱에서 「근무자 없음」으로 통일 (빈 칸과 같은 뜻) */
+const realW=w=>(w||[]).filter(n=>!String(n).includes('미배치'));
+const chips=w=>{w=realW(w);return w.length?`<div class="chips">${w.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:`<div class="chips"><span class="chip warn">근무자 없음</span></div>`};
 function job(e){
   // 장소 · 차량 · 업무속성을 줄마다 따로
   const meta=(e.p?`<div class="jrow"><i>📍</i><span>${esc(e.p)}</span></div>`:'')
@@ -1150,7 +1152,7 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   const ws=mtSel,wd=[...Array(7)].map((_,i)=>add(ws,i));   /* 일정 탭 주간처럼: 고른 날부터 7일, 앞날·다음날로 하루씩 */
   const head=d=>`<h4 class="${dt(d).getDay()===0?'sun':''}">${lbl(d)}${d===TODAY?' 오늘':''}</h4>`;
   const coCols=wd.map((d,i)=>{const es=cOn(d);return `<div class="mt-col${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
-    ${(()=>{const wk=es.filter(e=>!isOff(e)),off=[...new Set(es.filter(isOff).flatMap(e=>e.w||[]))];return (wk.length?wk.map(e=>`<div class="mtc co ro"><b>${esc(e.t)}</b>${e.w&&e.w.length?`<span class="mt-ppl">${e.w.map(esc).join(' · ')}</span>`:''}</div>`).join(''):'<div class="mt-none">일정 없음</div>')+(off.length?`<div class="mt-off">휴무: ${off.map(esc).join(' · ')}</div>`:'')})()}</div>`}).join('');
+    ${(()=>{const wk=es.filter(e=>!isOff(e)),off=[...new Set(es.filter(isOff).flatMap(e=>e.w||[]))];return (wk.length?wk.map(e=>`<div class="mtc co ro"><b>${esc(e.t)}</b>${realW(e.w).length?`<span class="mt-ppl">${realW(e.w).map(esc).join(' · ')}</span>`:'<span class="mt-ppl" style="color:#e03131">근무자 없음</span>'}</div>`).join(''):'<div class="mt-none">일정 없음</div>')+(off.length?`<div class="mt-off">휴무: ${off.map(esc).join(' · ')}</div>`:'')})()}</div>`}).join('');
   const mtCols=wd.map((d,i)=>{const es=mOn(d);return `<div class="mt-col mt-col-m${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
     ${es.map(x=>`<button class="mtc" data-mti="${list.indexOf(x)}"><b>${esc(x.t)}</b>${x.w.length?`<div class="mt-row" title="근무자"><span class="mt-ic">👷</span>${chips(x.w)}</div>`:''}${mtTeam==='v'&&x.eng?`<div class="mt-row" title="엔지니어담당자"><span class="mt-ic"><svg class="ic-van" viewBox="0 0 32 20" aria-hidden="true"><path d="M2 15V6.5Q2 4 4.5 4H19l6 5.5h3.5q1.5 0 1.5 1.5V15z" fill="#1c7ed6"/><path d="M19.5 5.6l4.6 4.2h-4.6z" fill="#d0ebff"/><rect x="5" y="6.2" width="11" height="4.6" rx="1" fill="#d0ebff"/><circle cx="10.5" cy="7.6" r="1.4" fill="#f08c00"/><path d="M8.4 10.8q2.1-2.4 4.2 0z" fill="#f08c00"/><circle cx="8" cy="15.5" r="2.6" fill="#212529"/><circle cx="24" cy="15.5" r="2.6" fill="#212529"/><path d="M0 8h-0" /></svg></span><b class="mt-eng">${esc(x.eng)}</b></div>`:''}</button>`).join('')}
     <button class="mt-add" data-mtadd="${d}">＋ 정비 추가</button></div>`}).join('');

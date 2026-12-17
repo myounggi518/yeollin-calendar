@@ -38,7 +38,7 @@ a{color:inherit}
 .mt-col.today{outline:2px solid var(--or)}.mt-col h4{margin:0;font-size:15px}.mt-col h4.sun{color:var(--rd)}
 .mtc{background:var(--card);border:1px solid var(--line);border-left:5px solid #1c7ed6;border-radius:12px;padding:10px 12px;text-align:left;width:100%;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;gap:6px}
 .mtc.co{border-left-color:#adb5bd;background:#f8f9fa;color:var(--mute)}.mtc b{font-size:15px}.mtc .eng{font-size:13px}.mtc .eng i{font-style:normal;color:var(--mute)}
-.mtc.ro{cursor:default}.mt-none{font-size:13px;color:var(--mute);padding:6px 2px}
+.mtc.ro{cursor:default}.mt-ppl{font-size:12px;color:var(--mute);line-height:1.4;font-weight:500}.mt-off{font-size:12px;color:#e03131;font-weight:700;padding:2px 4px}.mt-none{font-size:13px;color:var(--mute);padding:6px 2px}
 .mt-col-m{background:#e7f5ff}.mt-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mt-row .chips{margin:0}.mt-ic{font-size:18px;line-height:1;flex:0 0 auto;display:inline-flex}.ic-van{width:30px;height:19px}.mt-eng{font-size:14px}
 .mt-add{border:1.5px dashed var(--line);background:none;border-radius:12px;min-height:40px;color:var(--mute);font-weight:700}
 @media(min-width:1100px){.mt-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible}.mt-col{max-width:none}.mt-d{min-height:80px}}
@@ -1149,7 +1149,7 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   const ws=mtSel,wd=[...Array(7)].map((_,i)=>add(ws,i));   /* 일정 탭 주간처럼: 고른 날부터 7일, 앞날·다음날로 하루씩 */
   const head=d=>`<h4 class="${dt(d).getDay()===0?'sun':''}">${lbl(d)}${d===TODAY?' 오늘':''}</h4>`;
   const coCols=wd.map((d,i)=>{const es=cOn(d);return `<div class="mt-col${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
-    ${es.length?es.map(e=>`<div class="mtc co ro"><b>${esc(e.t)}</b></div>`).join(''):'<div class="mt-none">일정 없음</div>'}</div>`}).join('');
+    ${(()=>{const wk=es.filter(e=>!isOff(e)),off=[...new Set(es.filter(isOff).flatMap(e=>e.w||[]))];return (wk.length?wk.map(e=>`<div class="mtc co ro"><b>${esc(e.t)}</b>${e.w&&e.w.length?`<span class="mt-ppl">${e.w.map(esc).join(' · ')}</span>`:''}</div>`).join(''):'<div class="mt-none">일정 없음</div>')+(off.length?`<div class="mt-off">휴무: ${off.map(esc).join(' · ')}</div>`:'')})()}</div>`}).join('');
   const mtCols=wd.map((d,i)=>{const es=mOn(d);return `<div class="mt-col mt-col-m${d===TODAY?' today':''}" data-mtcol="${d}">${head(d,i)}
     ${es.map(x=>`<button class="mtc" data-mti="${list.indexOf(x)}"><b>${esc(x.t)}</b>${x.w.length?`<div class="mt-row" title="근무자"><span class="mt-ic">👷</span>${chips(x.w)}</div>`:''}${mtTeam==='v'&&x.eng?`<div class="mt-row" title="엔지니어담당자"><span class="mt-ic"><svg class="ic-van" viewBox="0 0 32 20" aria-hidden="true"><path d="M2 15V6.5Q2 4 4.5 4H19l6 5.5h3.5q1.5 0 1.5 1.5V15z" fill="#1c7ed6"/><path d="M19.5 5.6l4.6 4.2h-4.6z" fill="#d0ebff"/><rect x="5" y="6.2" width="11" height="4.6" rx="1" fill="#d0ebff"/><circle cx="10.5" cy="7.6" r="1.4" fill="#f08c00"/><path d="M8.4 10.8q2.1-2.4 4.2 0z" fill="#f08c00"/><circle cx="8" cy="15.5" r="2.6" fill="#212529"/><circle cx="24" cy="15.5" r="2.6" fill="#212529"/><path d="M0 8h-0" /></svg></span><b class="mt-eng">${esc(x.eng)}</b></div>`:''}</button>`).join('')}
     <button class="mt-add" data-mtadd="${d}">＋ 정비 추가</button></div>`}).join('');

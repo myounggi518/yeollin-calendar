@@ -1172,7 +1172,7 @@ function renderMt(){const el=$('#mng-mt');if(!el)return;const k=mtKey(),rows=mtR
   ['#mt-wk-c','#mt-wk-m'].forEach(q=>{const wk=$(q);if(wk)wk.scrollLeft=0})}
 document.addEventListener('click',e=>{let b;
   if(b=e.target.closest('[data-mtt]')){mtTeam=b.dataset.mtt;renderMt();return}
-  if(e.target.closest('#kk-mt')){shareKakao('영상정비일정이 확정 되었습니다.\n팀원분들은 본인의 담당및 근무를 잘 확인해주세요');return}
+  if(e.target.closest('#kk-mt')){shareKakao('영상정비일정이 확정 되었습니다.\n팀원분들은 본인의 담당및 근무를 잘 확인해주세요\n\n일정 확인하기 👉 https://yeollin-calendar.onrender.com/app');return}
   if(b=e.target.closest('[data-mtdef]')){try{localStorage.setItem('yl-mtteam',b.dataset.mtdef)}catch(_){}toast('기본 팀으로 정했어요 · 다음부터 먼저 보여요');renderMt();return}
   if(b=e.target.closest('[data-mtday]')){mtSel=add(mtSel,+b.dataset.mtday);if(mtSel.slice(0,7)!==mtMon)mtMon=mtSel.slice(0,7);renderMt();return}
   if(b=e.target.closest('[data-mtm]')){const d=dt(mtMon+'-01');d.setMonth(d.getMonth()+ +b.dataset.mtm);mtMon=fmt(d).slice(0,7);mtSel=mtMon===TODAY.slice(0,7)?TODAY:mtMon+'-01';renderMt();return}
@@ -1214,7 +1214,7 @@ $('#mt-del').onclick=()=>delPage($('#mt-del'),'🗑 이 정비 지우기',mtCur,
   if(boss)showK();
   b.onclick=async()=>{const now=new Date();
     if(now.getHours()>=22||now.getHours()<7){if(!confirm('지금은 늦은 시간이에요. 그래도 단톡방에 보낼까요?'))return}
-    const text=lbl(add(TODAY,1))+'\n내일 근무가 확정되었습니다.\n직원분들은 현장 및 시간, 차량을 잘 확인해주세요.';
+    const text=lbl(add(TODAY,1))+'\n내일 근무가 확정되었습니다.\n직원분들은 현장 및 시간, 차량을 잘 확인해주세요.\n\n일정 확인하기 👉 https://yeollin-calendar.onrender.com/app';
     if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
     try{await navigator.clipboard.writeText(text);toast('메시지를 복사했어요 · 카톡 단톡방에 붙여넣기 해 주세요')}catch(_){prompt('아래 내용을 복사해 카톡에 붙여넣어 주세요',text)}};
 })();

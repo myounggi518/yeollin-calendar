@@ -309,8 +309,8 @@ fileCount = require('./file-count')({ notionRequest, key: NOTION_WRITE_KEY, sour
 if (NOTION_WRITE_KEY) setTimeout(() => gear.warm(), 3000);   // 불러오기 목록용 최근 반출 줄·장비 목록 미리 읽어 두기
 // 반출목록·달력 첫 화면: 일정 목록을 50초마다 미리 읽어 둠 → 1분 캐시가 비지 않아 누구도 노션 조회를 기다리지 않음
 if (NOTION_API_KEY) { const warmEv = () => getEvents(false).catch(() => {}); setTimeout(warmEv, 4000); setInterval(warmEv, 50 * 1000).unref(); }
-// 📸 사진보관함 붙이기(행사현장사진 → 사진보관함). PHOTO_BOX=all 이면 모든 일정, test(기본)면 테스트 표만, off면 끔
-const PHOTO_BOX = process.env.PHOTO_BOX || 'test';
+// 📸 사진보관함 붙이기(행사현장사진 → 사진보관함). PHOTO_BOX=all(기본)이면 모든 일정, test면 테스트 표만, off면 끔
+const PHOTO_BOX = process.env.PHOTO_BOX || 'all';
 const photoBox = require('./photo-box')({
   notionRequest, key: NOTION_WRITE_KEY,
   sources: PHOTO_BOX === 'all' ? [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID] : [TEST_DATA_SOURCE_ID],

@@ -705,6 +705,13 @@ async function handle(req, res) {
     }
   }
 
+  // 사진보관함 화면(embed) 블록 목록 — ?days=2 면 최근 2일에 생긴 것만. 노션 앱 예약 작업이 크기 키울 때 씀
+  if (req.method === 'GET' && url.pathname === '/api/photo-box/embeds') {
+    const days = Number(url.searchParams.get('days')) || 0;
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+    res.end(JSON.stringify({ ...photoBox.status(), items: photoBox.embedList(days) }));
+    return;
+  }
   if (req.method === 'GET' && url.pathname === '/api/guard/status') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(guard.status()));

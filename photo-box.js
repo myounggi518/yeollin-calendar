@@ -27,6 +27,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl, since = '2026-10-21', log = console }) {
   const done = new Set();   // 이번 서버 실행 중에 이미 맞춘 행사 id
+  const embeds = new Map(); // 행사 id → { id: 보관함 화면(embed) 블록 id, at: 처음 본 시각 } — 노션 앱에서 크기 키우기용
+  const BOX_RE = /\/app\/photos\?event=/;
+  const note = (eid, b, at) => { if (b && !embeds.has(eid)) embeds.set(eid, { id: b.id, at: at || b.created_time }); };
   let running = null;
 
   const boxUrl = (eventId) => `${baseUrl}/app/photos?event=${norm(eventId)}`;
@@ -75,6 +78,7 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
       let r;
       if (meet) { try { r = await notionRequest('POST', '/v1/pages', { ...body, position: { type: 'after_block', after_block: { id: meet.id } } }, key); } catch { r = null; } }
       if (!r) r = await notionRequest('POST', '/v1/pages', body, key);
+      try { note(eid, (await children(r.id, 10)).find((b) => b.type === 'embed'), new Date().toISOString()); } catch { /* 다음에 다시 */ }
       log.log(`사진보관함 만듦: ${plain(ev.properties[TITLE].title)}`);
       return true;
     }
@@ -89,10 +93,13 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
       await notionRequest('PATCH', `/v1/pages/${sub.id}`, { icon: { type: 'emoji', emoji: '📸' }, properties: { title: { title: rt(want) } } }, key);
       changed = true;
     }
-    const hasBox = inner.slice(0, 6).some((b) => b.type === 'embed' && /\/app\/photos\?event=/.test((b.embed && b.embed.url) || ''));
-    if (!hasBox) {
-      try { await notionRequest('PATCH', `/v1/blocks/${sub.id}/children`, { children: topBlocks(eid), position: { type: 'start' } }, key); }
-      catch { await notionRequest('PATCH', `/v1/blocks/${sub.id}/children`, { children: topBlocks(eid) }, key); }
+    const box = inner.slice(0, 6).find((b) => b.type === 'embed' && BOX_RE.test((b.embed && b.embed.url) || ''));
+    if (box) note(eid, box);
+    else {
+      let r;
+      try { r = await notionRequest('PATCH', `/v1/blocks/${sub.id}/children`, { children: topBlocks(eid), position: { type: 'start' } }, key); }
+      catch { r = await notionRequest('PATCH', `/v1/blocks/${sub.id}/children`, { children: topBlocks(eid) }, key); }
+      note(eid, ((r && r.results) || []).find((b) => b.type === 'embed'), new Date().toISOString());
       changed = true;
     }
     for (const b of inner) {
@@ -130,5 +137,10 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
     setTimeout(() => run(since).then((n) => { backfilled = true; log.log(`사진보관함: 처음 살피기 끝 (${n}개 바꿈)`); }).catch(() => {}), 40 * 1000).unref();
     setInterval(() => { if (backfilled) run(addDays(kstDate(), -3)).catch(() => {}); }, intervalMs).unref();
   }
-  return { start, run, ensure, status: () => ({ backfilled, done: done.size }) };
+  // 보관함 화면 블록 목록 (노션 공개 API로는 크기를 못 바꿔서, 노션에 로그인된 브라우저 예약 작업이 이 목록으로 크기를 키움)
+  const embedList = (days) => {
+    const since = days ? Date.now() - days * 864e5 : 0;
+    return [...embeds.entries()].filter(([, v]) => !since || Date.parse(v.at) >= since).map(([event, v]) => ({ event, embed: v.id, at: v.at }));
+  };
+  return { start, run, ensure, embedList, status: () => ({ backfilled, done: done.size, embeds: embeds.size }) };
 };

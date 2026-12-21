@@ -480,6 +480,20 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     if (!name) { try { name = decodeURIComponent(new URL(url).pathname.split('/').pop()); } catch { name = 'photo.jpg'; } }
     return { url, name };
   }
+  // 사진 지우기 — 누구나, 그 일정 사진 페이지 안 사진·영상만. 노션 휴지통으로(페이지 기록에서 되살릴 수 있음)
+  async function photoDelete(eventId, ids) {
+    const ev = await photoEvent(eventId);
+    const sub = await photoSub(ev, false); if (!sub) deny();
+    let n = 0;
+    for (const id of ids.slice(0, 100)) {
+      const b = await papi(ev.key, 'GET', `/v1/blocks/${dash(id)}`);
+      if (nid((b.parent || {}).page_id || '') !== sub || !['image', 'video'].includes(b.type)) continue;
+      await papi(ev.key, 'DELETE', `/v1/blocks/${dash(id)}`);
+      n++;
+    }
+    memo.clear();
+    return { ok: true, deleted: n };
+  }
   // 압축 없이 담는 zip을 흘려 보내기 (사진은 이미 압축돼 있음, 데이터 설명자 방식)
   async function streamZip(res, files, title) {
     res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="photos.zip"; filename*=UTF-8''${encodeURIComponent(title)}.zip`, 'Cache-Control': 'no-store' });
@@ -642,6 +656,14 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
           const data = await new Promise((ok, no) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > PHOTO_MAX) { no(new AppError('PHOTO_TOO_BIG')); req.destroy(); } else ch.push(c); }); req.on('end', () => ok(Buffer.concat(ch))); req.on('error', () => no(new AppError('BAD_REQUEST'))); });
           if (!data.length) return sendError(res, 'BAD_REQUEST');
           return sendJson(res, 200, await photoUpload(url.searchParams, data));
+        }
+        if (req.method === 'POST' && p === '/api/app/photos/delete') {
+          if (limited(`appdel:${ip}`, 30, 60 * 1000)) return sendError(res, 'TOO_MANY');
+          const body = await readJson(req, 16 * 1024);
+          const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).filter((x) => /^[0-9a-f-]{32,36}$/i.test(x));
+          if (!ids.length) return sendError(res, 'BAD_REQUEST');
+          console.log('사진보관함 삭제', nid(ev), ids.length, '장', String(body.by || '').slice(0, 20));
+          return sendJson(res, 200, await photoDelete(ev, ids));
         }
         if (req.method === 'GET' && p === '/api/app/photos/file') {
           if (limited(`appfile:${ip}`, 600, 60 * 1000)) return sendError(res, 'TOO_MANY');

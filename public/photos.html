@@ -50,6 +50,8 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
 .dock button{flex:1;min-height:50px;font-size:16px;font-weight:700;background:#1d1c1a;color:#fff}
 .dock button.ghost{background:#fff;color:#1d1c1a;border:1px solid #c9ced6}
 .dock button:disabled{opacity:.45}
+.dock button.del{flex:0 0 34%;background:#fff;color:#b42318;border:1px solid #f2c3bb}
+#vdel{background:rgba(220,60,40,.35)!important}
 #viewer{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column}
 #viewer[hidden]{display:none}
 #viewer .vtop{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff;font-size:13px}
@@ -91,10 +93,11 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
 
 <div class="dock" id="dock" hidden>
   <button id="saveAll">⬇️ 전체 저장</button>
+  <button class="del" id="delSel" hidden>🗑️ 삭제</button>
 </div>
 
 <div id="viewer" hidden>
-  <div class="vtop"><span id="vinfo"></span><button id="vsave">⬇️ 저장</button><button id="vclose">✕</button></div>
+  <div class="vtop"><span id="vinfo"></span><button id="vdel">🗑️</button><button id="vsave">⬇️ 저장</button><button id="vclose">✕</button></div>
   <div class="stage" id="stage"></div>
   <button class="nav" id="prev">‹</button><button class="nav" id="next">›</button>
 </div>
@@ -183,6 +186,8 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
     $('selbtn').textContent = selMode ? '선택 끝' : '선택';
     $('saveAll').textContent = selMode ? (sel.size ? `⬇️ ${sel.size}장 저장` : '저장할 사진을 눌러 고르세요') : `⬇️ 전체 저장 (${items.length}장)`;
     $('saveAll').disabled = selMode && !sel.size;
+    $('delSel').hidden = !selMode; $('delSel').disabled = !sel.size;
+    $('delSel').textContent = sel.size ? `🗑️ ${sel.size}장 삭제` : '🗑️ 삭제';
   }
   $('selbtn').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); drawGrid(); };
   $('saveAll').onclick = () => save(selMode ? items.filter((x) => sel.has(x.id)) : items);
@@ -200,6 +205,24 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   $('prev').onclick = () => cur > 0 && openViewer(cur - 1);
   $('next').onclick = () => cur < items.length - 1 && openViewer(cur + 1);
   $('vsave').onclick = () => save([items[cur]]);
+  $('vdel').onclick = async () => { const it = items[cur]; if (await del([it])) { $('vclose').onclick(); } };
+  $('delSel').onclick = async () => { const list = items.filter((x) => sel.has(x.id)); if (await del(list)) { sel.clear(); selMode = false; drawGrid(); } };
+  // ── 지우기 (누구나 · 노션 휴지통으로) ──
+  async function del(list) {
+    if (!list.length) return false;
+    if (!confirm(`이 사진 ${list.length}장을 지울까요?\n\n잘못 지웠을 때는 노션 「행사현장사진」 페이지 기록에서 되살릴 수 있어요.`)) return false;
+    status(`${list.length}장 지우는 중…`);
+    try {
+      const r = await fetch(api('delete'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: list.map((x) => x.id), by: who.value || '' }) });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d) throw new Error((d && d.error) || '지우지 못했어요');
+      const gone = new Set(list.map((x) => x.id));
+      items = items.filter((x) => !gone.has(x.id));
+      drawGrid(); status(`🗑️ ${d.deleted}장을 지웠어요.`);
+      setTimeout(() => load(true), 1500);
+      return true;
+    } catch (e) { status(e.message + ' — 잠시 후 다시 해 주세요.', true); return false; }
+  }
   let sx = null;
   $('stage').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
   $('stage').addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (dx > 50) $('prev').onclick(); else if (dx < -50) $('next').onclick(); });

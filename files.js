@@ -64,8 +64,8 @@ module.exports = function createFiles({ notionRequest, keys }) {
     const top = await children(p.id);
     const groups = [];
     const subs = top.filter((b) => b.type === 'child_page');
-    const pick = (prefix) => subs.find((b) => ((b.child_page && b.child_page.title) || '').startsWith(prefix));
-    for (const [prefix, label] of [['사전미팅', '📋 사전미팅및자료파일'], ['행사현장사진', '📷 행사현장사진']]) {
+    const pick = (prefix) => subs.find((b) => { const t = (b.child_page && b.child_page.title) || ''; return prefix === '행사현장사진' ? /^(?:📸\s*)?(?:사진보관함|행사\s?현장사진)/.test(t) : t.startsWith(prefix); });
+    for (const [prefix, label] of [['사전미팅', '📋 사전미팅및자료파일'], ['행사현장사진', '📸 사진보관함']]) {
       const s = pick(prefix);
       if (!s) continue;
       groups.push({ key: prefix, label, url: `https://www.notion.so/${norm(s.id)}`, items: await filesIn(await children(s.id)) });

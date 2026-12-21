@@ -4,7 +4,7 @@
  * - 오늘 이후에 끝나는 일정 페이지에서 제목이 「사전미팅」·「행사현장사진」으로 시작하는 하위 페이지를 찾습니다.
  * - 그 안의 사진·파일·PDF·영상·음성 블록 수를 세어 제목을 바꿉니다.
  *   사전미팅 → "사전미팅및자료파일 첨부 · 3개" (없으면 "사전미팅및자료파일 첨부")
- *   현장사진 → "행사현장사진 · 12장" (없으면 "행사현장사진")
+ *   현장사진 → "사진보관함 · 12장" (없으면 "사진보관함") — 예전 이름 「행사현장사진」도 찾아서 새 이름으로 바꿈
  * - 하위 페이지가 마지막으로 고쳐진 시각이 그대로면 다시 세지 않습니다(요청 수 절약).
  * - 같은 숫자를 행사의 「자료」 칸에도 적습니다 (예: "📂 자료 25 · 📷 사진 12"). 오늘·내일·주간일정 카드의 「자료표시」 공식이
  *   이 칸을 보여 주고, 날별 근무 줄은 상위 행사의 칸을 따라 보여 줍니다. 숫자가 바뀔 때만 적습니다.
@@ -17,7 +17,7 @@ const LOOKBACK_DAYS = 62;
 const FILE_TYPES = new Set(['image', 'file', 'pdf', 'video', 'audio']);
 const KINDS = [
   { prefix: '사전미팅', base: '사전미팅및자료파일 첨부', unit: '개' },
-  { prefix: '행사현장사진', base: '행사현장사진', unit: '장' },
+  { prefix: '행사현장사진', match: /^(?:📸\s*)?(?:사진보관함|행사\s?현장사진)/, base: '사진보관함', unit: '장' },
 ];
 
 const plain = (arr) => (arr || []).map((x) => x.plain_text).join('').trim();
@@ -79,7 +79,7 @@ module.exports = function createFileCount({ notionRequest, key, sources, gearCou
     for (const b of (await children(ev.id)).slice(0, 30)) {
       if (b.type !== 'child_page') continue;
       const t = (b.child_page && b.child_page.title) || '';
-      const kind = KINDS.find((k) => t.startsWith(k.prefix));
+      const kind = KINDS.find((k) => (k.match ? k.match.test(t) : t.startsWith(k.prefix)));
       if (kind) subs.push({ id: b.id, kind });
     }
     subsByEvent.set(ev.id, { edited: ev.last_edited_time, subs });

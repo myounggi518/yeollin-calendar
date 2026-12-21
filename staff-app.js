@@ -291,7 +291,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
 
   // ── 일정의 자료·사진 하위 페이지 ──
   const WORK_DS = nid('272d2f7f-5131-8205-b193-87613435dcf2');
-  const KIND = { doc: { re: /사전미팅|자료/, title: '사전미팅및자료파일 첨부' }, photo: { re: /현장사진|사진/, title: '행사현장사진' } };
+  const KIND = { doc: { re: /사전미팅|자료/, title: '사전미팅및자료파일 첨부' }, photo: { re: /현장사진|사진/, title: '사진보관함' } };
   async function subPage(eventId, kind, make) {
     const info = await pageInfo(eventId); if (info.ds !== WORK_DS) deny();
     // 장기행사의 날별 근무 줄이면 상위 행사로 (자료·사진은 행사 한 곳에 모음)
@@ -366,7 +366,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
   }
 
   // ── 📸 사진보관함 (/app/photos?event=) ──
-  // 사진은 지금처럼 일정의 「행사현장사진」 하위 페이지에 저장합니다. 보관함은 올리기·보기·한꺼번에 받기를 맡습니다.
+  // 사진은 일정의 「📸 사진보관함」 하위 페이지(예전 이름 「행사현장사진」)에 저장합니다. 보관함은 올리기·보기·한꺼번에 받기를 맡습니다.
   // 테스트 표(테스트페이지 아래 근무 DB 복사본)는 구조물 체크 키(NOTION_WRITE_KEY)로 읽고 씁니다.
   const TEST_DS = nid(process.env.TEST_DATA_SOURCE_ID || '41bd2f7f-5131-81fc-b5c9-000bfe200727');
   const WRITE_KEY = process.env.NOTION_WRITE_KEY || '';
@@ -388,10 +388,10 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     return all;
   }
   async function photoSub(ev, make) {
-    const hit = (await pchildren(ev.key, ev.eventId)).find((b) => b.type === 'child_page' && /현장사진/.test(b.child_page.title || ''));
+    const hit = (await pchildren(ev.key, ev.eventId)).find((b) => b.type === 'child_page' && /^(?:📸\s*)?(?:사진보관함|행사\s?현장사진)/.test(b.child_page.title || ''));
     if (hit) return nid(hit.id);
     if (!make) return null;
-    const r = await papi(ev.key, 'POST', '/v1/pages', { parent: { type: 'page_id', page_id: dash(ev.eventId) }, properties: { title: { title: rt('행사현장사진') } } });
+    const r = await papi(ev.key, 'POST', '/v1/pages', { parent: { type: 'page_id', page_id: dash(ev.eventId) }, icon: { type: 'emoji', emoji: '📸' }, properties: { title: { title: rt('사진보관함') } } });
     return nid(r.id);
   }
   const userNames = new Map();

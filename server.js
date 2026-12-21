@@ -309,6 +309,15 @@ fileCount = require('./file-count')({ notionRequest, key: NOTION_WRITE_KEY, sour
 if (NOTION_WRITE_KEY) setTimeout(() => gear.warm(), 3000);   // 불러오기 목록용 최근 반출 줄·장비 목록 미리 읽어 두기
 // 반출목록·달력 첫 화면: 일정 목록을 50초마다 미리 읽어 둠 → 1분 캐시가 비지 않아 누구도 노션 조회를 기다리지 않음
 if (NOTION_API_KEY) { const warmEv = () => getEvents(false).catch(() => {}); setTimeout(warmEv, 4000); setInterval(warmEv, 50 * 1000).unref(); }
+// 📸 사진보관함 붙이기(행사현장사진 → 사진보관함). PHOTO_BOX=all 이면 모든 일정, test(기본)면 테스트 표만, off면 끔
+const PHOTO_BOX = process.env.PHOTO_BOX || 'test';
+const photoBox = require('./photo-box')({
+  notionRequest, key: NOTION_WRITE_KEY,
+  sources: PHOTO_BOX === 'all' ? [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID] : [TEST_DATA_SOURCE_ID],
+  since: process.env.PHOTO_BOX_SINCE || '2026-10-21',
+  baseUrl: (process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || 'https://yeollin-calendar.onrender.com').replace(/\/$/, ''),
+});
+if (NOTION_WRITE_KEY && PHOTO_BOX !== 'off') photoBox.start(2 * 60 * 1000);
 if (NOTION_WRITE_KEY && process.env.FILE_COUNT !== 'off') fileCount.start(Number(process.env.FILE_COUNT_MS) || 2 * 60 * 1000);
 // 행사 자료 모아 보기 (날별 근무 줄에서도 상위 행사의 파일이 바로 보이게) — 읽기만 함
 const files = require('./files')({ notionRequest, keys: [NOTION_API_KEY, NOTION_WRITE_KEY] });

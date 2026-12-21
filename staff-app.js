@@ -414,7 +414,10 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     if (!sub) return out;
     out.page = pageUrl(sub);
     const fail = new Map();
-    for (const b of await pchildren(ev.key, sub)) {
+    // 안내 상자(콜아웃)·토글·단 안에 들어간 사진도 찾기 (3단계까지)
+    const NEST = new Set(['callout', 'toggle', 'column_list', 'column', 'quote', 'synced_block', 'bulleted_list_item', 'numbered_list_item', 'paragraph']);
+    const flat = async (id, depth) => { const out = []; for (const b of await pchildren(ev.key, id)) { out.push(b); if (b.has_children && depth < 3 && NEST.has(b.type)) out.push(...await flat(b.id, depth + 1)); } return out; };
+    for (const b of await flat(sub, 0)) {
       const v = b[b.type] || {};
       if (b.type === 'image' || b.type === 'video') {
         const url = v.type === 'file' ? v.file && v.file.url : v.type === 'external' ? v.external && v.external.url : null;
@@ -467,12 +470,22 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     memo.clear();
     return { ok: true, name };
   }
+  // 블록이 사진 페이지 안(바로 아래 또는 상자·토글 안 3단계까지)에 있는지
+  async function underSub(key, b, sub) {
+    let par = b.parent || {};
+    for (let i = 0; i < 4; i++) {
+      if (par.type === 'page_id') return nid(par.page_id) === sub;
+      if (par.type !== 'block_id') return false;
+      par = (await papi(key, 'GET', `/v1/blocks/${dash(par.block_id)}`)).parent || {};
+    }
+    return false;
+  }
   // 사진 한 장 받기(사진첩 저장·묶음 받기용) — 그 일정의 사진 페이지 안 사진만
   async function photoBlock(eventId, blockId) {
     const ev = await photoEvent(eventId);
     const sub = await photoSub(ev, false); if (!sub) deny();
     const b = await papi(ev.key, 'GET', `/v1/blocks/${dash(blockId)}`);
-    if (nid((b.parent || {}).page_id || '') !== sub || !['image', 'video'].includes(b.type)) deny();
+    if (!['image', 'video'].includes(b.type) || !(await underSub(ev.key, b, sub))) deny();
     const v = b[b.type] || {};
     const url = v.type === 'file' ? v.file && v.file.url : v.type === 'external' ? v.external && v.external.url : null;
     if (!url) deny();
@@ -487,7 +500,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     let n = 0;
     for (const id of ids.slice(0, 100)) {
       const b = await papi(ev.key, 'GET', `/v1/blocks/${dash(id)}`);
-      if (nid((b.parent || {}).page_id || '') !== sub || !['image', 'video'].includes(b.type)) continue;
+      if (!['image', 'video'].includes(b.type) || !(await underSub(ev.key, b, sub))) continue;
       await papi(ev.key, 'DELETE', `/v1/blocks/${dash(id)}`);
       n++;
     }

@@ -365,6 +365,144 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     return { ok: true, name, zipped: ext === 'zip' && !/\.zip$/i.test(String(q.get('name') || '')) };
   }
 
+  // ── 📸 사진보관함 (/app/photos?event=) ──
+  // 사진은 지금처럼 일정의 「행사현장사진」 하위 페이지에 저장합니다. 보관함은 올리기·보기·한꺼번에 받기를 맡습니다.
+  // 테스트 표(테스트페이지 아래 근무 DB 복사본)는 구조물 체크 키(NOTION_WRITE_KEY)로 읽고 씁니다.
+  const TEST_DS = nid(process.env.TEST_DATA_SOURCE_ID || '41bd2f7f-5131-81fc-b5c9-000bfe200727');
+  const WRITE_KEY = process.env.NOTION_WRITE_KEY || '';
+  const papi = (k, method, p2, body) => notionRequest(method, p2, body, k);
+  async function photoEvent(eventId) {        // → { key, eventId(상위 행사 기준), page }
+    let key = KEY, page;
+    try { page = await papi(KEY, 'GET', `/v1/pages/${dash(eventId)}`); } catch (e) { if (!WRITE_KEY) throw e; key = WRITE_KEY; page = await papi(key, 'GET', `/v1/pages/${dash(eventId)}`); }
+    let ds = nid((page.parent || {}).data_source_id || '');
+    if (ds === TEST_DS && key !== WRITE_KEY && WRITE_KEY) key = WRITE_KEY;
+    if (ds !== WORK_DS && ds !== TEST_DS) deny();
+    const rel = page.properties && page.properties['상위 행사'];
+    const parent = rel && rel.type === 'relation' && rel.relation && rel.relation[0] && rel.relation[0].id;
+    if (parent) { eventId = nid(parent); page = await papi(key, 'GET', `/v1/pages/${dash(eventId)}`); }
+    return { key, eventId: nid(eventId), page };
+  }
+  async function pchildren(key, id) {
+    const all = []; let cursor;
+    do { const r = await papi(key, 'GET', `/v1/blocks/${dash(id)}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`); all.push(...(r.results || [])); cursor = r.has_more ? r.next_cursor : null; } while (cursor && all.length < 2000);
+    return all;
+  }
+  async function photoSub(ev, make) {
+    const hit = (await pchildren(ev.key, ev.eventId)).find((b) => b.type === 'child_page' && /현장사진/.test(b.child_page.title || ''));
+    if (hit) return nid(hit.id);
+    if (!make) return null;
+    const r = await papi(ev.key, 'POST', '/v1/pages', { parent: { type: 'page_id', page_id: dash(ev.eventId) }, properties: { title: { title: rt('행사현장사진') } } });
+    return nid(r.id);
+  }
+  const userNames = new Map();
+  async function userName(key, id) {
+    if (!id) return '';
+    if (userNames.has(id)) return userNames.get(id);
+    let n = '';
+    try { const u = await papi(key, 'GET', `/v1/users/${id}`); n = u.type === 'bot' ? '' : (u.name || ''); } catch { n = ''; }
+    n = ({ '인기 조': '조인기', Mook_sound_89: '윤상묵' })[n] || n;
+    userNames.set(id, n); return n;
+  }
+  const kst = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+  async function photoList(eventId) {
+    const ev = await photoEvent(eventId);
+    const props = ev.page.properties || {};
+    const tp = Object.values(props).find((v) => v.type === 'title');
+    const dt = props['날짜'] && props['날짜'].date;
+    const out = { event: { id: ev.eventId, title: tp ? plain(tp.title) : '', start: dt ? dt.start : null, end: dt ? dt.end : null, url: pageUrl(ev.eventId) }, page: null, items: [], failed: [] };
+    const sub = await photoSub(ev, false);
+    if (!sub) return out;
+    out.page = pageUrl(sub);
+    const fail = new Map();
+    for (const b of await pchildren(ev.key, sub)) {
+      const v = b[b.type] || {};
+      if (b.type === 'image' || b.type === 'video') {
+        const url = v.type === 'file' ? v.file && v.file.url : v.type === 'external' ? v.external && v.external.url : null;
+        if (!url) continue;
+        let name = v.name || '';
+        if (!name) { try { name = decodeURIComponent(new URL(url).pathname.split('/').pop()); } catch { name = ''; } }
+        let by = plain(v.caption), at = '';
+        const m = by.match(/^(.+?) · (\d+\/\d+ \d+:\d+)$/);
+        if (m) { by = m[1]; at = m[2]; } else { by = await userName(ev.key, b.created_by && b.created_by.id); at = kst(b.created_time); }
+        out.items.push({ id: nid(b.id), t: b.type, url, name: name || '사진', by, at });
+      } else if (b.type === 'embed' && !(v.url)) {          // 폰 노션 앱에서 올리다 멈춘 빈 칸
+        const who = (b.created_by && b.created_by.id) || '';
+        const k = `${who}|${String(b.created_time).slice(0, 16)}`;
+        if (!fail.has(k)) fail.set(k, { who, at: kst(b.created_time), n: 0 });
+        fail.get(k).n++;
+      }
+    }
+    for (const f of fail.values()) out.failed.push({ by: (await userName(ev.key, f.who)) || '누군가', at: f.at, n: f.n });
+    return out;
+  }
+  const PHOTO_MAX = 50 * 1024 * 1024;
+  async function sendBig(key, name, data, type) {   // 20MB가 넘으면 여러 조각으로 나눠 올림
+    const base = process.env.NOTION_API_BASE || 'https://api.notion.com';
+    const PART = 10 * 1024 * 1024, multi = data.length > 20 * 1024 * 1024, parts = multi ? Math.ceil(data.length / PART) : 1;
+    const up = await papi(key, 'POST', '/v1/file_uploads', multi ? { mode: 'multi_part', number_of_parts: parts, filename: name, content_type: type } : { mode: 'single_part', filename: name, content_type: type });
+    for (let i = 0; i < parts; i++) {
+      const form = new FormData();
+      form.append('file', new Blob([multi ? data.subarray(i * PART, (i + 1) * PART) : data], { type }), name);
+      if (multi) form.append('part_number', String(i + 1));
+      let res;
+      try { res = await fetch(`${base}/v1/file_uploads/${up.id}/send`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Notion-Version': '2025-09-03' }, body: form, signal: AbortSignal.timeout(120000) }); } catch { throw new AppError('NOTION_NETWORK'); }
+      if (!res.ok) { console.error('사진 올리기 실패', res.status, await res.text().catch(() => '')); throw new AppError('APP_UPLOAD_FAIL'); }
+    }
+    if (multi) await papi(key, 'POST', `/v1/file_uploads/${up.id}/complete`, {});
+    return up.id;
+  }
+  async function photoUpload(q, data) {
+    let name = String(q.get('name') || 'photo.jpg').replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 120);
+    const ext = (name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
+    let type = String(q.get('type') || '') || MIME[ext] || '';
+    if (!/^(image|video)\//.test(type)) type = ({ mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/mp4', webm: 'video/webm' })[ext] || MIME[ext] || '';
+    if (!/^(image|video)\//.test(type) || !OK_EXT.has(ext)) throw new AppError('BAD_REQUEST');
+    const ev = await photoEvent(q.get('event'));
+    const sub = await photoSub(ev, true);
+    const id = await sendBig(ev.key, name, data, type);
+    const by = String(q.get('by') || '').slice(0, 20);
+    const bt = type.startsWith('video/') ? 'video' : 'image';
+    const cap = by ? [{ type: 'text', text: { content: `${by} · ${kstStamp()}` } }] : [];
+    await papi(ev.key, 'PATCH', `/v1/blocks/${dash(sub)}/children`, { children: [{ type: bt, [bt]: { type: 'file_upload', file_upload: { id }, caption: cap } }] });
+    memo.clear();
+    return { ok: true, name };
+  }
+  // 사진 한 장 받기(사진첩 저장·묶음 받기용) — 그 일정의 사진 페이지 안 사진만
+  async function photoBlock(eventId, blockId) {
+    const ev = await photoEvent(eventId);
+    const sub = await photoSub(ev, false); if (!sub) deny();
+    const b = await papi(ev.key, 'GET', `/v1/blocks/${dash(blockId)}`);
+    if (nid((b.parent || {}).page_id || '') !== sub || !['image', 'video'].includes(b.type)) deny();
+    const v = b[b.type] || {};
+    const url = v.type === 'file' ? v.file && v.file.url : v.type === 'external' ? v.external && v.external.url : null;
+    if (!url) deny();
+    let name = v.name || '';
+    if (!name) { try { name = decodeURIComponent(new URL(url).pathname.split('/').pop()); } catch { name = 'photo.jpg'; } }
+    return { url, name };
+  }
+  // 압축 없이 담는 zip을 흘려 보내기 (사진은 이미 압축돼 있음, 데이터 설명자 방식)
+  async function streamZip(res, files, title) {
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="photos.zip"; filename*=UTF-8''${encodeURIComponent(title)}.zip`, 'Cache-Control': 'no-store' });
+    const cen = []; let off = 0; const used = new Set();
+    for (const f of files) {
+      let r; try { r = await fetch(f.url, { signal: AbortSignal.timeout(120000) }); } catch { continue; }
+      if (!r.ok) continue;
+      const data = Buffer.from(await r.arrayBuffer());
+      let nm = f.name; for (let i = 2; used.has(nm); i++) nm = f.name.replace(/(\.[^.]*)?$/, (x) => `(${i})${x || ''}`);
+      used.add(nm);
+      const n = Buffer.from(nm, 'utf8'), crc = crc32(data);
+      const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0808, 6); lh.writeUInt16LE(n.length, 26);
+      const dd = Buffer.alloc(16); dd.writeUInt32LE(0x08074b50, 0); dd.writeUInt32LE(crc, 4); dd.writeUInt32LE(data.length, 8); dd.writeUInt32LE(data.length, 12);
+      res.write(Buffer.concat([lh, n])); res.write(data); res.write(dd);
+      const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0808, 8); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(n.length, 28); ch.writeUInt32LE(off, 42);
+      cen.push(Buffer.concat([ch, n]));
+      off += 30 + n.length + data.length + 16;
+    }
+    const cd = Buffer.concat(cen);
+    const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(cen.length, 8); end.writeUInt16LE(cen.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+    res.end(Buffer.concat([cd, end]));
+  }
+
   // ── 일정 페이지 본문 전체(앱 안에서 노션처럼 보여 주기) ──
   // 볼 수 있는 페이지: 근무 DB 일정, 또는 그 아래 하위 페이지(2단계까지)
   async function viewable(id) {
@@ -452,7 +590,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
   // ── 화면 파일 ──
   const PUB = path.join(__dirname, 'public');
   const read = (f) => { try { return fs.readFileSync(path.join(PUB, f)); } catch { return null; } };
-  const APP_HTML = read('app.html'), ICON = read('app-icon.png');
+  const APP_HTML = read('app.html'), ICON = read('app-icon.png'), PHOTOS_HTML = read('photos.html');
   const MANIFEST = JSON.stringify({ name: '열린기획', short_name: '열린기획', start_url: '/app', scope: '/app', display: 'standalone', background_color: '#f4f2ee', theme_color: '#1d1c1a', icons: [{ src: '/app/icon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] });
 
   return async function handle(req, res, url, ip) {
@@ -482,6 +620,51 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
         const { tool, input } = await readJson(req, 256 * 1024);
         return sendJson(res, 200, await run(tool, input));
       } catch (e) { return sendError(res, errOut(e).code); }
+    }
+    // ── 📸 사진보관함 ──
+    if (req.method === 'GET' && p === '/app/photos') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return res.end(PHOTOS_HTML || '사진보관함 파일이 없습니다');
+    }
+    if (p.startsWith('/api/app/photos/')) {
+      if (!KEY) return sendError(res, 'APP_NO_KEY');
+      const okTok = !PASSWORD || String(req.headers['x-app-token'] || url.searchParams.get('t') || '') === tokFor();
+      if (!okTok) return sendError(res, 'AUTH_REQUIRED');
+      const ev = url.searchParams.get('event') || '';
+      if (!/[0-9a-f]{32}/i.test(ev.replace(/-/g, ''))) return sendError(res, 'BAD_REQUEST');
+      try {
+        if (req.method === 'GET' && p === '/api/app/photos/list') {
+          if (limited(`app:${ip}`, 240, 60 * 1000)) return sendError(res, 'TOO_MANY');
+          return sendJson(res, 200, await photoList(ev));
+        }
+        if (req.method === 'POST' && p === '/api/app/photos/upload') {
+          if (limited(`appup:${ip}`, 120, 60 * 1000)) return sendError(res, 'TOO_MANY');
+          const data = await new Promise((ok, no) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > PHOTO_MAX) { no(new AppError('PHOTO_TOO_BIG')); req.destroy(); } else ch.push(c); }); req.on('end', () => ok(Buffer.concat(ch))); req.on('error', () => no(new AppError('BAD_REQUEST'))); });
+          if (!data.length) return sendError(res, 'BAD_REQUEST');
+          return sendJson(res, 200, await photoUpload(url.searchParams, data));
+        }
+        if (req.method === 'GET' && p === '/api/app/photos/file') {
+          if (limited(`appfile:${ip}`, 600, 60 * 1000)) return sendError(res, 'TOO_MANY');
+          const f = await photoBlock(ev, url.searchParams.get('b') || '');
+          const r = await fetch(f.url, { signal: AbortSignal.timeout(120000) });
+          if (!r.ok) return sendError(res, 'NOTION_ERROR');
+          const head = { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Cache-Control': 'private, max-age=600' };
+          if (r.headers.get('content-length')) head['Content-Length'] = r.headers.get('content-length');
+          if (url.searchParams.get('dl') === '1') head['Content-Disposition'] = `attachment; filename="photo${(f.name.match(/\.[a-z0-9]+$/i) || [''])[0]}"; filename*=UTF-8''${encodeURIComponent(f.name)}`;
+          res.writeHead(200, head);
+          return res.end(Buffer.from(await r.arrayBuffer()));
+        }
+        if (req.method === 'GET' && p === '/api/app/photos/zip') {
+          if (limited(`appzip:${ip}`, 6, 60 * 1000)) return sendError(res, 'TOO_MANY');
+          const d = await photoList(ev);
+          const pick = new Set((url.searchParams.get('ids') || '').split(',').filter(Boolean));
+          const list = d.items.filter((x) => !pick.size || pick.has(x.id));
+          if (!list.length) return sendError(res, 'NOT_FOUND');
+          const title = `${(d.event.start || '').slice(5).replace('-', '')} ${d.event.title} 사진`.trim().replace(/[\\/:*?"<>|]/g, '_').slice(0, 60);
+          return await streamZip(res, list, title);
+        }
+      } catch (e) { if (res.headersSent) { res.destroy(); return; } return sendError(res, errOut(e).code); }
+      return sendError(res, 'NOT_FOUND');
     }
     // 사진·자료 올리기 (파일 하나씩, 20MB까지)
     if (req.method === 'POST' && p === '/api/app/upload') {

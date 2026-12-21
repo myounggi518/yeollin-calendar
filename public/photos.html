@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="format-detection" content="telephone=no">
+<title>📸 사진보관함</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#15243b;background:#f4f7fb;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:auto}
+h1{font-size:18px;margin:2px 0 2px;overflow-wrap:anywhere}
+.sub{font-size:13px;color:#5e6a7e;margin:0 0 10px}
+.sub a{color:#225bc8;text-decoration:none;font-weight:600}
+button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
+.up{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;background:#225bc8;color:#fff;font-size:17px;font-weight:700}
+.who{display:flex;align-items:center;gap:8px;margin:10px 0 12px;font-size:14px;color:#3d4a5e}
+.who select{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid #c9d6ee;background:#fff;color:#15243b;min-height:40px}
+.card{background:#fff;border:1px solid #dbe1e9;border-radius:14px;padding:12px;margin:0 0 12px}
+.warn{background:#fff4f2;border-color:#f2c3bb;color:#8a2216;font-size:14px;line-height:1.5}
+.warn b{display:block;font-size:15px;margin-bottom:2px}
+#queue .row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 0;border-top:1px solid #eef1f5;font-size:13px}
+#queue .row:first-of-type{border-top:0}
+#queue .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#queue .st{color:#5e6a7e;white-space:nowrap}
+#queue .st.ok{color:#127a3a;font-weight:700}#queue .st.no{color:#b42318;font-weight:700}
+.bar{grid-column:1/3;height:6px;background:#e8edf4;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#225bc8;transition:width .2s}
+.qhead{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;margin-bottom:4px}
+.qhead small{font-weight:600;color:#b42318}
+.retry{background:#fff;border:1px solid #f2c3bb;color:#b42318;padding:8px 12px;font-weight:700;font-size:14px;margin-top:8px}
+.gtop{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+.gtop h2{font-size:16px;margin:0;flex:1}
+.gtop button{background:#fff;border:1px solid #c9d6ee;color:#225bc8;padding:8px 12px;font-size:14px;font-weight:700;min-height:40px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+@media (min-width:560px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.cell{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#e8edf4;padding:0}
+.cell img,.cell video{width:100%;height:100%;object-fit:cover;display:block}
+.cell .vd{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:6px;padding:2px 5px}
+.cell .ck{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);display:none;color:#fff;font-size:15px;line-height:22px;text-align:center}
+.sel .cell .ck{display:block}
+.cell.on .ck{background:#225bc8}
+.cell.on img{opacity:.75}
+.empty{font-size:14px;color:#8a95a5;margin:10px 0;text-align:center}
+#status{font-size:13px;color:#5e6a7e;min-height:16px;margin:6px 0}
+#status.err{color:#b42318;font-weight:700}
+.dock{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #dbe1e9;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:5}
+.dock button{flex:1;min-height:50px;font-size:16px;font-weight:700;background:#1d1c1a;color:#fff}
+.dock button.ghost{background:#fff;color:#1d1c1a;border:1px solid #c9ced6}
+.dock button:disabled{opacity:.45}
+#viewer{position:fixed;inset:0;background:#000;z-index:10;display:flex;flex-direction:column}
+#viewer[hidden]{display:none}
+#viewer .vtop{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff;font-size:13px}
+#viewer .vtop span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#viewer .vtop button{background:rgba(255,255,255,.15);color:#fff;padding:8px 12px;font-size:14px;font-weight:700}
+#viewer .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+#viewer .stage img,#viewer .stage video{max-width:100%;max-height:100%;object-fit:contain}
+#viewer .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);color:#fff;width:44px;height:64px;font-size:26px}
+#prev{left:6px}#next{right:6px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end}
+#sheet[hidden]{display:none}
+#sheet .in{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-width:760px;margin:auto}
+#sheet h3{margin:0 0 6px;font-size:17px}
+#sheet p{margin:0 0 12px;font-size:14px;color:#3d4a5e;line-height:1.5}
+#sheet .pbar{height:8px;background:#e8edf4;border-radius:5px;overflow:hidden;margin:0 0 14px}
+#sheet .pbar i{display:block;height:100%;width:0;background:#127a3a;transition:width .2s}
+#sheet button{width:100%;min-height:52px;font-size:16px;font-weight:700;margin-top:8px;background:#127a3a;color:#fff}
+#sheet button.ghost{background:#fff;color:#1d1c1a;border:1px solid #c9ced6}
+#sheet button[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">📸 사진보관함</h1>
+  <p class="sub" id="sub">불러오는 중…</p>
+
+  <button class="up" id="pick">📤 사진·영상 올리기</button>
+  <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+  <div class="who">올리는 사람 <select id="who"></select></div>
+
+  <div id="warn"></div>
+  <div class="card" id="queue" hidden></div>
+
+  <div class="gtop"><h2 id="gcount">사진</h2><button id="selbtn" hidden>선택</button></div>
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>아직 올린 사진이 없어요.<br>위의 「사진·영상 올리기」를 눌러 주세요.</p>
+  <div id="status"></div>
+</main>
+
+<div class="dock" id="dock" hidden>
+  <button id="saveAll">⬇️ 전체 저장</button>
+</div>
+
+<div id="viewer" hidden>
+  <div class="vtop"><span id="vinfo"></span><button id="vsave">⬇️ 저장</button><button id="vclose">✕</button></div>
+  <div class="stage" id="stage"></div>
+  <button class="nav" id="prev">‹</button><button class="nav" id="next">›</button>
+</div>
+
+<div id="sheet" hidden><div class="in">
+  <h3 id="shT"></h3><p id="shP"></p>
+  <div class="pbar" id="shBar"><i></i></div>
+  <button id="shGo" hidden></button>
+  <button class="ghost" id="shX">닫기</button>
+</div></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const q = new URLSearchParams(location.search);
+  const EVENT = (q.get('event') || '').replace(/-/g, '');
+  const STAFF = ['정성훈', '양정모', '이득영', '안준용', '정명기', '조인기', '정덕수', '윤상묵', '김상연', '김광헌', '이영범', '김영인'];
+  const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
+  const tok = () => ls.get('yl-app-token') || '';
+  const api = (path) => `/api/app/photos/${path}${path.includes('?') ? '&' : '?'}event=${EVENT}${tok() ? '&t=' + encodeURIComponent(tok()) : ''}`;
+  const md = (s) => { if (!s) return ''; const [, m, d] = s.slice(0, 10).split('-'); return `${+m}/${+d}`; };
+  const ua = navigator.userAgent;
+  const IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ANDROID = /Android/.test(ua);
+  const status = (m, err) => { $('status').textContent = m || ''; $('status').className = err ? 'err' : ''; };
+
+  // ── 올리는 사람 ──
+  const who = $('who');
+  const saved = ls.get('yl-name') || '';
+  who.append(el('option', null, '이름 고르기'));
+  who.options[0].value = '';
+  for (const n of STAFF) { const o = el('option', null, n); o.value = n; who.append(o); }
+  if (STAFF.includes(saved)) who.value = saved;
+  who.onchange = () => ls.set('yl-name', who.value);
+
+  // ── 목록 ──
+  let items = [], selMode = false, sel = new Set(), cur = -1;
+  async function load(quiet) {
+    if (!EVENT) { status('일정 주소가 잘못됐어요. 노션 일정 페이지의 「사진보관함」 버튼으로 열어 주세요.', true); $('sub').textContent = ''; return; }
+    if (!quiet) status('불러오는 중…');
+    try {
+      const r = await fetch(api('list'), { cache: 'no-store' });
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d) throw new Error((d && d.error) || '불러오기 실패');
+      const ev = d.event;
+      $('title').textContent = `📸 ${ev.title || '사진보관함'}`;
+      document.title = `📸 ${ev.title} 사진`;
+      $('sub').textContent = '';
+      $('sub').append(document.createTextNode(`${md(ev.start)}${ev.end && ev.end !== ev.start ? '~' + md(ev.end) : ''} · 사진보관함 `));
+      const a = el('a', null, '노션 일정 열기 ›'); a.href = ev.url; a.target = '_blank'; a.rel = 'noopener'; $('sub').append(a);
+      items = d.items || [];
+      drawWarn(d.failed || []);
+      drawGrid();
+      status('');
+    } catch (e) { status(e.message + ' — 잠시 후 다시 열어 주세요.', true); }
+  }
+  function drawWarn(failed) {
+    const box = $('warn'); box.textContent = '';
+    for (const f of failed) {
+      const c = el('div', 'card warn');
+      c.append(el('b', null, `⚠️ 올라가지 않은 사진 ${f.n}장`), document.createTextNode(`${f.by} · ${f.at}에 폰 노션 앱으로 올리다 멈췄어요. 원본 사진을 위의 「사진·영상 올리기」로 다시 올려 주세요.`));
+      box.append(c);
+    }
+  }
+  function drawGrid() {
+    const g = $('grid'); g.textContent = '';
+    g.classList.toggle('sel', selMode);
+    $('gcount').textContent = items.length ? `사진 ${items.length}장` : '사진';
+    $('empty').hidden = !!items.length;
+    $('selbtn').hidden = !items.length;
+    $('dock').hidden = !items.length;
+    items.forEach((it, i) => {
+      const b = el('button', 'cell' + (sel.has(it.id) ? ' on' : ''));
+      b.setAttribute('aria-label', `${it.name} · ${it.by} ${it.at}`);
+      if (it.t === 'video') { const v = el('video'); v.src = it.url + '#t=0.1'; v.muted = true; v.preload = 'metadata'; v.playsInline = true; b.append(v, el('span', 'vd', '▶ 영상')); }
+      else { const im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = it.url; b.append(im); }
+      b.append(el('span', 'ck', '✓'));
+      b.onclick = () => { if (selMode) { sel.has(it.id) ? sel.delete(it.id) : sel.add(it.id); b.classList.toggle('on'); drawDock(); } else openViewer(i); };
+      g.append(b);
+    });
+    drawDock();
+  }
+  function drawDock() {
+    $('selbtn').textContent = selMode ? '선택 끝' : '선택';
+    $('saveAll').textContent = selMode ? (sel.size ? `⬇️ ${sel.size}장 저장` : '저장할 사진을 눌러 고르세요') : `⬇️ 전체 저장 (${items.length}장)`;
+    $('saveAll').disabled = selMode && !sel.size;
+  }
+  $('selbtn').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); drawGrid(); };
+  $('saveAll').onclick = () => save(selMode ? items.filter((x) => sel.has(x.id)) : items);
+
+  // ── 크게 보기 ──
+  function openViewer(i) {
+    cur = i; const it = items[i]; const st = $('stage'); st.textContent = '';
+    if (it.t === 'video') { const v = el('video'); v.src = it.url; v.controls = true; v.playsInline = true; st.append(v); }
+    else { const im = el('img'); im.src = it.url; im.alt = it.name; st.append(im); }
+    $('vinfo').textContent = `${i + 1}/${items.length} · ${it.by || ''} ${it.at || ''}`;
+    $('viewer').hidden = false;
+    $('prev').hidden = i === 0; $('next').hidden = i === items.length - 1;
+  }
+  $('vclose').onclick = () => { $('viewer').hidden = true; $('stage').textContent = ''; };
+  $('prev').onclick = () => cur > 0 && openViewer(cur - 1);
+  $('next').onclick = () => cur < items.length - 1 && openViewer(cur + 1);
+  $('vsave').onclick = () => save([items[cur]]);
+  let sx = null;
+  $('stage').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+  $('stage').addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (dx > 50) $('prev').onclick(); else if (dx < -50) $('next').onclick(); });
+
+  // ── 저장(다운로드) ──
+  const sheet = { open(t, p) { $('shT').textContent = t; $('shP').textContent = p; $('shBar').firstChild.style.width = '0'; $('shGo').hidden = true; $('sheet').hidden = false; },
+    bar(x) { $('shBar').firstChild.style.width = Math.round(x * 100) + '%'; }, text(p) { $('shP').textContent = p; }, close() { $('sheet').hidden = true; } };
+  $('shX').onclick = () => { stopSave = true; sheet.close(); };
+  let stopSave = false;
+  const fileUrl = (it, dl) => api(`file?b=${it.id}${dl ? '&dl=1' : ''}`);
+  async function save(list) {
+    if (!list.length) return;
+    stopSave = false;
+    if (IOS && navigator.canShare) return saveShare(list);
+    if (ANDROID) return saveEach(list);
+    if (list.length === 1) return saveEach(list);
+    // 컴퓨터: 묶음 파일 하나
+    sheet.open('⬇️ 묶음 파일로 받기', `사진 ${list.length}장을 압축 파일(zip) 하나로 받아요. 사진이 많으면 받기 시작까지 조금 걸려요.`);
+    sheet.bar(1);
+    const ids = list.length === items.length ? '' : '&ids=' + list.map((x) => x.id).join(',');
+    location.href = api('zip?x=1' + ids);
+    setTimeout(() => sheet.close(), 2500);
+  }
+  // 아이폰: 사진을 미리 받아 둔 뒤 「공유 → 이미지 n개 저장」으로 사진첩에 한 번에
+  async function saveShare(list) {
+    const CH = 20;
+    const groups = []; for (let i = 0; i < list.length; i += CH) groups.push(list.slice(i, i + CH));
+    for (let g = 0; g < groups.length; g++) {
+      const part = groups.length > 1 ? ` (${g + 1}/${groups.length}번째 묶음)` : '';
+      sheet.open('📲 사진첩에 저장' + part, `사진을 준비하는 중이에요… 0/${groups[g].length}`);
+      const files = [];
+      for (let i = 0; i < groups[g].length; i++) {
+        if (stopSave) return;
+        const it = groups[g][i];
+        try {
+          const r = await fetch(fileUrl(it));
+          if (!r.ok) throw 0;
+          const b = await r.blob();
+          files.push(new File([b], it.name, { type: b.type || (it.t === 'video' ? 'video/mp4' : 'image/jpeg') }));
+        } catch (_) { /* 한 장 실패는 건너뜀 */ }
+        sheet.bar((i + 1) / groups[g].length); sheet.text(`사진을 준비하는 중이에요… ${i + 1}/${groups[g].length}`);
+      }
+      if (!files.length) { sheet.text('사진을 받지 못했어요. 잠시 후 다시 해 주세요.'); return; }
+      if (!navigator.canShare({ files })) { sheet.close(); return saveEach(groups[g]); }
+      sheet.text(`${files.length}장 준비 끝! 아래 버튼을 누른 뒤, 나오는 창에서 「이미지 ${files.length}개 저장」을 눌러 주세요.`);
+      const go = $('shGo'); go.hidden = false; go.textContent = `📲 사진첩에 저장 (${files.length}장)`;
+      const done = await new Promise((ok) => { go.onclick = async () => { try { await navigator.share({ files }); ok(true); } catch (e) { ok(e && e.name === 'AbortError' ? 'cancel' : false); } }; $('shX').onclick = () => { stopSave = true; ok('cancel'); }; });
+      $('shX').onclick = () => { stopSave = true; sheet.close(); };
+      go.hidden = true;
+      if (done === 'cancel') { sheet.close(); return; }
+      if (!done) { sheet.text('공유 창을 열지 못했어요. 한 장씩 받기로 바꿀게요.'); return saveEach(groups[g]); }
+    }
+    sheet.open('✅ 저장 끝', `사진 ${list.length}장을 사진첩에 저장했어요.`); sheet.bar(1);
+  }
+  // 안드로이드·한 장: 차례로 내려받기 (안드로이드는 갤러리 「Download」 앨범에 들어감)
+  async function saveEach(list) {
+    sheet.open('⬇️ 사진 받기', `0/${list.length}장 받는 중… ${ANDROID && list.length > 1 ? '「여러 파일 다운로드 허용」을 물으면 허용을 눌러 주세요.' : ''}`);
+    for (let i = 0; i < list.length; i++) {
+      if (stopSave) return;
+      const a = el('a'); a.href = fileUrl(list[i], true); a.download = list[i].name; a.rel = 'noopener';
+      document.body.append(a); a.click(); a.remove();
+      sheet.bar((i + 1) / list.length); sheet.text(`${i + 1}/${list.length}장 받는 중…`);
+      await new Promise((ok) => setTimeout(ok, 900));
+    }
+    sheet.text(`${list.length}장 받기를 시작했어요. ${ANDROID ? '갤러리의 「Download(다운로드)」 앨범에서 볼 수 있어요.' : ''}`);
+  }
+
+  // ── 올리기 ──
+  const queue = []; let running = 0, wake = null;
+  $('pick').onclick = () => {
+    if (!who.value) { alert('먼저 「올리는 사람」에서 이름을 골라 주세요.'); who.focus(); return; }
+    $('file').click();
+  };
+  $('file').onchange = () => {
+    const fs = Array.from($('file').files || []); $('file').value = '';
+    if (!fs.length) return;
+    for (const f of fs) queue.push({ f, st: 'wait', pct: 0, tries: 0, row: null });
+    drawQueue(); keepAwake(); pump();
+  };
+  function drawQueue() {
+    const box = $('queue'); box.hidden = !queue.length; box.textContent = '';
+    if (!queue.length) return;
+    const done = queue.filter((x) => x.st === 'ok').length, bad = queue.filter((x) => x.st === 'no').length;
+    const all = done === queue.length;
+    const h = el('div', 'qhead', all ? `✅ ${queue.length}장 모두 올라갔어요` : `📤 올리는 중 ${done}/${queue.length}장 · 화면을 닫지 마세요`);
+    if (bad) h.append(el('small', null, `실패 ${bad}장`));
+    box.append(h);
+    for (const x of queue) {
+      const r = el('div', 'row');
+      const s = x.st === 'ok' ? ['완료', 'st ok'] : x.st === 'no' ? [x.err || '실패', 'st no'] : x.st === 'up' ? [`${x.pct}%${x.tries ? ' · 다시 시도 ' + x.tries : ''}`, 'st'] : ['기다리는 중', 'st'];
+      r.append(el('span', 'nm', x.f.name), el('span', s[1], s[0]));
+      const bar = el('div', 'bar'); const i = el('i'); i.style.width = (x.st === 'ok' ? 100 : x.pct) + '%'; if (x.st === 'no') i.style.background = '#b42318'; bar.append(i); r.append(bar);
+      box.append(r);
+    }
+    if (bad && !running) { const b = el('button', 'retry', `↻ 실패한 ${bad}장 다시 올리기`); b.onclick = () => { queue.forEach((x) => { if (x.st === 'no') { x.st = 'wait'; x.tries = 0; x.pct = 0; } }); drawQueue(); keepAwake(); pump(); }; box.append(b); }
+  }
+  function pump() {
+    while (running < 2) {
+      const x = queue.find((y) => y.st === 'wait'); if (!x) break;
+      running++; send(x).finally(() => { running--; drawQueue(); if (queue.some((y) => y.st === 'wait')) pump(); else if (!running) finish(); });
+    }
+  }
+  function finish() {
+    if (wake) { wake.release().catch(() => {}); wake = null; }
+    if (queue.every((x) => x.st === 'ok')) setTimeout(() => { if (queue.every((x) => x.st === 'ok') && !running) { queue.length = 0; drawQueue(); } }, 6000);
+    load(true);
+  }
+  async function send(x) {
+    if (x.f.size > 50 * 1024 * 1024) { x.st = 'no'; x.err = '50MB 넘음'; return; }
+    for (;;) {
+      x.st = 'up'; x.pct = 0; drawQueue();
+      const res = await new Promise((ok) => {
+        const r = new XMLHttpRequest();
+        const qs = `upload?name=${encodeURIComponent(x.f.name || 'photo.jpg')}&type=${encodeURIComponent(x.f.type || '')}&by=${encodeURIComponent(who.value)}`;
+        r.open('POST', api(qs));
+        r.timeout = 180000;
+        r.upload.onprogress = (e) => { if (e.lengthComputable) { x.pct = Math.min(99, Math.round(e.loaded / e.total * 100)); const now = Date.now(); if (!x.t || now - x.t > 300) { x.t = now; drawQueue(); } } };
+        r.onload = () => { let j = null; try { j = JSON.parse(r.responseText); } catch (_) {} ok({ ok: r.status === 200, code: j && j.code, err: j && j.error, status: r.status }); };
+        r.onerror = () => ok({ ok: false, net: true }); r.ontimeout = () => ok({ ok: false, net: true });
+        r.send(x.f);
+      });
+      if (res.ok) { x.st = 'ok'; x.pct = 100; return; }
+      const fatal = ['PHOTO_TOO_BIG', 'BAD_REQUEST', 'APP_FORBIDDEN', 'AUTH_REQUIRED'].includes(res.code);
+      if (fatal || x.tries >= 3) { x.st = 'no'; x.err = res.code === 'BAD_REQUEST' ? '사진·영상만 가능' : res.code === 'PHOTO_TOO_BIG' ? '50MB 넘음' : '실패'; return; }
+      x.tries++; drawQueue();
+      await new Promise((ok) => setTimeout(ok, [2000, 5000, 10000][x.tries - 1] || 10000));
+    }
+  }
+  async function keepAwake() { try { if (!wake && navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (_) {} }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (running || queue.some((x) => x.st === 'wait'))) keepAwake(); });
+  window.addEventListener('beforeunload', (e) => { if (running || queue.some((x) => x.st === 'wait' || x.st === 'up')) { e.preventDefault(); e.returnValue = ''; } });
+
+  load();
+})();
+</script>
+</body>
+</html>

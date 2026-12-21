@@ -6,6 +6,7 @@
  * - 예전 회색 안내 상자("현장 사진을 이 페이지에 올려주세요")는 지웁니다. 상자 안에 사진이 들어 있으면 지우지 않고 글만 바꿉니다.
  * - 없는 일정에는 새로 만듭니다. 날별 근무 줄·휴무·검사 일정은 건드리지 않습니다(사진은 상위 행사 한 곳).
  * - 처음 켜질 때 PHOTO_BOX_SINCE(기본 2026-10-21) 이후 일정을 한 번 모두 살피고, 그 뒤로는 2분마다 최근·앞으로 일정을 살핍니다.
+ * 처음 살필 때 사진 수도 세어 제목에 「사진보관함 · n장」으로 붙입니다(지난 일정 포함). 오늘 이후 일정은 file-count.js가 계속 맞춥니다.
  * 끄려면 PHOTO_BOX=off
  */
 const TITLE = '일정명 / Tasks', DATE = '날짜', KIND = '구분', PARENT = '상위 행사';
@@ -20,6 +21,8 @@ const kstDate = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().sli
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const norm = (s) => String(s || '').replace(/-/g, '').toLowerCase();
 const rt = (s, url) => [{ type: 'text', text: url ? { content: s, link: { url } } : { content: s } }];
+const FILE_TYPES = new Set(['image', 'file', 'pdf', 'video', 'audio']);
+const NEST = new Set(['callout', 'toggle', 'column_list', 'column', 'quote', 'synced_block', 'bulleted_list_item', 'numbered_list_item', 'paragraph']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl, since = '2026-10-21', log = console }) {
@@ -76,12 +79,16 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
       return true;
     }
     const title = (sub.child_page && sub.child_page.title) || '';
-    if (!/^사진보관함/.test(title)) {
-      const n = (title.match(/·\s*(\d+)\s*장/) || [])[1];
-      await notionRequest('PATCH', `/v1/pages/${sub.id}`, { icon: { type: 'emoji', emoji: '📸' }, properties: { title: { title: rt(n ? `${BOX} · ${n}장` : BOX) } } }, key);
+    const inner = await children(sub.id, 300);
+    // 사진 수를 세어 제목에 붙임 (지난 일정 포함, 처음 살필 때 한 번)
+    let n = 0;
+    const count = async (list, depth) => { for (const b of list) { if (FILE_TYPES.has(b.type)) n++; else if (b.has_children && NEST.has(b.type) && depth < 2) await count(await children(b.id, 300), depth + 1); } };
+    await count(inner, 0);
+    const want = n > 0 ? `${BOX} · ${n}장` : BOX;
+    if (title !== want) {
+      await notionRequest('PATCH', `/v1/pages/${sub.id}`, { icon: { type: 'emoji', emoji: '📸' }, properties: { title: { title: rt(want) } } }, key);
       changed = true;
     }
-    const inner = await children(sub.id, 100);
     const hasBox = inner.slice(0, 6).some((b) => b.type === 'embed' && /\/app\/photos\?event=/.test((b.embed && b.embed.url) || ''));
     if (!hasBox) {
       try { await notionRequest('PATCH', `/v1/blocks/${sub.id}/children`, { children: topBlocks(eid), position: { type: 'start' } }, key); }

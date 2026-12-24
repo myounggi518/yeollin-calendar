@@ -136,7 +136,7 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   who.onchange = () => ls.set('yl-name', who.value);
 
   // ── 목록 ──
-  let items = [], selMode = false, sel = new Set(), cur = -1;
+  let items = [], selMode = false, sel = new Set(), cur = -1, autoSaved = false;
   async function load(quiet) {
     if (!EVENT) { status('일정 주소가 잘못됐어요. 노션 일정 페이지의 「사진보관함」 버튼으로 열어 주세요.', true); $('sub').textContent = ''; return; }
     if (!quiet) status('불러오는 중…');
@@ -154,6 +154,14 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
       drawWarn(d.failed || []);
       drawGrid();
       status('');
+      // 노션 안에서 「저장」을 눌러 열린 화면이면 바로 저장 준비
+      const want = q.get('save');
+      if (want && !IN_FRAME && !autoSaved) {
+        autoSaved = true;
+        const ids = want === 'all' ? null : new Set(want.split(','));
+        const list = ids ? items.filter((x) => ids.has(x.id)) : items;
+        if (list.length) save(list);
+      }
     } catch (e) { status(e.message + ' — 잠시 후 다시 열어 주세요.', true); }
   }
   function drawWarn(failed) {
@@ -233,9 +241,19 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   $('shX').onclick = () => { stopSave = true; sheet.close(); };
   let stopSave = false;
   const fileUrl = (it, dl) => api(`file?b=${it.id}${dl ? '&dl=1' : ''}`);
+  // 노션 안(임베드)에서는 사진첩 저장·다운로드가 막혀 있어서, 브라우저 화면으로 열어 거기서 저장
+  const IN_FRAME = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
   async function save(list) {
     if (!list.length) return;
     stopSave = false;
+    if (IN_FRAME && (IOS || ANDROID)) {
+      const u = new URL(location.href);
+      u.searchParams.set('save', list.length === items.length ? 'all' : list.map((x) => x.id).join(','));
+      const w = window.open(u.toString(), '_blank');
+      sheet.open('📲 브라우저에서 저장', w ? '새 화면이 열렸어요. 열린 화면에서 「📲 사진첩에 저장」을 눌러 주세요.' : '노션 안에서는 저장이 안 돼요. 위의 「📸 사진보관함 크게 열기」를 눌러 연 화면에서 저장해 주세요.');
+      sheet.bar(1);
+      return;
+    }
     if (IOS && navigator.canShare) return saveShare(list);
     if (ANDROID) return saveEach(list);
     if (list.length === 1) return saveEach(list);

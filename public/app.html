@@ -256,17 +256,19 @@ a{color:inherit}
 <style>
 .al-head{display:flex;align-items:center;justify-content:space-between;margin:14px 0 10px}
 .al-head h2{margin:0;font-size:20px}.al-head small{color:var(--mute);font-size:13px}
-.al-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-@media(min-width:700px){.al-grid{grid-template-columns:repeat(3,1fr)}}
-.al{position:relative;display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:var(--ink)}
-.al .cv{height:92px;background:#e9edf3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:30px}.al .cv small{font-size:14px;font-weight:800;color:var(--ink)}
-.al .tx{padding:8px 10px 10px}.al b{display:block;font-size:14px;line-height:1.3;word-break:keep-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.al span{font-size:12px;color:var(--mute)}
-.al .nw{position:absolute;top:8px;right:8px;background:#e03131;color:#fff;font-size:11px;font-weight:800;border-radius:10px;padding:2px 7px}
-.al:active{transform:scale(.97)}
+.al-q{width:100%;box-sizing:border-box;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin:0 0 10px}
+.al-grid{display:flex;flex-direction:column;gap:8px}
+.al{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-decoration:none;color:var(--ink)}
+.al .dt{flex:none;width:58px;text-align:center;font-size:13px;font-weight:800;color:var(--mute);line-height:1.25}
+.al .tx{flex:1;min-width:0}.al b{display:block;font-size:15px;line-height:1.3;word-break:keep-all}
+.al span{display:block;font-size:12px;color:var(--mute);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.al .ct{flex:none;font-size:13px;font-weight:800;background:var(--chip);border-radius:10px;padding:5px 9px}
+.al .nw{flex:none;background:#e03131;color:#fff;font-size:11px;font-weight:800;border-radius:10px;padding:2px 7px;font-style:normal}
+.al:active{transform:scale(.98)}
 </style>
 <main id="v-photo" class="view">
   <div class="al-head"><h2>📸 행사 사진첩</h2><small id="al-cnt"></small></div>
+  <input class="al-q" id="al-q" type="search" placeholder="🔍 행사 이름 · 날짜(12/15, 11월) · 장소 · 올린 사람" autocomplete="off">
   <div class="al-grid" id="al-grid"><div class="empty">불러오는 중…</div></div>
 </main>
 
@@ -1245,24 +1247,29 @@ window.addEventListener('hashchange',openFromHash);setTimeout(openFromHash,0);
 
 
 /* 📸 사진 탭: 행사별 앨범 (사진은 각 일정의 노션 「📸 사진보관함」에 저장). 앨범을 누르면 사진보관함 화면 */
-(()=>{const grid=document.getElementById('al-grid');if(!grid)return;let loaded=0;
+(()=>{const grid=document.getElementById('al-grid');if(!grid)return;let loaded=0,all=[];const qi=document.getElementById('al-q');
   const seenK='yl-al-seen';const seen=()=>{try{return JSON.parse(localStorage.getItem(seenK)||'{}')}catch(_){return{}}};
   const md=d=>{if(!d)return'';const[y,m,dd]=d.split('-').map(Number);return`${m}/${dd}(${'일월화수목금토'[new Date(Date.UTC(y,m-1,dd)).getUTCDay()]})`};
+  const key=a=>{const p=[a.title,a.place,(a.by||[]).join(' ')];[a.start,a.end].forEach(d=>{if(!d)return;const[y,m,dd]=d.split('-').map(Number);p.push(d,`${m}/${dd}`,`${m}월`,`${y}년`,`${m}월 ${dd}일`,`${m}월${dd}일`)});return p.join(' ').toLowerCase().replace(/\s+/g,' ')};
+  function draw(){const sn=seen();const words=(qi.value||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const list=all.filter(a=>{const k=key(a),k2=k.replace(/ /g,'');return words.every(w=>k.includes(w)||k2.includes(w))});
+    grid.textContent='';document.getElementById('al-cnt').textContent=words.length?`${list.length}개 찾음`:`앨범 ${all.length}개`;
+    list.forEach(a=>{const el=document.createElement('a');el.className='al';el.href=`/app/photos?event=${a.id}&from=app`;
+      const dt=document.createElement('div');dt.className='dt';dt.textContent=md(a.start)+(a.end&&a.end!==a.start?'\n~'+md(a.end):'');dt.style.whiteSpace='pre-line';
+      const tx=document.createElement('div');tx.className='tx';const b=document.createElement('b');b.textContent=a.title||'제목 없음';tx.append(b);
+      const sub=[a.place,(a.by||[]).join('·')].filter(Boolean).join(' · ');if(sub){const sp=document.createElement('span');sp.textContent=sub;tx.append(sp)}
+      el.append(dt,tx);
+      if(sn[a.id]!=null&&a.n>+sn[a.id]){const nw=document.createElement('i');nw.className='nw';nw.textContent='새 사진';el.append(nw)}
+      const ct=document.createElement('em');ct.className='ct';ct.style.fontStyle='normal';ct.textContent=`📷 ${a.n}장`;el.append(ct);
+      el.onclick=()=>{const x=seen();x[a.id]=a.n;try{localStorage.setItem(seenK,JSON.stringify(x))}catch(_){}};
+      if(sn[a.id]==null){const x=seen();x[a.id]=a.n;try{localStorage.setItem(seenK,JSON.stringify(x))}catch(_){}}
+      grid.append(el)});
+    if(!list.length)grid.innerHTML=words.length?'<div class="empty">찾는 행사가 없어요.</div>':'<div class="empty">아직 사진이 있는 행사가 없어요.</div>'}
+  qi.addEventListener('input',draw);
   async function loadAl(force){if(!force&&Date.now()-loaded<60e3)return;loaded=Date.now();
     try{const r=await fetch('/api/app/photos/albums',{cache:'no-store'});const d=await r.json();
       if(!d.ready&&!d.items.length){grid.innerHTML='<div class="empty">서버가 앨범을 준비하는 중이에요. 1~2분 뒤 다시 열어 주세요.</div>';loaded=0;return}
-      const sn=seen();grid.textContent='';document.getElementById('al-cnt').textContent=`앨범 ${d.items.length}개`;
-      d.items.forEach(a=>{const el=document.createElement('a');el.className='al';el.href=`/app/photos?event=${a.id}&from=app`;
-        const cv=document.createElement('div');cv.className='cv';
-        cv.textContent=a.n?'🖼️':'📷';if(a.n){const c=document.createElement('small');c.textContent=`사진 ${a.n}장`;cv.append(c)}else{const c=document.createElement('small');c.textContent='사진 없음';cv.append(c)}
-        const tx=document.createElement('div');tx.className='tx';const b=document.createElement('b');b.textContent=a.title||'제목 없음';
-        const sp=document.createElement('span');sp.textContent=`${md(a.start)}${a.end&&a.end!==a.start?'~'+md(a.end):''}`;
-        tx.append(b,sp);el.append(cv,tx);
-        if(a.n&&sn[a.id]!=null&&a.n>+sn[a.id]){const nw=document.createElement('i');nw.className='nw';nw.textContent='새 사진';el.append(nw)}
-        el.onclick=()=>{const x=seen();x[a.id]=a.n;try{localStorage.setItem(seenK,JSON.stringify(x))}catch(_){}};
-        if(sn[a.id]==null){const x=seen();x[a.id]=a.n;try{localStorage.setItem(seenK,JSON.stringify(x))}catch(_){}}
-        grid.append(el)});
-      if(!d.items.length)grid.innerHTML='<div class="empty">아직 사진이 있는 행사가 없어요.</div>';
+      all=d.items;draw();
     }catch(_){grid.innerHTML='<div class="empty">앨범을 불러오지 못했어요. 잠시 후 다시 열어 주세요.</div>';loaded=0}}
   const tb=document.querySelector('.tabs button[data-v="photo"]');if(tb)tb.addEventListener('click',()=>loadAl(false));
   const fromHash=()=>{if(location.hash==='#photo'&&tb){tb.click();loadAl(true)}};window.addEventListener('hashchange',fromHash);setTimeout(fromHash,0);

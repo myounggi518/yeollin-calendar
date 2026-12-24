@@ -25,7 +25,7 @@ const FILE_TYPES = new Set(['image', 'file', 'pdf', 'video', 'audio']);
 const NEST = new Set(['callout', 'toggle', 'column_list', 'column', 'quote', 'synced_block', 'bulleted_list_item', 'numbered_list_item', 'paragraph']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl, since = '2026-10-21', onNew = null, log = console }) {
+module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl, since = '2026-10-21', onNew = null, people = {}, log = console }) {
   const done = new Set();   // 이번 서버 실행 중에 이미 맞춘 행사 id
   const embeds = new Map(); // 행사 id → { id: 보관함 화면(embed) 블록 id, at: 처음 본 시각 } — 노션 앱에서 크기 키우기용
   const BOX_RE = /\/app\/photos\?event=/;
@@ -37,14 +37,20 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
   const propsOf = (ev) => {
     const pr = ev.properties || {};
     const d = pr[DATE] && pr[DATE].date;
-    return { title: plain(pr[TITLE] && pr[TITLE].title), start: d && d.start ? d.start.slice(0, 10) : null, end: d && d.end ? d.end.slice(0, 10) : null };
+    const place = pr['장소'] && pr['장소'].rich_text ? plain(pr['장소'].rich_text) : '';
+    return { title: plain(pr[TITLE] && pr[TITLE].title), place, start: d && d.start ? d.start.slice(0, 10) : null, end: d && d.end ? d.end.slice(0, 10) : null };
   };
   // 보관함 페이지 안 사진·영상 수와 첫 사진(표지)
   async function countIn(subId, inner) {
     let n = 0, cover = null;
-    const walk = async (list, depth) => { for (const b of list) { if (FILE_TYPES.has(b.type)) { n++; if (!cover && b.type === 'image') cover = norm(b.id); } else if (b.has_children && NEST.has(b.type) && depth < 2) await walk(await children(b.id, 300), depth + 1); } };
+    const by = new Set();   // 올린 사람 (설명 「이름 · 날짜」 또는 노션 작성자)
+    const walk = async (list, depth) => { for (const b of list) { if (FILE_TYPES.has(b.type)) {
+      n++; if (!cover && b.type === 'image') cover = norm(b.id);
+      const cap = plain((b[b.type] && b[b.type].caption) || []); const m = /^(.+?) · \d+\/\d+ \d+:\d+$/.exec(cap);
+      const who = m ? m[1].trim() : people[norm(b.created_by && b.created_by.id)]; if (who) by.add(who);
+    } else if (b.has_children && NEST.has(b.type) && depth < 2) await walk(await children(b.id, 300), depth + 1); } };
     await walk(inner || await children(subId, 300), 0);
-    return { n, cover };
+    return { n, cover, by: [...by] };
   }
 
   const boxUrl = (eventId) => `${baseUrl}/app/photos?event=${norm(eventId)}`;
@@ -101,8 +107,8 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
     const title = (sub.child_page && sub.child_page.title) || '';
     const inner = await children(sub.id, 300);
     // 사진 수를 세어 제목에 붙임 (지난 일정 포함, 처음 살필 때 한 번)
-    const { n, cover } = await countIn(sub.id, inner);
-    albums.set(eid, { ds, ...propsOf(ev), sub: norm(sub.id), n, cover, edited: null });
+    const { n, cover, by } = await countIn(sub.id, inner);
+    albums.set(eid, { ds, ...propsOf(ev), sub: norm(sub.id), n, cover, by, edited: null });
     const want = n > 0 ? `${BOX} · ${n}장` : BOX;
     if (title !== want) {
       await notionRequest('PATCH', `/v1/pages/${sub.id}`, { icon: { type: 'emoji', emoji: '📸' }, properties: { title: { title: rt(want) } } }, key);
@@ -154,8 +160,8 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
     if (a.edited === p.last_edited_time) return;
     const first = a.edited === null;
     a.edited = p.last_edited_time;
-    const { n, cover } = await countIn(a.sub);
-    const before = a.n; a.n = n; a.cover = cover;
+    const { n, cover, by } = await countIn(a.sub);
+    const before = a.n; a.n = n; a.cover = cover; a.by = by;
     if (first && n === before) return;
     if (n > before) { const x = pend.get(eid) || { add: 0, last: 0 }; x.add += n - before; x.last = Date.now(); pend.set(eid, x); }
     if (n !== before) {   // 제목 「사진보관함 · n장」도 바로 맞춤
@@ -195,10 +201,9 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
   }
   // 앨범 목록 (최근 순). test=true 면 테스트 표도
   function albumList({ test = false } = {}) {
-    const today = kstDate(), soon = addDays(today, 3), back = addDays(today, -3);
     return [...albums.entries()]
-      .filter(([, a]) => (test || a.ds === sources[0]) && (a.n > 0 || ((a.end || a.start || '') >= back && (a.start || '') <= soon)))
-      .map(([id, a]) => ({ id, title: a.title, start: a.start, end: a.end, n: a.n, cover: a.cover, at: a.edited }))
+      .filter(([, a]) => (test || a.ds === sources[0]) && a.n > 0)   // 사진 있는 행사만 (명기님 12/24)
+      .map(([id, a]) => ({ id, title: a.title, place: a.place || '', by: a.by || [], start: a.start, end: a.end, n: a.n, at: a.edited }))
       .sort((x, y) => String(y.start || '').localeCompare(String(x.start || '')));
   }
 

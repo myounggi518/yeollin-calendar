@@ -315,6 +315,7 @@ const photoBox = require('./photo-box')({
   notionRequest, key: NOTION_WRITE_KEY,
   sources: PHOTO_BOX === 'all' ? [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID] : [TEST_DATA_SOURCE_ID],
   since: process.env.PHOTO_BOX_SINCE || '2026-10-21',
+  people: { ee67a09c194e435987c052824f1f049c: '이득영', '407d872b594c81bfa6ac000296f2dffc': '양정모', '409d872b594c81c78d5e00020ac6b2b6': '안준용', '38cd872b594c81ef87c8000274048c5c': '정명기', e3480cd3189343dd9a4cd2e479f3ba30: '조인기', '405d872b594c81b59791000263a9a564': '정덕수', '408d872b594c8198a46f0002975539ef': '윤상묵', '408d872b594c81739b4f0002a23e9336': '김상연', '408d872b594c81e697bc0002d55a099c': '이영범', '31dd872b594c8180b1af00024405d40d': '김영인' },
   onNew: (x) => notifyPhotos(x),   // 새 사진이 올라오면 전 직원 노션 댓글 멘션 (PHOTO_NOTIFY=off 로 끔)
   baseUrl: (process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || 'https://yeollin-calendar.onrender.com').replace(/\/$/, ''),
 });

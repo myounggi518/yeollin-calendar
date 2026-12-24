@@ -69,6 +69,8 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
 #sheet .pbar{height:8px;background:#e8edf4;border-radius:5px;overflow:hidden;margin:0 0 14px}
 #sheet .pbar i{display:block;height:100%;width:0;background:#127a3a;transition:width .2s}
 #sheet button{width:100%;min-height:52px;font-size:16px;font-weight:700;margin-top:8px;background:#127a3a;color:#fff}
+#sheet a.ext{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;font-size:16px;font-weight:700;margin-top:8px;background:#1f5fbf;color:#fff;border-radius:12px;text-decoration:none}
+#sheet a.ext[hidden]{display:none}
 #sheet button.ghost{background:#fff;color:#1d1c1a;border:1px solid #c9ced6}
 #sheet button[hidden]{display:none}
 </style>
@@ -105,6 +107,8 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
 <div id="sheet" hidden><div class="in">
   <h3 id="shT"></h3><p id="shP"></p>
   <div class="pbar" id="shBar"><i></i></div>
+  <a id="shExt" class="ext" hidden></a>
+  <button id="shCopy" class="ghost" hidden>🔗 주소 복사 (브라우저에 붙여넣기)</button>
   <button id="shGo" hidden></button>
   <button class="ghost" id="shX">닫기</button>
 </div></div>
@@ -156,7 +160,7 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
       status('');
       // 노션 안에서 「저장」을 눌러 열린 화면이면 바로 저장 준비
       const want = q.get('save');
-      if (want && !IN_FRAME && !autoSaved) {
+      if (want && !IN_FRAME && !autoSaved && (q.get('ext') === '1' || !(IOS || ANDROID))) {
         autoSaved = true;
         const ids = want === 'all' ? null : new Set(want.split(','));
         const list = ids ? items.filter((x) => ids.has(x.id)) : items;
@@ -236,22 +240,34 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   $('stage').addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (dx > 50) $('prev').onclick(); else if (dx < -50) $('next').onclick(); });
 
   // ── 저장(다운로드) ──
-  const sheet = { open(t, p) { $('shT').textContent = t; $('shP').textContent = p; $('shBar').firstChild.style.width = '0'; $('shGo').hidden = true; $('sheet').hidden = false; },
+  const sheet = { open(t, p) { $('shT').textContent = t; $('shP').textContent = p; $('shBar').firstChild.style.width = '0'; $('shGo').hidden = true; $('shExt').hidden = true; $('shCopy').hidden = true; $('sheet').hidden = false; },
     bar(x) { $('shBar').firstChild.style.width = Math.round(x * 100) + '%'; }, text(p) { $('shP').textContent = p; }, close() { $('sheet').hidden = true; } };
   $('shX').onclick = () => { stopSave = true; sheet.close(); };
   let stopSave = false;
   const fileUrl = (it, dl) => api(`file?b=${it.id}${dl ? '&dl=1' : ''}`);
   // 노션 안(임베드)에서는 사진첩 저장·다운로드가 막혀 있어서, 브라우저 화면으로 열어 거기서 저장
+  // 노션 앱 안 브라우저(안드로이드 웹뷰 · 아이폰 앱 안 화면)
+  const IN_APP = (ANDROID && /; wv\)/.test(ua)) || (IOS && !/Safari\//.test(ua)) || /Notion/i.test(ua);
   const IN_FRAME = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
   async function save(list) {
     if (!list.length) return;
     stopSave = false;
-    if (IN_FRAME && (IOS || ANDROID)) {
+    // 폰: 노션 안 화면·노션 안 브라우저에서는 저장이 막혀 있어서, 사파리·크롬으로 열어 저장 (ext=1 이면 진짜 브라우저에서 연 화면)
+    if ((IOS || ANDROID) && q.get('ext') !== '1' && (IN_FRAME || IN_APP || q.get('save'))) {
       const u = new URL(location.href);
       u.searchParams.set('save', list.length === items.length ? 'all' : list.map((x) => x.id).join(','));
-      const w = window.open(u.toString(), '_blank');
-      sheet.open('📲 브라우저에서 저장', w ? '새 화면이 열렸어요. 열린 화면에서 「📲 사진첩에 저장」을 눌러 주세요.' : '노션 안에서는 저장이 안 돼요. 위의 「📸 사진보관함 크게 열기」를 눌러 연 화면에서 저장해 주세요.');
+      u.searchParams.set('ext', '1');
+      const web = u.toString();
+      const ext = IOS ? 'x-safari-' + web
+        : `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+      sheet.open('📲 ' + (IOS ? '사파리' : '크롬') + '에서 저장', `노션 안에서는 사진 저장이 막혀 있어요. 아래 파란 버튼을 눌러 ${IOS ? '사파리' : '크롬(인터넷)'}로 연 다음 저장해 주세요. 안 열리면 「주소 복사」를 눌러 ${IOS ? '사파리' : '크롬'} 주소창에 붙여넣어 주세요.`);
       sheet.bar(1);
+      const a = $('shExt'); a.href = ext; a.textContent = IOS ? '🧭 사파리로 열어 저장' : '🌐 크롬으로 열어 저장'; a.target = IN_FRAME ? '_top' : '_self'; a.hidden = false;
+      const c = $('shCopy'); c.hidden = false; c.textContent = '🔗 주소 복사 (브라우저에 붙여넣기)';
+      c.onclick = async () => {
+        try { await navigator.clipboard.writeText(web); c.textContent = '✅ 복사했어요 — 브라우저 주소창에 붙여넣어 주세요'; }
+        catch (_) { prompt('이 주소를 길게 눌러 복사해 주세요', web); }
+      };
       return;
     }
     if (IOS && navigator.canShare) return saveShare(list);

@@ -121,7 +121,7 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const q = new URLSearchParams(location.search);
   const EVENT = (q.get('event') || '').replace(/-/g, '');
-  const STAFF = ['정성훈', '양정모', '이득영', '안준용', '정명기', '조인기', '정덕수', '윤상묵', '김상연', '김광헌', '이영범', '김영인'];
+  const STAFF = ['양정모', '이득영', '안준용', '정명기', '조인기', '정덕수', '윤상묵', '김상연', '김광헌', '이영범', '김영인'];
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
   const tok = () => ls.get('yl-app-token') || '';
   const api = (path) => `/api/app/photos/${path}${path.includes('?') ? '&' : '?'}event=${EVENT}${tok() ? '&t=' + encodeURIComponent(tok()) : ''}`;

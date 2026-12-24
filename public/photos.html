@@ -77,6 +77,7 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
 </head>
 <body>
 <main>
+  <a id="back" href="/app#photo" hidden style="display:inline-block;margin:0 0 6px;font-size:15px;font-weight:700;color:#1f5fbf;text-decoration:none">‹ 앨범 목록</a>
   <h1 id="title">📸 사진보관함</h1>
   <p class="sub" id="sub">불러오는 중…</p>
 
@@ -247,7 +248,9 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   const fileUrl = (it, dl) => api(`file?b=${it.id}${dl ? '&dl=1' : ''}`);
   // 노션 안(임베드)에서는 사진첩 저장·다운로드가 막혀 있어서, 브라우저 화면으로 열어 거기서 저장
   // 노션 앱 안 브라우저(안드로이드 웹뷰 · 아이폰 앱 안 화면)
-  const IN_APP = (ANDROID && /; wv\)/.test(ua)) || (IOS && !/Safari\//.test(ua)) || /Notion/i.test(ua);
+  // 홈 화면에 설치한 열린앱(독립 실행)은 진짜 브라우저와 같아서 바로 저장됨
+  const STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const IN_APP = !STANDALONE && ((ANDROID && /; wv\)/.test(ua)) || (IOS && !/Safari\//.test(ua)) || /Notion/i.test(ua));
   const IN_FRAME = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
   async function save(list) {
     if (!list.length) return;
@@ -389,6 +392,7 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (running || queue.some((x) => x.st === 'wait'))) keepAwake(); });
   window.addEventListener('beforeunload', (e) => { if (running || queue.some((x) => x.st === 'wait' || x.st === 'up')) { e.preventDefault(); e.returnValue = ''; } });
 
+  if (q.get('from') === 'app' || STANDALONE) $('back').hidden = false;
   load();
 })();
 </script>

@@ -25,12 +25,27 @@ const FILE_TYPES = new Set(['image', 'file', 'pdf', 'video', 'audio']);
 const NEST = new Set(['callout', 'toggle', 'column_list', 'column', 'quote', 'synced_block', 'bulleted_list_item', 'numbered_list_item', 'paragraph']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl, since = '2026-10-21', log = console }) {
+module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl, since = '2026-10-21', onNew = null, log = console }) {
   const done = new Set();   // 이번 서버 실행 중에 이미 맞춘 행사 id
   const embeds = new Map(); // 행사 id → { id: 보관함 화면(embed) 블록 id, at: 처음 본 시각 } — 노션 앱에서 크기 키우기용
   const BOX_RE = /\/app\/photos\?event=/;
   const note = (eid, b, at) => { if (b && !embeds.has(eid)) embeds.set(eid, { id: b.id, at: at || b.created_time }); };
   let running = null;
+  // ── 열린앱 「📸 사진」 앨범 목록 ── 행사 id → { ds, title, start, end, sub, n, cover(첫 사진 블록 id), edited(보관함 페이지 마지막 수정 시각) }
+  const albums = new Map();
+  const pend = new Map();   // 새 사진 알림 대기: 행사 id → { add, last }
+  const propsOf = (ev) => {
+    const pr = ev.properties || {};
+    const d = pr[DATE] && pr[DATE].date;
+    return { title: plain(pr[TITLE] && pr[TITLE].title), start: d && d.start ? d.start.slice(0, 10) : null, end: d && d.end ? d.end.slice(0, 10) : null };
+  };
+  // 보관함 페이지 안 사진·영상 수와 첫 사진(표지)
+  async function countIn(subId, inner) {
+    let n = 0, cover = null;
+    const walk = async (list, depth) => { for (const b of list) { if (FILE_TYPES.has(b.type)) { n++; if (!cover && b.type === 'image') cover = norm(b.id); } else if (b.has_children && NEST.has(b.type) && depth < 2) await walk(await children(b.id, 300), depth + 1); } };
+    await walk(inner || await children(subId, 300), 0);
+    return { n, cover };
+  }
 
   const boxUrl = (eventId) => `${baseUrl}/app/photos?event=${norm(eventId)}`;
   async function children(id, max = 300) {
@@ -66,7 +81,7 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
   ];
 
   // 행사 하나: 보관함 페이지 확인·이름 바꾸기·화면 넣기. 바꾼 게 있으면 true
-  async function ensure(ev) {
+  async function ensure(ev, ds) {
     const eid = norm(ev.id);
     const kids = await children(ev.id);
     const subs = kids.filter((b) => b.type === 'child_page' && SUB_RE.test((b.child_page && b.child_page.title) || ''));
@@ -79,15 +94,15 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
       if (meet) { try { r = await notionRequest('POST', '/v1/pages', { ...body, position: { type: 'after_block', after_block: { id: meet.id } } }, key); } catch { r = null; } }
       if (!r) r = await notionRequest('POST', '/v1/pages', body, key);
       try { note(eid, (await children(r.id, 10)).find((b) => b.type === 'embed'), new Date().toISOString()); } catch { /* 다음에 다시 */ }
+      albums.set(eid, { ds, ...propsOf(ev), sub: norm(r.id), n: 0, cover: null, edited: null });
       log.log(`사진보관함 만듦: ${plain(ev.properties[TITLE].title)}`);
       return true;
     }
     const title = (sub.child_page && sub.child_page.title) || '';
     const inner = await children(sub.id, 300);
     // 사진 수를 세어 제목에 붙임 (지난 일정 포함, 처음 살필 때 한 번)
-    let n = 0;
-    const count = async (list, depth) => { for (const b of list) { if (FILE_TYPES.has(b.type)) n++; else if (b.has_children && NEST.has(b.type) && depth < 2) await count(await children(b.id, 300), depth + 1); } };
-    await count(inner, 0);
+    const { n, cover } = await countIn(sub.id, inner);
+    albums.set(eid, { ds, ...propsOf(ev), sub: norm(sub.id), n, cover, edited: null });
     const want = n > 0 ? `${BOX} · ${n}장` : BOX;
     if (title !== want) {
       await notionRequest('PATCH', `/v1/pages/${sub.id}`, { icon: { type: 'emoji', emoji: '📸' }, properties: { title: { title: rt(want) } } }, key);
@@ -122,7 +137,7 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
         catch (e) { log.error('사진보관함: 일정 조회 실패:', String(ds).slice(0, 8), e.code || e.message); continue; }
         for (const ev of events) {
           if (ev.in_trash || ev.archived || done.has(ev.id)) continue;
-          try { if (await ensure(ev)) n++; done.add(ev.id); }
+          try { if (await ensure(ev, ds)) n++; done.add(ev.id); }
           catch (e) { log.error('사진보관함 맞춤 실패:', ev.id, e.code || e.message); }
           await sleep(250);
         }
@@ -132,15 +147,70 @@ module.exports = function createPhotoBox({ notionRequest, key, sources, baseUrl,
     return running;
   }
 
+  // 최근·앞으로 일정 앨범: 보관함 페이지가 바뀌었으면 다시 세고, 사진이 늘면 알림 대기에 넣음
+  async function recount(eid, a) {
+    const p = await notionRequest('GET', `/v1/pages/${a.sub}`, null, key);
+    if (p.in_trash || p.archived) { albums.delete(eid); return; }
+    if (a.edited === p.last_edited_time) return;
+    const first = a.edited === null;
+    a.edited = p.last_edited_time;
+    const { n, cover } = await countIn(a.sub);
+    const before = a.n; a.n = n; a.cover = cover;
+    if (first && n === before) return;
+    if (n > before) { const x = pend.get(eid) || { add: 0, last: 0 }; x.add += n - before; x.last = Date.now(); pend.set(eid, x); }
+    if (n !== before) {   // 제목 「사진보관함 · n장」도 바로 맞춤
+      try { await notionRequest('PATCH', `/v1/pages/${a.sub}`, { properties: { title: { title: rt(n > 0 ? `${BOX} · ${n}장` : BOX) } } }, key); } catch { /* file-count가 다시 맞춤 */ }
+    }
+  }
+  let refreshing = null;
+  async function refresh(only) {
+    if (refreshing) return refreshing;
+    refreshing = (async () => {
+      const from = addDays(kstDate(), -14);
+      for (const [eid, a] of albums) {
+        if (only && eid !== only) continue;
+        if (!only && (a.end || a.start || '') < from) continue;
+        try { await recount(eid, a); } catch (e) { log.error('사진 수 확인 실패:', eid, e.code || e.message); }
+        await sleep(200);
+      }
+      // 새 사진 알림: 마지막으로 올라온 뒤 5분 지나면 한 번에. 밤 10시~아침 8시는 아침에
+      const h = new Date(Date.now() + 9 * 3600e3).getUTCHours();
+      if (onNew && h >= 8 && h < 22) {
+        for (const [eid, x] of pend) {
+          if (Date.now() - x.last < 5 * 60 * 1000) continue;
+          pend.delete(eid);
+          const a = albums.get(eid);
+          if (a && a.ds === sources[0]) { try { await onNew({ event: eid, title: a.title, start: a.start, add: x.add, n: a.n }); } catch (e) { log.error('새 사진 알림 실패:', e.code || e.message); } }
+        }
+      }
+    })().finally(() => { refreshing = null; });
+    return refreshing;
+  }
+  // 열린앱에서 올리거나 지운 직후 — 20초 뒤 그 앨범만 다시 셈
+  const touchT = new Map();
+  function touch(eventId) {
+    const eid = norm(eventId);
+    if (touchT.has(eid)) return;
+    touchT.set(eid, setTimeout(() => { touchT.delete(eid); if (albums.has(eid)) refresh(eid).catch(() => {}); }, 20 * 1000));
+  }
+  // 앨범 목록 (최근 순). test=true 면 테스트 표도
+  function albumList({ test = false } = {}) {
+    const today = kstDate(), soon = addDays(today, 3), back = addDays(today, -3);
+    return [...albums.entries()]
+      .filter(([, a]) => (test || a.ds === sources[0]) && (a.n > 0 || ((a.end || a.start || '') >= back && (a.start || '') <= soon)))
+      .map(([id, a]) => ({ id, title: a.title, start: a.start, end: a.end, n: a.n, cover: a.cover, at: a.edited }))
+      .sort((x, y) => String(y.start || '').localeCompare(String(x.start || '')));
+  }
+
   let backfilled = false;
   function start(intervalMs = 2 * 60 * 1000) {
-    setTimeout(() => run(since).then((n) => { backfilled = true; log.log(`사진보관함: 처음 살피기 끝 (${n}개 바꿈)`); }).catch(() => {}), 40 * 1000).unref();
-    setInterval(() => { if (backfilled) run(addDays(kstDate(), -3)).catch(() => {}); }, intervalMs).unref();
+    setTimeout(() => run(since).then((n) => { backfilled = true; log.log(`사진보관함: 처음 살피기 끝 (${n}개 바꿈)`); return refresh(); }).catch(() => {}), 40 * 1000).unref();
+    setInterval(() => { if (backfilled) run(addDays(kstDate(), -3)).then(() => refresh()).catch(() => {}); }, intervalMs).unref();
   }
   // 보관함 화면 블록 목록 (노션 공개 API로는 크기를 못 바꿔서, 노션에 로그인된 브라우저 예약 작업이 이 목록으로 크기를 키움)
   const embedList = (days) => {
     const since = days ? Date.now() - days * 864e5 : 0;
     return [...embeds.entries()].filter(([, v]) => !since || Date.parse(v.at) >= since).map(([event, v]) => ({ event, embed: v.id, at: v.at }));
   };
-  return { start, run, ensure, embedList, status: () => ({ backfilled, done: done.size, embeds: embeds.size }) };
+  return { start, run, ensure, embedList, albumList, touch, refresh, status: () => ({ backfilled, done: done.size, embeds: embeds.size, albums: albums.size, pending: pend.size }) };
 };

@@ -315,6 +315,7 @@ const photoBox = require('./photo-box')({
   notionRequest, key: NOTION_WRITE_KEY,
   sources: PHOTO_BOX === 'all' ? [DATA_SOURCE_ID, TEST_DATA_SOURCE_ID] : [TEST_DATA_SOURCE_ID],
   since: process.env.PHOTO_BOX_SINCE || '2026-10-21',
+  onNew: (x) => notifyPhotos(x),   // 새 사진이 올라오면 전 직원 노션 댓글 멘션 (PHOTO_NOTIFY=off 로 끔)
   baseUrl: (process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || 'https://yeollin-calendar.onrender.com').replace(/\/$/, ''),
 });
 if (NOTION_WRITE_KEY && PHOTO_BOX !== 'off') photoBox.start(2 * 60 * 1000);
@@ -421,6 +422,23 @@ async function notifyGear(ev, screen, name, count, test, hide) {
     if (e instanceof AppError && e.code === 'NOTION_NOT_SHARED') throw new AppError('COMMENT_DENIED');
     throw e;
   }
+}
+// 📸 새 사진 알림: 행사 일정 페이지에 전 직원 멘션 댓글 (photo-box가 사진이 늘면 5분 모았다가 부름, 밤 10시~아침 8시는 아침에)
+async function notifyPhotos({ event, title, start, add, n }) {
+  if (process.env.PHOTO_NOTIFY === 'off' || !NOTION_API_KEY) return;
+  let when = '';
+  if (start) { const [y, m, d] = start.split('-').map(Number); when = `${m}/${d}(${'일월화수목금토'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}) `; }
+  const head = `📸 ${when}${title} — 새 사진 ${add}장이 올라왔어요 (모두 ${n}장) · 열린앱 「📸 사진」에서 보고 한꺼번에 저장할 수 있어요\n`;
+  const build = (list) => {
+    const rich = [{ type: 'text', text: { content: head } }];
+    list.forEach(([, id], i) => { rich.push({ type: 'mention', mention: { type: 'user', user: { id } } }); if (i < list.length - 1) rich.push({ type: 'text', text: { content: ' ' } }); });
+    return rich;
+  };
+  const pageId = event.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  const post = (list) => notionRequest('POST', '/v1/comments', { parent: { page_id: pageId }, rich_text: build(list) }, NOTION_API_KEY);
+  try { await post(NOTIFY_STAFF); }
+  catch (e) { const ok = await validStaff(NOTIFY_STAFF); if (!ok.length || ok.length === NOTIFY_STAFF.length) throw e; await post(ok); }
+  console.log(`새 사진 알림: ${title} +${add}장`);
 }
 // ── 휴무 카드 빨간 띠 (10분마다) ──
 const holiday = require('./holiday')({
@@ -625,7 +643,7 @@ function readJson(req, limit = 8 * 1024) {
   });
 }
 
-const staffApp = require('./staff-app')({ notionRequest, AppError, readJson, sendJson, sendError, limited, ERRORS });
+const staffApp = require('./staff-app')({ notionRequest, AppError, readJson, sendJson, sendError, limited, ERRORS, onPhotoChange: (id) => photoBox.touch(id) });
 
 async function handle(req, res) {
   setSecurityHeaders(res);
@@ -639,6 +657,12 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/healthz') return sendJson(res, 200, { ok: true });
 
   // ── 직원앱 ──
+  // 열린앱 「📸 사진」 앨범 목록 (행사별, 최근 순)
+  if (req.method === 'GET' && url.pathname === '/api/app/photos/albums') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ready: photoBox.status().backfilled, items: photoBox.albumList({ test: url.searchParams.get('test') === '1' }) }));
+    return;
+  }
   if (url.pathname === '/app' || url.pathname.startsWith('/app/') || url.pathname.startsWith('/api/app/') || url.pathname.startsWith('/go/notion/')) return staffApp(req, res, url, ip);
 
   if (req.method === 'POST' && url.pathname === '/api/login') {

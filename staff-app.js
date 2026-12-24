@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson, sendError, limited, ERRORS = {} }) {
+module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson, sendError, limited, ERRORS = {}, onPhotoChange = () => {} }) {
   const KEY = process.env.APP_NOTION_KEY || '';
   const PASSWORD = process.env.APP_PASSWORD || '';          // 비워 두면 비밀번호 없이 열림
   const nid = (s) => { const t = String(s || '').replace(/-/g, ''); return (t.match(/[0-9a-f]{32}/i) || [t])[0].toLowerCase(); };
@@ -668,7 +668,8 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
           if (limited(`appup:${ip}`, 120, 60 * 1000)) return sendError(res, 'TOO_MANY');
           const data = await new Promise((ok, no) => { const ch = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > PHOTO_MAX) { no(new AppError('PHOTO_TOO_BIG')); req.destroy(); } else ch.push(c); }); req.on('end', () => ok(Buffer.concat(ch))); req.on('error', () => no(new AppError('BAD_REQUEST'))); });
           if (!data.length) return sendError(res, 'BAD_REQUEST');
-          return sendJson(res, 200, await photoUpload(url.searchParams, data));
+          const up = await photoUpload(url.searchParams, data); onPhotoChange(ev);
+          return sendJson(res, 200, up);
         }
         if (req.method === 'POST' && p === '/api/app/photos/delete') {
           if (limited(`appdel:${ip}`, 30, 60 * 1000)) return sendError(res, 'TOO_MANY');
@@ -676,7 +677,8 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
           const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).filter((x) => /^[0-9a-f-]{32,36}$/i.test(x));
           if (!ids.length) return sendError(res, 'BAD_REQUEST');
           console.log('사진보관함 삭제', nid(ev), ids.length, '장', String(body.by || '').slice(0, 20));
-          return sendJson(res, 200, await photoDelete(ev, ids));
+          const del = await photoDelete(ev, ids); onPhotoChange(ev);
+          return sendJson(res, 200, del);
         }
         if (req.method === 'GET' && p === '/api/app/photos/file') {
           if (limited(`appfile:${ip}`, 600, 60 * 1000)) return sendError(res, 'TOO_MANY');

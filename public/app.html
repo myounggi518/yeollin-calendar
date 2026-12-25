@@ -498,7 +498,7 @@ const ONSRV=typeof claude==='undefined'&&/^https?:$/.test(location.protocol);
 
 {
 
-const STAFF=['이이사','양실장','안준용','조인기','정명기','정덕수','윤상묵','김상연','김광헌','이영범','김영인','알바'];
+const STAFF=['이이사','양실장','안준용','정명기','조인기','정덕수','윤상묵','김상연','김광헌','이영범','김영인','알바'];
 // [제목,시작,끝,근무자,장소,차량,업무속성,구분,출근,설명]
 const E=[
 ['완도세팅','2026-12-01','',['양실장','안준용','윤상묵','김영인'],'','','','','현장스케줄','완도 출장준비 부탁드립니다'],
@@ -1025,7 +1025,7 @@ $('#i-ok').onclick=async()=>{const t=$('#i-t').value.trim(),btn=$('#i-ok'),lab=b
 $('#i-del').onclick=()=>delPage($('#i-del'),'🗑 이 이슈 지우기',iCur,()=>{$('#sh-i').classList.remove('on');delete IC[eqF];loadEq(eqF)});
 async function loadQ(){renderEq()}
 // 월간 근무배치표 (일정에서 자동)
-const RSTAFF=['이이사','양실장','안준용','조인기','정명기','정덕수','윤상묵','김상연','김광헌','이영범','김영인'];
+const RSTAFF=['이이사','양실장','안준용','정명기','조인기','정덕수','윤상묵','김상연','김광헌','이영범','김영인'];
 const RNAME={'이이사':'이득영','양실장':'양정모'};
 let rMon=TODAY.slice(0,7);
 function renderRos(){const el=$('#mng-ros');if(!el)return;const [y,m]=rMon.split('-').map(Number),days=new Date(y,m,0).getDate();
@@ -1140,7 +1140,7 @@ const MT_ENG=['안준용','정덕수','김상연','이영범'];
 const MT_VW=['안준용','정덕수','김상연','이영범','정명기','조인기','윤상묵','김영인','김광헌'];   /* 영상정비 정비인원(다중 선택) 선택지 */
 const mtNames=()=>mtTeam==='v'?MT_VW:Object.keys(NUSER);   /* 영상정비 엔지니어담당자 (노션 선택지) */
 /* 노션 사용자 id ↔ 앱 이름 */
-const NUSER={'이이사':'ee67a09c-194e-4359-87c0-52824f1f049c','양실장':'407d872b-594c-81bf-a6ac-000296f2dffc','안준용':'409d872b-594c-81c7-8d5e-00020ac6b2b6','조인기':'e3480cd3-1893-43dd-9a4c-d2e479f3ba30','정명기':'38cd872b-594c-81ef-87c8-000274048c5c','정덕수':'405d872b-594c-81b5-9791-000263a9a564','윤상묵':'408d872b-594c-8198-a46f-0002975539ef','김상연':'408d872b-594c-8173-9b4f-0002a23e9336','김광헌':'408d872b-594c-817c-929a-00021399fd79','이영범':'408d872b-594c-81e6-97bc-0002d55a099c','김영인':'31dd872b-594c-8180-b1af-00024405d40d'};
+const NUSER={'이이사':'ee67a09c-194e-4359-87c0-52824f1f049c','양실장':'407d872b-594c-81bf-a6ac-000296f2dffc','안준용':'409d872b-594c-81c7-8d5e-00020ac6b2b6','정명기':'38cd872b-594c-81ef-87c8-000274048c5c','조인기':'e3480cd3-1893-43dd-9a4c-d2e479f3ba30','정덕수':'405d872b-594c-81b5-9791-000263a9a564','윤상묵':'408d872b-594c-8198-a46f-0002975539ef','김상연':'408d872b-594c-8173-9b4f-0002a23e9336','김광헌':'408d872b-594c-817c-929a-00021399fd79','이영범':'408d872b-594c-81e6-97bc-0002d55a099c','김영인':'31dd872b-594c-8180-b1af-00024405d40d'};
 const NALIAS={'양정모':'양실장','이득영':'이이사','인기 조':'조인기','김광큰':'김광헌','jeongseonghun':'정성훈','Mook_sound_89':'윤상묵'};
 const nName=n=>{n=String(n||'');const id=n.replace(/-/g,'');for(const[k,v]of Object.entries(NUSER))if(v.replace(/-/g,'')===id)return k;return NALIAS[n]||n};
 const mtDef=()=>{try{return localStorage.getItem('yl-mtteam')==='v'?'v':'s'}catch(_){return 's'}};   /* 기본 팀 (휴대폰마다 저장) */

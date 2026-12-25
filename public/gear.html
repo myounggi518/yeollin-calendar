@@ -107,6 +107,13 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
 /* 크게 보기: 노션 임베드 안에서만 보임, 누르면 전체 화면으로 열림 */
 .bigbtn{display:inline-block;background:#15243b;color:#fff;border:1px solid #15243b;border-radius:8px;padding:7px 11px;font-weight:700;font-size:13px;text-decoration:none;white-space:nowrap}
 .bigbtn[hidden]{display:none}
+/* 노션 기본 높이(작은 창)로 박혀 있을 때: 맨 위 「전체 화면으로 열기」 카드, 칸은 모두 접어 머리글(개수)만 요약처럼 보임 */
+.mini{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 8px;background:#15243b;border-radius:10px;padding:10px 12px}
+.mini[hidden]{display:none}
+.mini a{flex:1 1 200px;display:block;text-align:center;background:#fff;color:#15243b;border-radius:8px;padding:11px 10px;font-weight:800;font-size:16px;text-decoration:none}
+.mini small{flex:1 0 100%;color:#c9d4e3;font-size:12px;line-height:1.4}
+body.small #bigBtn,body.small #print,body.small #reset,body.small #copyBtn,body.small #clipCopy,body.small #clipPaste{display:none}
+body.small{padding-bottom:16px}
 /* 복사 · 붙여넣기 */
 .clipbtn{color:#7a4b00;border-color:#e3c96a;background:#fff8d6;font-weight:700}
 .clipbtn.paste{color:#fff;background:#c97a00;border-color:#c97a00;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -177,6 +184,10 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
   <button id="reload" class="noprint" title="다른 사람이 바꾼 내용 다시 불러오기">새로고침</button>
   <button id="print" class="noprint">인쇄</button>
   <button id="reset" class="noprint" style="color:#b42318;border-color:#f0b4ae">초기화</button>
+</div>
+<div class="mini noprint" id="mini" hidden>
+  <a id="miniBig" target="_blank" rel="noopener">⤢ 전체 화면으로 열기</a>
+  <small>노션 안에서는 창이 작아요. 눌러서 크게 열고 적으세요. 아래 칸 머리글의 숫자는 지금까지 적은 품목 수예요.</small>
 </div>
 <div class="copy noprint" id="copy" hidden>
   <b>📋 다른 일정의 반출목록 불러오기</b>
@@ -302,6 +313,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
   let catalog = [], byId = {}, events = [], eventId = null, rows = [];   // rows: 화면의 모든 줄 상태
   let seq = 0;
   const folded = {};
+  let SMALL = false;   // 노션 임베드가 기본 높이(작은 창)일 때
   // ── 재고 제한 (음향 화면만). 테스트: 주소에 &stock=1 / 전체: 서버 GEAR_STOCK=all ──
   let stockOn = false, stockData = null, hints = [], copyOn = false, csearchOn = false, clipOn = false;
   const STOCK_MSG = '재고현황의 숫자를 넘어서면 선택할 수 없습니다';
@@ -376,6 +388,13 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
       // 노션 임베드(iframe) 안에서만 「크게 보기」 — 같은 주소를 새 창(전체 화면)으로 엶
       let inFrame = true; try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
       if ((qp.get('big') === '1' || d.bigAll) && inFrame) { const b = $('bigBtn'); b.href = location.href; b.hidden = false; }
+      // 임베드 높이를 키우지 않은 일정(데스크톱 없이 붙인 것 등): 작은 창 모드
+      const fitSmall = () => {
+        SMALL = inFrame && qp.get('small') !== '0' && (qp.get('small') === '1' || window.innerHeight < 1000);
+        document.body.classList.toggle('small', SMALL);
+        $('mini').hidden = !SMALL; $('miniBig').href = location.href.replace(/([?&])small=1(&|$)/, '$1').replace(/[?&]$/, '');
+      };
+      fitSmall(); addEventListener('resize', fitSmall);
       $('copyQ').hidden = !csearchOn;
       const sel = $('event'); sel.textContent = '';
       sel.append(new Option('— 일정을 고르세요 —', ''));
@@ -774,7 +793,7 @@ tr.warn td{background:#fde2e1;color:#b42318;font-size:12px;font-weight:700;paddi
         }
         if (!eventId) box.querySelectorAll('input').forEach((i) => { i.disabled = true; });
         // 휴대폰에서는 아직 넣은 게 없는 고정 칸(XLR·전원선 등 긴 목록)을 접어 둠. 머리글을 누르면 펼침
-        const fold = b.k in folded ? folded[b.k] : b.k !== OPEN;   // 처음엔 첫 칸(음향: MAIN SPEAKER + AMP, 영상: LED)만 펼침
+        const fold = b.k in folded ? folded[b.k] : (SMALL || b.k !== OPEN);   // 처음엔 첫 칸(음향: MAIN SPEAKER + AMP, 영상: LED)만 펼침
         box.classList.toggle('fold', !!fold);
         c.append(box);
       }

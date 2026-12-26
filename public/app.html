@@ -134,6 +134,7 @@ a{color:inherit}
 .cal b{display:block;font-size:10px;line-height:1.3;font-weight:600;color:#fff;border-radius:3px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .cal{--cp:1px}.cal b.sp{background:none}.cal b.cl{margin-left:calc(-1px - var(--cp));border-top-left-radius:0;border-bottom-left-radius:0}.cal b.cr{margin-right:calc(0px - var(--cp));border-top-right-radius:0;border-bottom-right-radius:0}
 .cal b.offb{background:#e03131;color:#fff}
+.cal b.lg{overflow:visible;position:relative;z-index:1}.cal b.lg i{font-style:normal;display:block;overflow:hidden;width:calc(var(--k) * 100% + (var(--k) - 1) * 2px)}
 .cal em{font-style:normal;font-size:10px;color:var(--mute);padding-left:2px}
 .cal .blank{background:var(--bg)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);margin:8px 0 0}
@@ -691,7 +692,12 @@ function renderMonth(){
    const shown=cell.slice(0,MX),hidden=cell.slice(MX).filter(Boolean).length;
    // 빈 칸(다른 날 막대와 높이 맞추기)은 뒤쪽 것만 잘라냄
    let last=shown.length;while(last>0&&!shown[last-1])last--;
-   const bars=shown.slice(0,last).map(x=>!x?'<b class="sp">&nbsp;</b>':`<b class="${x.cl?'cl ':''}${x.cr?'cr':''}" style="background:${kc(x.e)}" title="${esc(x.e.t)}">${x.txt?esc(x.e.t):'&nbsp;'}</b>`).join('')
+   // 긴 일정: 막대 시작 칸과 주가 바뀌는 첫 칸에 이름을 쓰고, 이름이 이어진 막대 칸들 위로 넘쳐 보이게 함
+   const col=(pad+i-1)%7;
+   const run=s=>{let k=1;for(let j=i+1;j<=nd&&(pad+j-1)%7>col;j++){const y=(L[`${cm}-${String(j).padStart(2,'0')}`]||[])[s];if(!y||!y.cl)break;k++}return k};
+   const bars=shown.slice(0,last).map((x,s)=>{if(!x)return'<b class="sp">&nbsp;</b>';const lab=x.txt||(x.cl&&col===0);
+     const k=lab&&x.cr?run(s):1;
+     return `<b class="${x.cl?'cl ':''}${x.cr?'cr ':''}${k>1?'lg':''}" style="background:${kc(x.e)}${k>1?`;--k:${k}`:''}" title="${esc(x.e.t)}">${lab?(k>1?`<i>${esc(x.e.t)}</i>`:esc(x.e.t)):'&nbsp;'}</b>`}).join('')
      +(hidden?`<em>+${hidden}</em>`:'')+(off.length&&last<MX?`<b class="offb">휴무 ${off.flatMap(e=>e.w).filter(n=>!n.includes('미배치')).length||''}</b>`:'');
    h+=`<button data-d="${d}" class="${d===TODAY?'td':''}${d===selDay?' sel':''}"><span class="${(pad+i-1)%7===(WKS()==='sun'?0:6)?'sun':''}">${i}</span>${bars}</button>`}
   $('#month').innerHTML=h;{const n=onDay(selDay).filter(e=>!isOff(e)).length;$('#m-day').innerHTML=`${lbl(selDay)} <span class="dcnt">일정 ${n}건</span>`}$('#m-list').innerHTML=dayBlock(selDay);

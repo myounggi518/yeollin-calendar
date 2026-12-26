@@ -107,6 +107,8 @@ td.d{min-width:96px;max-width:130px}
 #xlSheet h3{margin:0 0 6px;font-size:17px}
 #xlSheet p{margin:0 0 12px;font-size:13px;color:#4b5868;line-height:1.5}
 #xlSheet button{width:100%;margin-bottom:6px}
+#xlAddr{width:100%;font:12px/1.4 ui-monospace,Menlo,monospace;color:#33425a;background:#f4f7fb;border:1px solid #ccd5e0;border-radius:8px;padding:8px;margin:0 0 8px;resize:none;-webkit-user-select:text;user-select:text}
+#xlHelp{font-size:12px!important;color:#9a5b00!important;margin:-2px 0 8px!important}
 #xlCopy{background:#1f8a4c;color:#fff;border-color:#1f8a4c;font-weight:750;padding:12px}
 @media(max-width:600px){
   body{padding:8px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
@@ -138,6 +140,8 @@ td.d{min-width:96px;max-width:130px}
   <div id="xlSheet" class="hidden" role="dialog" aria-modal="true"><div class="box">
     <h3 id="xlT"></h3><p id="xlP"></p>
     <button type="button" id="xlCopy">🔗 주소 복사 (브라우저에 붙여넣기)</button>
+    <textarea id="xlAddr" readonly rows="3" aria-label="엑셀 받기 주소"></textarea>
+    <p id="xlHelp" class="hidden">복사가 안 되면 위 주소 칸을 길게 눌러 「전체 선택 → 복사」 해 주세요.</p>
     <button type="button" id="xlX">닫기</button>
   </div></div>
   <p class="hint">위 「📥 근무일지 엑셀」에서 이름을 누르면 그 직원의 이 달 근무일지(엑셀)를 받을 수 있습니다.<br>
@@ -221,10 +225,17 @@ td.d{min-width:96px;max-width:130px}
       $('xlT').textContent = `📥 ${name} · ${y}년 ${m}월 근무일지`;
       $('xlP').textContent = `노션 안에서는 파일 받기가 막혀 있어요. 아래 「주소 복사」를 누른 뒤 ${br} 주소창에 붙여넣으면 엑셀 파일이 받아집니다.` + (IOS ? ' 열린 화면에서 공유 버튼 → 「파일에 저장」을 누르면 됩니다.' : '');
       const c = $('xlCopy'); c.textContent = '🔗 주소 복사 (브라우저에 붙여넣기)';
+      const addr = $('xlAddr'); addr.value = web; $('xlHelp').classList.add('hidden');
+      // 안드로이드 노션 앱 안에서는 navigator.clipboard 가 막혀 있어서, 주소 칸을 선택해 복사(execCommand)하는 방법을 먼저 씀
       c.onclick = async () => {
-        try { await navigator.clipboard.writeText(web); c.textContent = '✅ 복사했어요 — 브라우저 주소창에 붙여넣어 주세요'; }
-        catch (_) { prompt('이 주소를 길게 눌러 복사해 주세요', web); }
+        let ok = false;
+        try { addr.focus(); addr.select(); addr.setSelectionRange(0, web.length); ok = document.execCommand('copy'); } catch (_) {}
+        if (!ok && navigator.clipboard) { try { await navigator.clipboard.writeText(web); ok = true; } catch (_) {} }
+        try { addr.blur(); } catch (_) {}
+        if (ok) c.textContent = '✅ 복사했어요 — 브라우저 주소창에 붙여넣어 주세요';
+        else { c.textContent = '⚠️ 자동 복사가 안 돼요 — 아래 안내대로 해 주세요'; $('xlHelp').classList.remove('hidden'); addr.focus(); addr.select(); }
       };
+      addr.onclick = () => { addr.select(); addr.setSelectionRange(0, web.length); };
       $('xlSheet').classList.remove('hidden');
       return;
     }

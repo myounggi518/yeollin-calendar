@@ -30,6 +30,7 @@ const CATEGORY_PROP = '업무속성'; // 일정 색 구분 기준 (노션 선택
 const WORKERS_PROP = '근무자';
 const PERSONAL_OFF_PROP = '개인휴무';
 const { buildRoster, rosterMonthAllowed, ROSTER_START_MONTH, structAllowedFor } = require('./roster');
+const worklog = require('./worklog');   // 근무배치표 → 개인 근무일지 엑셀
 
 const SERVER_CACHE_MS = Number(process.env.SERVER_CACHE_MS ?? 60 * 1000); // 같은 데이터를 1분 동안 여러 직원이 공유 → Notion 호출 절약
 const STALE_MAX_MS = 24 * 60 * 60 * 1000;   // Notion 장애 시 최대 24시간 전 데이터까지 대신 제공
@@ -1027,6 +1028,35 @@ async function handle(req, res) {
     } catch (e) {
       const code = e instanceof AppError ? e.code : 'NOTION_ERROR';
       if (!(e instanceof AppError)) console.error('Unexpected:', e);
+      return sendError(res, code);
+    }
+  }
+
+  // ── 개인 근무일지 엑셀 받기: /api/worklog?month=2026-12&name=정명기 ──
+  if (req.method === 'GET' && url.pathname === '/api/worklog') {
+    if (limited(`worklog:${ip}`, 20, 60 * 1000)) return sendError(res, 'TOO_MANY');
+    if (!NOTION_API_KEY) return sendError(res, 'NOT_CONFIGURED');
+    if (AUTH_ENABLED && !verifyToken(req)) return sendError(res, 'AUTH_REQUIRED');
+    const month = String(url.searchParams.get('month') || '');
+    const name = String(url.searchParams.get('name') || '').trim().slice(0, 20);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !name) return sendError(res, 'BAD_REQUEST');
+    if (!rosterMonthAllowed(month, Date.now()) || !worklog.worklogMonthAllowed(month)) {
+      return sendJson(res, 400, { error: `근무일지 엑셀은 ${worklog.WORKLOG_START_MONTH}부터 받을 수 있습니다.`, code: 'MONTH_OUT_OF_RANGE' });
+    }
+    try {
+      const file = worklog.buildWorklog(await getRoster(month), name);
+      if (!file) return sendJson(res, 404, { error: '근무배치표에 없는 이름입니다.', code: 'NOT_FOUND' });
+      const fname = worklog.worklogFileName(month, name);
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="worklog-${month}.xlsx"; filename*=UTF-8''${encodeURIComponent(fname)}`,
+        'Content-Length': file.length,
+        'Cache-Control': 'no-store',
+      });
+      return res.end(file);
+    } catch (e) {
+      const code = e instanceof AppError ? e.code : 'NOTION_ERROR';
+      if (!(e instanceof AppError)) console.error('근무일지 엑셀 실패:', e);
       return sendError(res, code);
     }
   }

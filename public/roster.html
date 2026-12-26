@@ -95,6 +95,19 @@ td.d{min-width:96px;max-width:130px}
 .p-items .chip,.p-items .off{display:inline-block;margin:0;text-align:left;padding:3px 7px;border-radius:6px}
 .p-empty{color:#6b7686;font-size:13px;padding:10px 0}
 .p-divider{font-size:12px;color:#6b7686;padding:10px 2px 2px;font-weight:700}
+/* 근무일지 엑셀 받기 (이름 버튼 줄) */
+.xl{display:flex;align-items:center;gap:8px;margin:0 0 10px;background:#fff;border:1px solid #dbe1e9;border-radius:10px;padding:8px 10px}
+.xl-t{flex:0 0 auto;font-size:13px;font-weight:750;color:#1d6b3a;white-space:nowrap}
+.xl-list{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:2px 0;scrollbar-width:thin}
+.xl-btn{flex:0 0 auto;border:1.5px solid #9fd3b0;background:#f1faf4;color:#1d6b3a;border-radius:999px;padding:7px 11px;font-weight:700;font-size:13px;white-space:nowrap;min-height:36px}
+.xl-btn.me{background:#1f8a4c;border-color:#1f8a4c;color:#fff}
+.p-xl{margin-left:auto}
+#xlSheet{position:fixed;inset:0;background:rgba(15,25,40,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding:12px}
+#xlSheet .box{background:#fff;border-radius:14px;padding:16px;max-width:460px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+#xlSheet h3{margin:0 0 6px;font-size:17px}
+#xlSheet p{margin:0 0 12px;font-size:13px;color:#4b5868;line-height:1.5}
+#xlSheet .go{display:block;text-align:center;background:#1f8a4c;color:#fff;font-weight:750;border-radius:10px;padding:12px;text-decoration:none;margin-bottom:8px}
+#xlSheet button{width:100%;margin-bottom:6px}
 @media(max-width:600px){
   body{padding:8px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
   table{font-size:11px}
@@ -117,11 +130,19 @@ td.d{min-width:96px;max-width:130px}
     <button id="current" type="button">이번 달</button>
     <button id="refresh" type="button">새로고침</button>
   </div>
+  <div class="xl hidden" id="xl"><span class="xl-t">📥 근무일지 엑셀</span><div class="xl-list" id="xlList" aria-label="직원별 근무일지 엑셀 받기"></div></div>
   <div id="status" role="status"></div>
   <div id="legend" aria-label="업무속성 색 안내"></div>
   <div class="wrap" id="wrap"><table id="tbl"></table></div>
   <section id="person" class="hidden" aria-live="polite"></section>
-  <p class="hint">이름을 누르면 그 직원의 한 달 일정만 모아 볼 수 있습니다.<br>
+  <div id="xlSheet" class="hidden" role="dialog" aria-modal="true"><div class="box">
+    <h3 id="xlT"></h3><p id="xlP"></p>
+    <a class="go" id="xlGo" href="#">받기</a>
+    <button type="button" id="xlCopy">🔗 주소 복사 (브라우저에 붙여넣기)</button>
+    <button type="button" id="xlX">닫기</button>
+  </div></div>
+  <p class="hint">위 「📥 근무일지 엑셀」에서 이름을 누르면 그 직원의 이 달 근무일지(엑셀)를 받을 수 있습니다.<br>
+  이름을 누르면 그 직원의 한 달 일정만 모아 볼 수 있습니다.<br>
   노션 「월간일정표」의 일정·근무자·휴무로 자동으로 만들어집니다. 오늘까지는 일정에 없는 직원도 휴무로 표시됩니다. 수정은 노션 월간일정표에서 해주세요.<br>
   표를 좌우로 밀어서 날짜를 볼 수 있습니다. 화면을 열어두면 5분마다 최신 내용을 확인합니다.</p>
 </main>
@@ -181,6 +202,55 @@ td.d{min-width:96px;max-width:130px}
     return a;
   }
 
+
+  // ── 근무일지 엑셀 받기 ──
+  const WORKLOG_START = '2026-12';   // 이 달부터 (서버 worklog.js 와 같게)
+  const ua = navigator.userAgent || '';
+  const IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const ANDROID = /Android/i.test(ua);
+  const STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const IN_APP = !STANDALONE && ((ANDROID && /; wv\)/.test(ua)) || (IOS && !/Safari\//.test(ua)) || /Notion/i.test(ua));
+  const IN_FRAME = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+  const xlUrl = (name) => `${location.origin}/api/worklog?month=${encodeURIComponent(month)}&name=${encodeURIComponent(name)}`;
+  const xlOn = () => !TEST && idx(month) >= idx(WORKLOG_START);
+  function downloadXl(name) {
+    const web = xlUrl(name);
+    const [y, m] = month.split('-').map(Number);
+    // 폰에서 노션 안(임베드·앱 안 화면)은 다운로드가 막혀 있어서 사파리·크롬으로 열어 받기
+    if ((IOS || ANDROID) && (IN_FRAME || IN_APP)) {
+      const u = new URL(web);
+      const ext = IOS ? 'x-safari-' + web
+        : `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+      const br = IOS ? '사파리' : '크롬(인터넷)';
+      $('xlT').textContent = `📥 ${name} · ${y}년 ${m}월 근무일지`;
+      $('xlP').textContent = `노션 안에서는 파일 받기가 막혀 있어요. 아래 초록 버튼을 누르면 ${br}에서 엑셀 파일이 열리거나 받아집니다.` + (IOS ? ' 열린 화면에서 공유 버튼 → 「파일에 저장」을 누르면 됩니다.' : '') + ` 안 열리면 「주소 복사」를 눌러 ${br} 주소창에 붙여넣어 주세요.`;
+      const a = $('xlGo'); a.href = ext; a.target = IN_FRAME ? '_top' : '_self'; a.textContent = IOS ? '🧭 사파리로 열어 받기' : '🌐 크롬으로 열어 받기';
+      const c = $('xlCopy'); c.textContent = '🔗 주소 복사 (브라우저에 붙여넣기)';
+      c.onclick = async () => {
+        try { await navigator.clipboard.writeText(web); c.textContent = '✅ 복사했어요 — 브라우저 주소창에 붙여넣어 주세요'; }
+        catch (_) { prompt('이 주소를 길게 눌러 복사해 주세요', web); }
+      };
+      $('xlSheet').classList.remove('hidden');
+      return;
+    }
+    // 컴퓨터·일반 브라우저: 바로 받기 (노션 임베드 안이면 새 창으로)
+    if (IN_FRAME) { window.open(web, '_blank', 'noopener'); return; }
+    const a = document.createElement('a'); a.href = web; a.download = ''; document.body.append(a); a.click(); a.remove();
+  }
+  $('xlX').onclick = () => $('xlSheet').classList.add('hidden');
+  $('xlSheet').onclick = (e) => { if (e.target === $('xlSheet')) $('xlSheet').classList.add('hidden'); };
+  function renderXl() {
+    const on = xlOn() && data && data.staff && data.staff.length;
+    $('xl').classList.toggle('hidden', !on);
+    if (!on) { $('xlList').replaceChildren(); return; }
+    $('xlList').replaceChildren(...data.staff.map((s) => {
+      const b = el('button', 'xl-btn' + (s.name === person ? ' me' : ''), s.name);
+      b.type = 'button'; b.title = `${s.name}님 ${month} 근무일지 엑셀 받기`;
+      b.onclick = () => downloadXl(s.name);
+      return b;
+    }));
+  }
+
   function render() {
     const i = idx(month);
     $('prev').disabled = i <= minIdx();
@@ -188,6 +258,7 @@ td.d{min-width:96px;max-width:130px}
     $('current').disabled = month === clampMonth(curMonth());
     const [y, m] = month.split('-').map(Number);
     $('month').textContent = `${y}년 ${m}월`;
+    renderXl();
     const tbl = $('tbl');
     const staffRow = person && data ? data.staff.find((s) => s.name === person) : null;
     if (person && data && !staffRow) person = null;   // 없는 이름이면 전체 표로
@@ -268,6 +339,7 @@ td.d{min-width:96px;max-width:130px}
     const back = el('button', 'p-back', '← 전체 표');
     back.type = 'button'; back.onclick = closePerson;
     head.append(back, el('h2', '', person));
+    if (xlOn() && s) { const xb = el('button', 'xl-btn p-xl', '📥 엑셀 받기'); xb.type = 'button'; xb.onclick = () => downloadXl(person); head.append(xb); }
     const frag = [head];
     if (!s) { frag.push(el('p', 'p-empty', '불러오는 중…')); box.replaceChildren(...frag); return; }
 

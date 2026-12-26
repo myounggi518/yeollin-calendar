@@ -106,8 +106,8 @@ td.d{min-width:96px;max-width:130px}
 #xlSheet .box{background:#fff;border-radius:14px;padding:16px;max-width:460px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 #xlSheet h3{margin:0 0 6px;font-size:17px}
 #xlSheet p{margin:0 0 12px;font-size:13px;color:#4b5868;line-height:1.5}
-#xlSheet .go{display:block;text-align:center;background:#1f8a4c;color:#fff;font-weight:750;border-radius:10px;padding:12px;text-decoration:none;margin-bottom:8px}
 #xlSheet button{width:100%;margin-bottom:6px}
+#xlCopy{background:#1f8a4c;color:#fff;border-color:#1f8a4c;font-weight:750;padding:12px}
 @media(max-width:600px){
   body{padding:8px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
   table{font-size:11px}
@@ -137,7 +137,6 @@ td.d{min-width:96px;max-width:130px}
   <section id="person" class="hidden" aria-live="polite"></section>
   <div id="xlSheet" class="hidden" role="dialog" aria-modal="true"><div class="box">
     <h3 id="xlT"></h3><p id="xlP"></p>
-    <a class="go" id="xlGo" href="#">받기</a>
     <button type="button" id="xlCopy">🔗 주소 복사 (브라우저에 붙여넣기)</button>
     <button type="button" id="xlX">닫기</button>
   </div></div>
@@ -218,13 +217,9 @@ td.d{min-width:96px;max-width:130px}
     const [y, m] = month.split('-').map(Number);
     // 폰에서 노션 안(임베드·앱 안 화면)은 다운로드가 막혀 있어서 사파리·크롬으로 열어 받기
     if ((IOS || ANDROID) && (IN_FRAME || IN_APP)) {
-      const u = new URL(web);
-      const ext = IOS ? 'x-safari-' + web
-        : `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(web)};end`;
       const br = IOS ? '사파리' : '크롬(인터넷)';
       $('xlT').textContent = `📥 ${name} · ${y}년 ${m}월 근무일지`;
-      $('xlP').textContent = `노션 안에서는 파일 받기가 막혀 있어요. 아래 초록 버튼을 누르면 ${br}에서 엑셀 파일이 열리거나 받아집니다.` + (IOS ? ' 열린 화면에서 공유 버튼 → 「파일에 저장」을 누르면 됩니다.' : '') + ` 안 열리면 「주소 복사」를 눌러 ${br} 주소창에 붙여넣어 주세요.`;
-      const a = $('xlGo'); a.href = ext; a.target = IN_FRAME ? '_top' : '_self'; a.textContent = IOS ? '🧭 사파리로 열어 받기' : '🌐 크롬으로 열어 받기';
+      $('xlP').textContent = `노션 안에서는 파일 받기가 막혀 있어요. 아래 「주소 복사」를 누른 뒤 ${br} 주소창에 붙여넣으면 엑셀 파일이 받아집니다.` + (IOS ? ' 열린 화면에서 공유 버튼 → 「파일에 저장」을 누르면 됩니다.' : '');
       const c = $('xlCopy'); c.textContent = '🔗 주소 복사 (브라우저에 붙여넣기)';
       c.onclick = async () => {
         try { await navigator.clipboard.writeText(web); c.textContent = '✅ 복사했어요 — 브라우저 주소창에 붙여넣어 주세요'; }

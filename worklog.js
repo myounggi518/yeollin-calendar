@@ -2,9 +2,9 @@
 /*
  * 개인 근무일지 엑셀 (근무배치표 → 명기님 양식 「열린기획 근무일지」)
  * 근무배치표(buildRoster 결과)에서 한 직원의 한 달을 꺼내 worklog-template.xlsx 에 채워 돌려줍니다.
- *  - 근무내용(D열): 그날 일정 제목들을 " / "로 이음. 휴무면 「휴무」. 아직 아무것도 없는 날(앞으로 날짜)은 빈칸
+ *  - 근무내용(C열): 그날 일정 제목들을 " / "로 이음. 휴무면 「휴무」(빨간 글자·왼쪽 정렬). 아직 아무것도 없는 날(앞으로 날짜)은 빈칸
  *  - 구조물(A열): 근무배치표 「구조물 체크」 기록이 있는 날 1
- *  - 날짜·요일·출근·퇴근·총시간·합계는 양식의 수식 그대로 (휴무면 00:00, 근무면 10:00~18:00)
+ *  - 날짜·출근·퇴근·총시간·합계는 양식의 수식 그대로 (휴무면 00:00, 근무면 10:00~18:00)
  * 폰 미리보기(아이폰 파일 보기 등)는 수식을 다시 계산하지 않아서, 수식 결과값도 함께 넣어 둡니다.
  * 바깥 패키지 없이 Node 기본 기능(zlib)만으로 xlsx(zip)를 읽고 씁니다.
  */
@@ -73,9 +73,9 @@ const excelSerial = (ymd) => { const [y, m, d] = ymd.split('-').map(Number); ret
 function cellRe(ref) { return new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>([\\s\\S]*?)</c>)`); }
 function styleOf(attrs) { const m = /\ss="(\d+)"/.exec(attrs || ''); return m ? ` s="${m[1]}"` : ''; }
 // 값 칸: 숫자 / 글자 / 빈칸
-function setValue(xml, ref, value) {
+function setValue(xml, ref, value, style = null) {
   return xml.replace(cellRe(ref), (_, attrs) => {
-    const s = styleOf(attrs);
+    const s = style ? ` s="${style}"` : styleOf(attrs);
     if (value == null || value === '') return `<c r="${ref}"${s}/>`;
     if (typeof value === 'number') return `<c r="${ref}"${s}><v>${value}</v></c>`;
     return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
@@ -122,6 +122,9 @@ function buildWorklog(roster, name) {
   xml = setValue(xml, 'C3', first);
   xml = setValue(xml, 'C4', name);
 
+  // 휴무 칸 모양(빨간 글자·왼쪽 정렬): 양식의 숨은 I6 칸 모양을 가져다 씀
+  const offStyle = (/<c r="I6"[^>]*?\ss="(\d+)"/.exec(xml) || [])[1];
+
   let structSum = 0, offCount = 0;
   for (let i = 0; i < 31; i++) {
     const r = FIRST_ROW + i, d = days[i];
@@ -129,19 +132,18 @@ function buildWorklog(roster, name) {
     if (d && d.struct) structSum++;
     if (isOff) offCount++;
     xml = setValue(xml, `A${r}`, d && d.struct ? 1 : null);
-    xml = setValue(xml, `D${r}`, d ? d.text : null);
+    xml = setValue(xml, `C${r}`, d ? d.text : null, isOff ? offStyle : null);
     xml = setResult(xml, `B${r}`, d ? first + i : '');
-    xml = setResult(xml, `C${r}`, d ? first + i : '');
-    xml = setResult(xml, `E${r}`, !d ? '' : isOff ? 0 : T_IN);
-    xml = setResult(xml, `F${r}`, !d ? '' : isOff ? 0 : T_OUT);
-    xml = setResult(xml, `G${r}`, !d || isOff ? 0 : T_OUT - T_IN);
+    xml = setResult(xml, `D${r}`, !d ? '' : isOff ? 0 : T_IN);
+    xml = setResult(xml, `E${r}`, !d ? '' : isOff ? 0 : T_OUT);
+    xml = setResult(xml, `F${r}`, !d || isOff ? 0 : T_OUT - T_IN);
     // 일정이 여러 개라 글이 길면 줄을 높여 두 줄·세 줄로 보이게
     const len = d ? d.text.length : 0;
     xml = setRowHeight(xml, r, len > 34 ? 45 : len > 16 ? 30 : 18.75);
   }
   xml = setResult(xml, 'A37', structSum);
   xml = setResult(xml, 'B37', days.length - offCount);
-  xml = setResult(xml, 'E37', offCount);
+  xml = setResult(xml, 'D37', offCount);
   sheet.data = Buffer.from(xml, 'utf8');
   return zip(files);
 }

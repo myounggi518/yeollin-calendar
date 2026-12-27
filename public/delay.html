@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>딜레이 도면판</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#fff;--ink:#1b1814;--sub:#625b50;--line:#d5cfc3;--floor:#f6f3ec;--stage:#e6dfd0;--gold:#f4c430;--red:#c81e2b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Pretendard,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{font-weight:600;min-height:40px;padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);cursor:pointer}
+select,input{min-height:42px;border:1px solid var(--sub);border-radius:8px;background:var(--floor);padding:0 8px;width:100%}
+.k{background:var(--ink);color:#fff;border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.sub{color:var(--sub);font-size:13px}
+/* 위: 현장 줄 */
+#top{display:flex;gap:6px;padding:8px 10px;align-items:center;border-bottom:1px solid var(--line)}
+#top select{flex:1;font-weight:700;font-size:16px}
+#top button{padding:0 10px;min-width:42px}
+/* 결과 띠 */
+#res{background:var(--gold);color:#1b1814;flex:none}
+#rl{display:flex;gap:4px;overflow-x:auto;padding:6px 8px;scrollbar-width:none}#rl::-webkit-scrollbar{display:none}
+#rl button{flex:none;border:0;background:none;text-align:left;padding:3px 9px;line-height:1.15;min-height:0;border-radius:6px;color:#1b1814}
+#rl button[aria-pressed=true]{background:#1b1814;color:#fff}
+#rl b{display:block;font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#rl small{display:block;font-size:12px;font-weight:600}#rl i{display:block;font-style:normal;font-size:11px;opacity:.75;white-space:nowrap}
+#info{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 10px 6px;font-size:12px;font-weight:600}
+#wbtn{min-height:28px;padding:0 10px;border:0;background:#1b1814;color:#fff;font-size:12px;border-radius:14px}
+#warns{margin:0;padding:8px 12px 8px 28px;background:#fff4f4;color:var(--red);font-weight:600;font-size:14px;max-height:30dvh;overflow:auto;border-bottom:1px solid var(--line)}#warns li{margin-bottom:4px}
+/* 가운데: 도면 */
+#mid{flex:1;position:relative;display:flex;min-height:120px}
+#area{flex:1;position:relative;overflow:hidden}
+#plan{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none;touch-action:none}
+#plan text{font-size:12px;fill:var(--ink)}#plan .s{fill:var(--sub)}#plan .b{font-weight:700}#hit>*{cursor:grab}
+#addw{position:absolute;left:10px;bottom:10px;z-index:2}
+#addb{box-shadow:0 2px 8px #0003}
+#addm{position:absolute;left:0;bottom:46px;background:var(--bg);border:1px solid var(--sub);border-radius:10px;padding:6px;display:grid;gap:4px;width:190px;box-shadow:0 4px 16px #0003}
+#addm button{border:0;text-align:left;min-height:38px}#addm button:hover{background:var(--floor)}
+/* 아래: 입력 시트 */
+#sheet{flex:none;border-top:3px solid var(--ink);background:var(--bg);display:flex;flex-direction:column;max-height:50dvh;padding-bottom:env(safe-area-inset-bottom)}
+#sheet.shut #pan{display:none}
+#sh{display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:48px;border:0;border-radius:0;width:100%;background:var(--bg);text-align:left}
+#sh h2{font-size:17px;margin:0;flex:1}#sh .big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}#sh em{font-style:normal;color:var(--sub)}
+#pan{overflow-y:auto;padding:0 12px 12px;overscroll-behavior:contain}
+.r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.r label,.r .lb{line-height:1.25;font-size:14px}.r small{display:block;color:var(--sub);font-size:12px}
+.f{display:flex;align-items:center;gap:4px}.f input{width:64px;text-align:center;font-weight:700;font-size:17px;padding:0 4px}.f i{font-style:normal;width:22px;color:var(--sub);font-size:13px}
+.f .pm{width:40px;padding:0;font-size:20px;line-height:1}.f select{width:160px}
+.e{grid-column:1/-1;color:var(--red);font-size:13px}.e:empty{display:none}[aria-invalid=true]{border:2px solid var(--red)}
+.sg{display:flex}.sg button{border-radius:0;margin-left:-1px;padding:0 10px;font-size:14px}.sg button:first-child{border-radius:8px 0 0 8px}.sg button:last-child{border-radius:0 8px 8px 0}.sg [aria-pressed=true]{background:var(--ink);color:#fff}
+.r.q{grid-template-columns:1fr}.r.q .sg{margin-top:6px}.r.q .sg button{flex:1}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--sub)}
+.out{background:var(--floor);padding:8px 10px;margin:8px 0;font-weight:600;font-size:14px;border-radius:6px}
+.tip{background:#fff8dc;padding:8px 10px;margin:8px 0;font-size:13px;border-radius:6px}
+.bt{display:flex;flex-wrap:wrap;gap:8px}
+/* 현장 만들기·설정 */
+#vf{position:fixed;inset:0;z-index:9;background:#0006;display:flex;align-items:flex-end;justify-content:center}
+#vf form{background:var(--bg);width:100%;max-width:560px;border-radius:14px 14px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:90dvh;overflow:auto}
+#vf h2{grid-column:1/-1;margin:0;font-size:19px}#vf label{font-size:13px;font-weight:600}#vf input,#vf select{margin-top:3px;background:var(--bg)}#vf .w{grid-column:1/-1}
+/* 빈 화면 */
+#empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#empty h1{font-size:22px;margin:0}#empty button{min-height:52px;font-size:17px;padding:0 24px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:auto;background:var(--ink);color:#fff;border-radius:10px;padding:6px 6px 6px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:10}#toast button{background:none;color:#fff;border-color:#fff}
+#box{position:fixed;left:12px;right:12px;bottom:70px;height:40dvh;z-index:10;font:13px/1.5 sans-serif}
+@media(min-width:860px){
+ #mid{flex-direction:row}
+ body.has #main{flex-direction:row}
+}
+#main{flex:1;display:flex;flex-direction:column;min-height:0}
+@media(min-width:860px){#main{flex-direction:row}#sheet{max-height:none;width:400px;border-top:0;border-left:3px solid var(--ink)}#sheet.shut #pan{display:block}#sh{pointer-events:none}}
+</style></head><body>
+<div id="top"><select id="venue" aria-label="현장 고르기"></select><button id="new" type="button" aria-label="새 현장">＋</button><button id="edit" type="button" aria-label="현장 설정">⚙︎</button><button id="copy" type="button" aria-label="현황표 복사">📋</button></div>
+<div id="empty" hidden><h1>딜레이 도면판</h1><p class="sub">행사장마다 스피커 위치와 온도를 넣으면<br>딜레이 값(ms)을 미리 계산합니다.<br>최종 값은 현장에서 스마트로 확인하세요.</p><button class="k" id="new2" type="button">＋ 새 현장 만들기</button></div>
+<div id="main">
+<div style="flex:1;display:flex;flex-direction:column;min-height:0">
+<section id="res"><div id="rl"></div><div id="info"><span id="note"></span><button id="wbtn" type="button" hidden></button></div></section>
+<ul id="warns" hidden></ul>
+<div id="mid"><div id="area"><svg id="plan" role="img" aria-label="스피커 배치 평면도"><g id="gfx"></g><g id="hit"></g></svg></div>
+<div id="addw"><button id="addb" class="k" type="button" aria-expanded="false">＋ 스피커</button><div id="addm" hidden></div></div></div>
+</div>
+<section id="sheet" class="shut"><button id="sh" type="button" aria-expanded="false"></button><div id="pan"></div></section>
+</div>
+<div id="vf" hidden><form id="vff"><h2 id="vt">새 현장</h2><label class="w">현장 이름<input id="v-name" autocomplete="off"></label><label>온도 ℃<input id="v-temp" inputmode="decimal"></label><label>귀 높이 m<input id="v-ear" inputmode="decimal"></label><label>공간 폭 m<input id="v-w" inputmode="decimal"></label><label>무대 앞 ~ 뒷벽 m<input id="v-l" inputmode="decimal"></label><label class="w" id="v-cl">시작 구성<select id="v-cfg"><option value="main,sub,center,delay">메인 + 서브 + 센터필 + 딜레이</option><option value="main,sub">메인 + 서브</option><option value="main,outer">메인 + 메인 바깥(LL·RR)</option><option value="main">메인만</option></select></label><p id="v-err" class="w" role="alert" style="color:var(--red);margin:0"></p><div class="bt w"><button class="k" id="v-ok">만들기</button><button type="button" id="v-no">닫기</button><button type="button" id="v-dup">이 현장 복사</button><button type="button" id="v-del">현장 지우기</button></div></form></div>
+<div id="toast" role="status" hidden><span id="tt"></span><button type="button" id="undo">되돌리기</button></div>
+<textarea id="box" readonly hidden aria-label="복사할 현황표"></textarea>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='delay-board-v1',N={main:'메인',outer:'메인 바깥',sub:'서브',center:'센터필',delay:'딜레이',down:'다운필',front:'프론트필',side:'사이드필'};
+const MD={'V25-Ⅱ':['a',.414,0,'VTX'],'A12':['a',.33,0,'VTX'],'4889':['a',.489,0,'VERTEC'],'A8':['a',.227,0,'VTX'],'V20':['a',.28,0,'VTX'],'4880':['s',.493,0,'VERTEC'],'G28':['s',.495,0,'VTX',1],'B28':['s',.508,0,'VTX'],'B18':['s',.552,0,'VTX'],'S28':['s',.493,0,'VTX'],'S25':['s',.566,0,'VTX'],'PRX918XLF':['s',.693,0,'PRX',1],'PRX725':['p',1.07,0,'PRX'],'PRX625':['p',1.053,0,'PRX'],'SRX912':['p',.585,0,'SRX']};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n1=n=>(Math.abs(n)<.05?0:n).toFixed(1),nn=n=>n==null?'':String(+(+n).toFixed(2)),num=t=>{t=String(t).trim().replace(',','.').replace('−','-');return t===''?null:Number(t)};
+let uid=Date.now();const id=()=>'s'+(uid++).toString(36);
+const mk=(type,o={})=>({id:id(),type,lr:type!=='center',gap:12,off:0,y:0,model:'',n:1,mount:'stack',h:null,h2:null,mx:null,my:null,ref:'',hear:'yes',lat:0,ma:null,mb:null,...o});
+function add(v,type){const m=v.sp.find(s=>s.type==='main'),g=m?m.gap:Math.round(v.w*.6),ds=v.sp.filter(s=>s.type==='delay').map(s=>s.y);
+ const s=mk(type,{gap:type==='front'?g/2:type==='side'?g+4:type==='outer'?Math.min(v.w-1,g*2):g,y:type==='delay'?(ds.length?Math.max(...ds)+10:15):['center','front','down'].includes(type)?.5:0});v.sp.push(s);return s}
+const venue=(name,temp,w,l,ear,cfg)=>{const v={id:id(),name,temp,w,l,ear,sp:[]};cfg.forEach(t=>add(v,t));return v};
+let S,drag=null,back=null,bad={};
+const V=()=>S.vs.find(v=>v.id===S.cur)||S.vs[0],sel=()=>{const v=V();return v.sp.find(s=>s.id===S.sel)||v.sp[0]};
+const grp=s=>s.pair||s.id,name=(v,s)=>{if(s.type==='outer')return'메인 바깥 LL·RR';const a=[...new Set(v.sp.filter(t=>t.type===s.type).map(grp))];return N[s.type]+(a.length>1||s.type==='delay'?' '+(a.indexOf(grp(s))+1):'')+(s.side?' '+s.side:'')},sameSide=(s,t)=>t.lr||(!s.lr&&Math.sign(t.off)===Math.sign(s.off)),sg=(s,k)=>s.side==='R'&&(k==='off'||k==='mx')?-1:1;
+const prevDelay=(v,s)=>v.sp.filter(t=>t.type==='delay'&&t!==s&&grp(t)!==grp(s)&&t.y<s.y&&sameSide(s,t)).sort((a,b)=>b.y-a.y)[0];
+/* 기준: 직접 고른 것 → 딜레이는 「메인 소리가 거의 안 들림」일 때만 바로 앞 딜레이 → 그 밖에는 메인 */
+const refOf=(v,s)=>{const m=v.sp.find(t=>t.type==='main');if(s===m)return null;const r=s.ref&&v.sp.find(t=>t.id===s.ref);if(r&&r!==s)return r;if(s.type==='delay'&&s.hear==='no'){const p=prevDelay(v,s);if(p)return p}return m};
+const loop=(v,s)=>{const seen=new Set([s]);let r=refOf(v,s);while(r){if(seen.has(r))return true;seen.add(r);r=refOf(v,r)}return false};
+const px=s=>s.lr?[s.gap/2,-s.gap/2]:[s.off],md=s=>MD[s.model],ln=s=>md(s)?md(s)[1]*s.n:null,hc=s=>s.h==null?null:md(s)?s.h+ln(s)/2:s.h2==null?s.h:(s.h+s.h2)/2;
+function mic(v,s){const m=v.sp.find(t=>t.type==='main'),x=s.lr?s.gap/2:s.off;let a;
+ if(s.type==='outer')a=[((m?m.gap/2:0)+s.gap/2)/2,(m?m.y:0)+10];
+ else if(s.type==='delay')a=[x-Math.min(3,Math.abs(x)*.3)*Math.sign(x),s.y+5];else if(s.type==='center')a=[m.gap*.2,s.y+4];else if(s.type==='sub')a=[x*.8,8];else if(s.type==='main')a=[x-Math.min(3,x*.3),8];else a=[x,s.y+3];
+ return[s.mx??a[0],s.my??a[1]]}
+function calc(v){
+ const c=331.3*Math.sqrt(1+v.temp/273.15),o={},w=[];let hm=false;
+ const get=s=>{if(o[s.id]!==undefined)return o[s.id];const r=refOf(v,s);if(!r)return o[s.id]=0;if(loop(v,s)){w.push(name(v,s)+'의 기준이 서로 물려 있습니다.');return o[s.id]=NaN}
+  const k=mic(v,s),H=hc(s)!=null&&hc(r)!=null;if(!H)hm=true;
+  /* 메인 바깥은 같은 쪽끼리(LL↔L, RR↔R)만 맞춤 */
+  const side=s.type==='outer'?1:0,d=t=>Math.min(...(t.lr&&side?[side*t.gap/2]:px(t)).map(x=>Math.hypot(x-k[0],t.y-k[1],H?hc(t)-v.ear:0)));
+  return o[s.id]=get(r)+(r.lat||0)+(d(r)-d(s))/c*1e3-(s.lat||0)};
+ v.sp.forEach(get);const lo=Math.min(0,...Object.values(o).filter(Number.isFinite));for(const i in o)o[i]-=lo;
+ if(lo<-.05)w.push(`메인보다 늦게 도착하는 스피커가 있어 메인도 ${n1(-lo)}ms 늦춥니다.`);
+ if(v.sp.some(s=>s.y>v.l))w.push('뒷벽 밖에 있는 스피커가 있습니다.');else if(v.sp.some(s=>s.type!=='main'&&mic(v,s)[1]>v.l))w.push('마이크 자리가 뒷벽 밖입니다.');
+ if(v.sp.some(s=>px(s).some(x=>Math.abs(x)>v.w/2)))w.push('벽보다 넓게 놓인 스피커가 있습니다.');if(hm&&v.sp.length>1)w.push('높이가 빈 스피커는 높이 차이를 빼고 계산했습니다.');
+ for(const s of v.sp){const m=md(s),rf=refOf(v,s),q=rf&&md(rf);if(!m)continue;
+  if(q&&q[3]!==m[3]&&!s.lat&&!rf.lat&&(s.ma==null||s.mb==null))w.push(`장비 지연 확인: ${name(v,s)}(${s.model})와 ${name(v,rf)}(${rf.model})은 계열이 달라 처리 시간이 다를 수 있습니다. 장비 지연을 넣거나 스마트로 재세요.`);
+  if(s.mount==='rig'&&s.model==='4880')w.push('4880 13번은 플라잉 금지입니다.');
+  if(s.mount==='stack'&&s.model==='A8'&&s.n>8)w.push('A8 전용 받침은 8통까지입니다.');
+  if(['A8','A12'].includes(s.model)&&s.n<3)w.push(`${name(v,s)}: ${s.model} 한두 통은 FL 프리셋을 쓰세요.`)}
+ return{o,w,c}}
+let G={};
+function draw(){
+ if(!S.vs.length)return;
+ const v=V(),r=calc(v),A=$('area'),W=A.clientWidth||340,AH=A.clientHeight||400,L=6,R=110,st=5,s=Math.max(2,Math.min((W-L-R)/v.w,(AH-20)/(v.l+st))),cx=L+v.w*s/2,Y=y=>6+(y+st)*s,X=x=>cx-x*s;G={s,cx,st};
+ let g=`<rect x="${L}" y="6" width="${v.w*s}" height="${(v.l+st)*s}" fill="var(--floor)" stroke="var(--ink)" stroke-width="2"/><rect x="${X(v.w*.3)}" y="6" width="${v.w*.6*s}" height="${Math.max(4,st*s-8)}" fill="var(--stage)"/><text x="${cx}" y="${6+st*s/2}" text-anchor="middle" class="s">무대</text>`;
+ const step=v.l>60?20:v.l>25?10:5;for(let y=step;y<v.l;y+=step)g+=`<line x1="${L}" x2="${L+v.w*s}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${L+4}" y="${Y(y)-3}" class="s">${y}m</text>`;
+ const cur=sel(),lab=[],hits=[];
+ [...v.sp].sort((a,b)=>(b.type==='sub')-(a.type==='sub')||(a===cur)-(b===cur)).forEach(p=>{const on=p===cur,q=p.type==='sub'?20:12;
+  if(p.lr)g+=`<line x1="${X(p.gap/2)}" x2="${X(-p.gap/2)}" y1="${Y(p.y)}" y2="${Y(p.y)}" stroke="var(--sub)" stroke-dasharray="2 4"/>`;
+  px(p).forEach(x=>{g+=p.type==='outer'?`<polygon points="${X(x)},${Y(p.y)-q/1.5} ${X(x)+q/1.5},${Y(p.y)} ${X(x)},${Y(p.y)+q/1.5} ${X(x)-q/1.5},${Y(p.y)}" fill="${on?'var(--gold)':'var(--ink)'}" stroke="var(--ink)" stroke-width="2"/>`:`<rect x="${X(x)-q/2}" y="${Y(p.y)-q/2}" width="${q}" height="${q}" fill="${on?'var(--gold)':p.type==='sub'?'var(--bg)':'var(--ink)'}" stroke="var(--ink)" stroke-width="2"/>`;hits.push(`<circle data-i="${p.id}" cx="${X(x)}" cy="${Y(p.y)}" r="20" fill="transparent"/>`)});
+  lab.push({p,on,x:Math.max(...px(p).map(X)),y:Y(p.y)})});
+ if(refOf(v,cur)||cur.type==='main'){const k=mic(v,cur);g+=`<circle cx="${X(k[0])}" cy="${Y(k[1])}" r="7" fill="var(--red)"/><text x="${X(k[0])+10}" y="${Y(k[1])+4}">마이크</text>`;hits.push(`<circle data-m="${cur.id}" cx="${X(k[0])}" cy="${Y(k[1])}" r="20" fill="transparent"/>`)}
+ lab.sort((a,b)=>a.y-b.y||v.sp.indexOf(a.p)-v.sp.indexOf(b.p));let py=-9;const lx=L+v.w*s+10;for(const l of lab){const ty=Math.max(l.y+4,py+17);py=ty;g+=`<path d="M${l.x+10} ${l.y}L${lx-3} ${ty-4}" stroke="var(--sub)" fill="none"/><text x="${lx}" y="${ty}" class="${l.on?'b':''}">${esc(name(v,l.p).replace('메인 바깥 LL·RR','LL·RR'))} ${Number.isFinite(r.o[l.p.id])?n1(r.o[l.p.id]):'—'}</text>`}
+ const H=Math.max(AH,py+8);$('plan').setAttribute('viewBox',`0 0 ${W} ${H}`);$('gfx').innerHTML=g;if(!drag)$('hit').innerHTML=hits.join('');
+ const err=Object.keys(bad).length;
+ $('rl').innerHTML=v.sp.map(p=>{const rf=refOf(v,p);return`<button type="button" data-p="${p.id}" aria-pressed="${p===cur}"><small>${esc(name(v,p))}</small><b>${Number.isFinite(r.o[p.id])?n1(r.o[p.id]):'—'}</b><i>${rf?esc(name(v,rf))+' 기준':'기준'}</i></button>`}).join('');
+ $('note').textContent=`ms · ${nn(v.temp)}℃ · 소리 초속 ${n1(r.c)}m`+(err?' · 빨간 칸 확인':'');
+ const wb=$('wbtn');wb.hidden=!r.w.length;wb.textContent=`⚠️ 확인 ${r.w.length}건`;if(!r.w.length)$('warns').hidden=true;$('warns').innerHTML=r.w.map(x=>`<li>${esc(x)}</li>`).join('');
+ const le=$('len');if(le)le.textContent=`길이 약 ${nn(ln(cur))}m`+(cur.h==null?'':`, 맨 위 약 ${nn(cur.h+ln(cur))}m`)+' (통 사이 각도는 뺀 값)';
+ const rf=refOf(v,cur);$('sh').innerHTML=`<h2>${esc(name(v,cur))}<br><em class="sub">${rf?esc(name(v,rf))+' 소리에 맞춘 값':'모든 스피커의 기준'}</em></h2><span class="big">${Number.isFinite(r.o[cur.id])?n1(r.o[cur.id])+'ms':'—'}</span><span aria-hidden="true">${$('sheet').classList.contains('shut')?'▲':'▼'}</span>`;
+ meas(cur,r);
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+function meas(s,r){const e=$('mo');if(!e)return;if(s.ma==null||s.mb==null){e.textContent='두 시간을 넣으면 콘솔에 넣을 값이 나옵니다.';return}const t=s.ma-s.mb;e.textContent=t<0?'순서가 바뀐 것 같습니다. 두 값을 확인해 주세요.':`실측 확정값 ${t.toFixed(2)}ms`+(Number.isFinite(r.o[s.id])?` (계산값과 ${n1(Math.abs(t-r.o[s.id]))}ms 차이)`:'')}
+const STEP={n:1,lat:.1,ma:.1,mb:.1};
+const F=(k,l,h,u='m',np)=>`<div class="r"><label for="p-${k}">${l}${h?`<small>${h}</small>`:''}</label><div class="f">${np?'':`<button type="button" class="pm" data-st="${k}" data-d="-1" aria-label="${l} 줄이기">−</button>`}<input id="p-${k}" data-k="${k}" inputmode="decimal" autocomplete="off">${np?'':`<button type="button" class="pm" data-st="${k}" data-d="1" aria-label="${l} 늘리기">+</button>`}<i>${u}</i></div><p class="e" id="e-${k}"></p></div>`,
+ SG=(k,l,o,c,cls='')=>`<div class="r ${cls}"><span class="lb">${l}</span><div class="sg">${o.map(([v,t])=>`<button type="button" data-sg="${k}" data-v="${v}" aria-pressed="${String(c)===v}">${t}</button>`).join('')}</div></div>`;
+function panel(open){
+ if(!S.vs.length)return;
+ const v=V(),s=sel(),m=v.sp.find(t=>t.type==='main'),isM=s===m,rf=refOf(v,s),isO=s.type==='outer',pv=s.type==='delay'&&prevDelay(v,s);bad={};
+ $('pan').innerHTML=(isM?'':`<div class="bt" style="justify-content:flex-end;padding-top:6px"><button type="button" id="del">빼기</button></div>`)
+ +(pv&&!s.ref?SG('hear','이 자리에서 메인 소리가 들리나요?',[['yes','잘 들림 → 메인에 맞춤'],['no','거의 안 들림 → '+esc(name(v,pv))+'에 맞춤']],s.hear||'yes','q'):'')
+ +(isM||isO?'':SG('lr','놓는 방법',s.type==='delay'?[['lr','좌우 같음'],['dual','좌우 다름'],['one','하나']]:[['lr','좌우 LR'],['one','하나']],s.side?'dual':s.lr?'lr':'one')+(s.side?`<div class="r"><span class="lb">고칠 쪽<small>L과 R은 출력을 나눠 딜레이를 따로 넣으세요</small></span><div class="sg">${v.sp.filter(t=>grp(t)===grp(s)).map(t=>`<button type="button" data-go="${t.id}" aria-pressed="${t===s}">${t.side}</button>`).join('')}</div></div>`:s.type==='delay'&&!s.lr?'<p class="sub" style="padding:6px 0">모노 딜레이는 L+R을 합친 신호를 보내세요. 가까운 쪽 메인에 맞춥니다.</p>':''))
+ +(isO?'<p class="tip">LL은 L에, RR은 R에 맞춥니다. 메인과 같은 소리가 겹치므로 한 자리(빨간 점)에서만 정확히 맞습니다. 겹치는 객석 자리를 스마트로 확인하세요.</p>':'')
+ +(s.lr?F('gap',isO?'LL과 RR 사이 간격':'좌우 간격',isO?'LL에서 RR까지':'왼쪽 스피커에서 오른쪽 스피커까지'):s.side?F('off',s.side==='L'?'중앙에서 왼쪽으로':'중앙에서 오른쪽으로','무대를 볼 때 기준'):F('off','중앙에서 옆으로','무대를 볼 때 왼쪽이 +'))
+ +(isM?'':F('y',isO?'메인 줄에서 앞뒤':'메인 줄에서 거리',isO?'메인 앞면 바로 아래에서, 뒤로 물리면 −':'메인 앞면 바로 아래 바닥에서 객석 쪽으로 잰 거리'))
+ +`<div class="r"><label for="p-model">스피커 모델${isO?'<small>메인과 따로 고르세요</small>':''}</label><div class="f"><select id="p-model"><option value="">직접 입력</option>${(s.type==='sub'?[['s','서브']]:[['a','라인어레이'],['p','포인트소스']]).map(([c,l])=>`<optgroup label="${l}">${Object.keys(MD).filter(k=>MD[k][0]===c).map(k=>`<option${s.model===k?' selected':''}>${k}</option>`).join('')}</optgroup>`).join('')}</select></div></div>`
+ +SG('mount','설치',md(s)?.[4]?[['stack','스택 전용']]:[['stack','스택'],['rig','리깅']],s.mount)
+ +(md(s)?F('n','세로 통 수',s.lr?'한쪽에 쌓거나 매단 수':'쌓거나 매단 수','통')+F('h','맨 아래 높이',s.mount==='rig'?'현장에서 제일 아래 통 밑까지 잰 높이':'바닥에서 제일 아래 통 밑까지')+'<p class="out" id="len"></p>':F('h','맨 아래 높이','바닥에서')+F('h2','맨 위 높이','바닥에서, 모르면 비워 두기'))
+ +(isM?'':`<details id="dt"${open?' open':''}><summary>자세히 (기준 · 마이크 · 스마트 실측) ▾</summary><div class="r"><label for="p-ref">맞출 기준</label><div class="f"><select id="p-ref"><option value="">자동 (${esc(name(v,autoRef(v,s)))})</option>${v.sp.filter(t=>t!==s&&!chain(v,t,s)).map(t=>`<option value="${t.id}"${s.ref===t.id?' selected':''}>${esc(name(v,t))}</option>`).join('')}</select></div></div>`
+ +F('mx','마이크 좌우',s.side?'중앙에서 '+(s.side==='L'?'왼쪽':'오른쪽')+'으로 잰 거리':isO?'중앙에서 L 쪽으로 잰 거리':'중앙에서 잰 거리, 왼쪽이 +')+F('my','마이크 앞뒤','메인 줄에서 잰 거리')+`<div class="bt" style="margin:8px 0"><button type="button" id="am">마이크 자리 자동으로</button></div>`+F('lat','장비 지연','앰프·프로세서 처리 시간, 모르면 0','ms')
+ +F('ma',esc(name(v,rf))+'만 켠 도착 시간','이 마이크 자리에서','ms',1)+F('mb',esc(name(v,s))+'만 켠 도착 시간','같은 자리에서','ms',1)+`<p class="out" id="mo"></p></details>`)
+ +(isM?'<p class="sub" style="padding-top:8px">메인은 모든 스피커의 기준입니다. 서브 값은 거리만으로 맞지 않아 참고값입니다. 하중·리깅 안전은 계산하지 않으니 베뉴와 JBL 리깅 설명서로 확인하세요.</p>':'');
+ sync()}
+const autoRef=(v,s)=>{const k=s.ref;s.ref='';const r=refOf(v,s);s.ref=k;return r},chain=(v,t,s)=>{let r=t,i=0;while(r&&i++<50){if(r===s)return true;r=refOf(v,r)}return false};
+function sync(){const v=V(),s=sel(),k=mic(v,s);document.querySelectorAll('#pan [data-k]').forEach(e=>{if(e===document.activeElement)return;const q=e.dataset.k;const z=q==='mx'?k[0]:q==='my'?k[1]:s[q];e.value=nn(z==null?z:z*sg(s,q)||0)})}
+function venues(){$('venue').innerHTML=S.vs.map(v=>`<option value="${esc(v.id)}"${v===V()?' selected':''}>${esc(v.name)}</option>`).join('')}
+function all(open){const e=!S.vs.length;$('empty').hidden=!e;$('main').hidden=e;$('top').hidden=e;if(e){try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}return}venues();panel(open);draw()}
+const LIM={n:[1,24],gap:[.5,200],off:[-100,100],y:[-30,300],h:[0,50],h2:[0,50],mx:[-100,100],my:[-30,320],lat:[0,200],ma:[0,3000],mb:[0,3000]};
+const OPT=['h','h2','mx','my','lat','ma','mb'];
+function setVal(k,n,el){const s=sel();let m='';
+ if(n===null){if(!OPT.includes(k))m='숫자를 넣어 주세요';else s[k]=k==='lat'?0:null}else if(!Number.isFinite(n))m='숫자만 넣어 주세요';else if(k==='n'&&n%1)m='통 수는 정수로 넣어 주세요';else if(n<LIM[k][0]||n>LIM[k][1])m=`${LIM[k][0]}~${LIM[k][1]} 사이로 넣어 주세요`;else if(k==='off'&&s.side&&n<0)m='0 이상으로 넣어 주세요';else s[k]=n*sg(s,k);
+ $('e-'+k).textContent=m;el.setAttribute('aria-invalid',!!m);if(m)bad[k]=1;else delete bad[k];sync();draw()}
+$('pan').addEventListener('input',e=>{const k=e.target.dataset.k;if(k)setVal(k,num(e.target.value),e.target)});
+$('pan').addEventListener('change',e=>{if(e.target.id==='p-ref'){sel().ref=e.target.value;panel(true);draw()}else if(e.target.id==='p-model'){const s=sel(),op=$('dt')?.open;s.model=e.target.value;const m=md(s);if(m){s.n=m[0]==='a'?(s.type==='center'?1:4):1;if(m[4])s.mount='stack'}else s.n=1;panel(op);draw()}});
+$('pan').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=sel(),v=V(),op=$('dt')?.open;
+ if(b.dataset.st){const k=b.dataset.st,el=$('p-'+k),cur=num(el.value),st=STEP[k]||.5,base=cur==null||!Number.isFinite(cur)?(k==='h'||k==='h2'?0:0):cur;setVal(k,Math.round((base+st*b.dataset.d)/st)*st,el);el.value=nn(Math.round((base+st*b.dataset.d)/st)*st)}
+ else if(b.dataset.go){S.sel=b.dataset.go;panel(op);draw()}
+ else if(b.dataset.sg==='lr'){const to=b.dataset.v,o=v.sp.find(t=>t!==s&&s.pair&&t.pair===s.pair);if(to==='dual'){if(!s.side){const x=s.lr?s.gap/2:Math.abs(s.off)||6,q={...s,id:id(),lr:false,side:'R',pair:s.id,off:-x,mx:s.mx==null?null:-Math.abs(s.mx),ma:null,mb:null};Object.assign(s,{lr:false,side:'L',pair:s.id,off:x,mx:s.mx==null?null:Math.abs(s.mx),ma:null,mb:null});v.sp.splice(v.sp.indexOf(s)+1,0,q)}}
+  else{if(o){if(to==='lr'){const L=s.side==='L'?s:o;s.gap=Math.max(.5,Math.abs(s.off)+Math.abs(o.off));s.y=L.y;s.mx=s.mx==null?null:Math.abs(s.mx)}v.sp=v.sp.filter(t=>t!==o);v.sp.forEach(t=>{if(t.ref===o.id)t.ref=s.id})}delete s.side;delete s.pair;s.lr=to==='lr'}
+  panel(op);draw()}
+ else if(b.dataset.sg==='hear'){v.sp.filter(t=>grp(t)===grp(s)).forEach(t=>t.hear=b.dataset.v);panel(op);draw()}
+ else if(b.dataset.sg){s[b.dataset.sg]=b.dataset.v;panel(op);draw()}
+ else if(b.id==='am'){s.mx=s.my=null;sync();draw()}
+ else if(b.id==='del'){keep(name(v,{...s,side:''})+'을(를) 뺐습니다.');const gone=v.sp.filter(t=>grp(t)===grp(s)).map(t=>t.id);v.sp=v.sp.filter(t=>!gone.includes(t.id));v.sp.forEach(t=>{if(gone.includes(t.ref))t.ref=''});S.sel=v.sp[0].id;all()}});
+const openSheet=o=>{$('sheet').classList.toggle('shut',!o);$('sh').setAttribute('aria-expanded',o);requestAnimationFrame(draw)};
+$('sh').onclick=()=>openSheet($('sheet').classList.contains('shut'));
+$('rl').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){S.sel=b.dataset.p;panel();openSheet(true)}});
+$('wbtn').onclick=()=>{$('warns').hidden=!$('warns').hidden;requestAnimationFrame(draw)};
+const ADD=['sub','center','delay','outer','down','front','side'];
+$('addm').innerHTML=ADD.map(t=>`<button type="button" data-t="${t}">＋ ${t==='outer'?'메인 바깥 (LL·RR)':N[t]}</button>`).join('');
+$('addb').onclick=()=>{const h=!$('addm').hidden;$('addm').hidden=h;$('addb').setAttribute('aria-expanded',!h)};
+$('addm').addEventListener('click',e=>{const t=e.target.dataset.t;if(!t)return;const v=V();if(t==='outer'&&v.sp.some(s=>s.type==='outer')){say('메인 바깥은 한 벌만 넣을 수 있습니다.');return}S.sel=add(v,t).id;$('addm').hidden=true;panel();openSheet(true)});
+const plan=$('plan'),pt=e=>{const b=plan.getBoundingClientRect(),vb=plan.viewBox.baseVal,k=vb&&vb.width?Math.max(vb.width/b.width,vb.height/b.height):1,ox=(b.width*k-vb.width)/2,oy=(b.height*k-vb.height)/2;return[(G.cx-((e.clientX-b.left)*k-ox))/G.s,(((e.clientY-b.top)*k-oy)-6)/G.s-G.st]},hf=n=>Math.round(n*2)/2;
+plan.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-i],[data-m]');if(!t)return;const i=t.dataset.i||t.dataset.m;if(t.dataset.i&&S.sel!==i){S.sel=i;panel()}const s=sel(),p=pt(e);drag={m:!!t.dataset.m,p,go:false,sg:!t.dataset.m&&s.lr&&p[0]<0?-1:1};try{plan.setPointerCapture(e.pointerId)}catch{}document.activeElement?.blur?.();draw()});
+plan.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e),s=sel(),v=V();if(!drag.go&&Math.hypot(p[0]-drag.p[0],p[1]-drag.p[1])*G.s<6)return;drag.go=true;const x=Math.max(-v.w/2,Math.min(v.w/2,hf(p[0]))),y=Math.max(-4,Math.min(v.l,hf(p[1])));
+ if(drag.m){s.mx=s.type==='outer'?Math.abs(x):x;s.my=y}else{if(s.lr)s.gap=Math.max(1,x*drag.sg*2);else s.off=s.side==='L'?Math.max(.5,x):s.side==='R'?Math.min(-.5,x):x;if(refOf(v,s))s.y=y}sync();draw()});
+const end=()=>{if(drag){const g=drag.go;drag=null;if(g)panel($('dt')?.open);else openSheet(true);draw()}};plan.addEventListener('pointerup',end);plan.addEventListener('pointercancel',end);
+let tm;function keep(t){back=JSON.stringify(S);$('tt').textContent=t;$('undo').hidden=false;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,8000)}
+function say(t){$('tt').textContent=t;$('undo').hidden=true;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,4000)}
+$('undo').onclick=()=>{S=JSON.parse(back);$('toast').hidden=true;all()};
+$('venue').onchange=e=>{S.cur=e.target.value;S.sel=V().sp[0].id;panel();draw()};
+let mode='new';function form(m){mode=m;const v=m==='new'?{name:'',temp:20,ear:1.2,w:24,l:30}:V();for(const k of['name','temp','ear','w','l'])$('v-'+k).value=k==='name'?v.name:nn(v[k]);$('vt').textContent=m==='new'?'새 현장':'현장 설정';$('v-ok').textContent=m==='new'?'만들기':'저장';for(const i of['v-dup','v-del'])$(i).hidden=m==='new';$('v-cl').hidden=m!=='new';$('v-err').textContent='';$('vf').hidden=false}
+$('new').onclick=$('new2').onclick=()=>{form('new');$('v-name').focus()};$('edit').onclick=()=>form('edit');$('v-no').onclick=()=>$('vf').hidden=true;
+$('vf').addEventListener('click',e=>{if(e.target.id==='vf')$('vf').hidden=true});
+$('vff').onsubmit=e=>{e.preventDefault();const nm=$('v-name').value.trim(),q=['temp','ear','w','l'].map(k=>num($('v-'+k).value)),lim=[[-30,50],[0,20],[3,300],[3,300]],lb=['온도','귀 높이','공간 폭','무대 앞 ~ 뒷벽'];const i=q.findIndex((n,j)=>n===null||!Number.isFinite(n)||n<lim[j][0]||n>lim[j][1]);
+ if(!nm)return $('v-err').textContent='현장 이름을 넣어 주세요.';if(i>=0)return $('v-err').textContent=`${lb[i]}: ${lim[i][0]}~${lim[i][1]} 사이 숫자를 넣어 주세요.`;
+ const[temp,ear,w,l]=q;if(mode==='new'){const v=venue(nm,temp,w,l,ear,$('v-cfg').value.split(','));S.vs.unshift(v);S.cur=v.id;S.sel=v.sp[0].id}else Object.assign(V(),{name:nm,temp,ear,w,l});$('vf').hidden=true;all()};
+$('v-dup').onclick=()=>{const v=JSON.parse(JSON.stringify(V())),mp={};v.id=id();v.name+=' 복사';v.sp.forEach(s=>{const o=s.id;s.id=mp[o]=id();s.ma=s.mb=null});v.sp.forEach(s=>{s.ref=mp[s.ref]||'';if(s.pair)s.pair=mp[s.pair]||s.pair});S.vs.unshift(v);S.cur=v.id;S.sel=v.sp[0].id;all();form('edit')};
+$('v-del').onclick=()=>{keep('현장을 지웠습니다.');S.vs=S.vs.filter(v=>v!==V());S.cur=S.vs[0]?.id||null;S.sel=S.vs[0]?.sp[0].id||null;$('vf').hidden=true;all()};
+$('copy').onclick=async()=>{const v=V(),r=calc(v),t=[`${v.name} 딜레이 현황표`,`온도 ${nn(v.temp)}℃, 폭 ${nn(v.w)}m, 길이 ${nn(v.l)}m, 귀 높이 ${nn(v.ear)}m`,...v.sp.map(s=>{const k=mic(v,s),rf=refOf(v,s);return`- ${name(v,s)}: ${Number.isFinite(r.o[s.id])?n1(r.o[s.id]):'—'}ms | ${s.lr?'간격 '+nn(s.gap):(s.side?'중앙에서 '+(s.side==='L'?'왼쪽 ':'오른쪽 ')+nn(Math.abs(s.off)):'옆으로 '+nn(s.off))}m, 거리 ${nn(s.y)}m, 맨 아래 높이 ${s.h==null?'미입력':nn(s.h)+'m'}, ${s.model?s.model+' '+s.n+'통 ':''}${s.mount==='rig'?'리깅':'스택'}`+(rf?` | 기준 ${name(v,rf)}, 마이크 좌우 ${nn(k[0])}m 앞뒤 ${nn(k[1])}m`:'')+(s.lat?` | 장비 지연 ${nn(s.lat)}ms`:'')+(s.ma!=null&&s.mb!=null?` | 실측 ${(s.ma-s.mb).toFixed(2)}ms`:'')})].join('\n');
+ try{await navigator.clipboard.writeText(t);$('box').hidden=true;say('현황표를 복사했습니다.')}catch{$('box').hidden=false;$('box').value=t;$('box').select();say('아래 글을 길게 눌러 복사해 주세요.')}};
+document.addEventListener('click',e=>{if(!e.target.closest('#addw'))$('addm').hidden=true;if(!e.target.closest('#box,#copy'))$('box').hidden=true});
+window.DB={calc,venue,add,refOf,mk};   /* 계산 확인용 */
+function start(){let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}S=s&&Array.isArray(s.vs)?s:{vs:[],cur:null,sel:null};S.vs=S.vs.filter(v=>v&&Array.isArray(v.sp)&&v.sp.length);S.vs.forEach(v=>v.sp.forEach(x=>{if(x.hear===undefined)x.hear='yes'}));all();new ResizeObserver(()=>draw()).observe($('area'))}
+start();
+}
+</script></body></html>

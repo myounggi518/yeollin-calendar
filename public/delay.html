@@ -69,8 +69,8 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 #main{flex:1;display:flex;flex-direction:column;min-height:0}
 @media(min-width:860px){#main{flex-direction:row}#sheet{max-height:none;width:400px;border-top:0;border-left:3px solid var(--ink)}#sheet.shut #pan{display:block}#sh{pointer-events:none}}
 </style></head><body>
-<div id="top"><select id="venue" aria-label="현장 고르기"></select><button id="new" type="button" aria-label="새 현장">＋</button><button id="edit" type="button" aria-label="현장 설정">⚙︎</button><button id="copy" type="button" aria-label="현황표 복사">📋</button></div>
-<div id="empty" hidden><h1>딜레이 도면판</h1><p class="sub">행사장마다 스피커 위치와 온도를 넣으면<br>딜레이 값(ms)을 미리 계산합니다.<br>최종 값은 현장에서 스마트로 확인하세요.</p><button class="k" id="new2" type="button">＋ 새 현장 만들기</button></div>
+<div id="top"><a id="back" href="/app#tech" hidden aria-label="열린앱으로" style="font-size:26px;font-weight:700;color:var(--ink);text-decoration:none;padding:0 6px">‹</a><select id="venue" aria-label="현장 고르기"></select><button id="new" type="button" aria-label="새 현장">＋</button><button id="edit" type="button" aria-label="현장 설정">⚙︎</button><button id="copy" type="button" aria-label="현황표 복사">📋</button></div>
+<div id="empty" hidden><a id="back2" href="/app#tech" hidden style="align-self:flex-start;font-weight:700;color:#1f5fbf;text-decoration:none">‹ 기술지원</a><h1>딜레이 도면판</h1><p class="sub">행사장마다 스피커 위치와 온도를 넣으면<br>딜레이 값(ms)을 미리 계산합니다.<br>최종 값은 현장에서 스마트로 확인하세요.</p><button class="k" id="new2" type="button">＋ 새 현장 만들기</button></div>
 <div id="main">
 <div style="flex:1;display:flex;flex-direction:column;min-height:0">
 <section id="res"><div id="rl"></div><div id="info"><span id="note"></span><button id="wbtn" type="button" hidden></button></div></section>
@@ -215,7 +215,7 @@ $('copy').onclick=async()=>{const v=V(),r=calc(v),t=[`${v.name} 딜레이 현황
  try{await navigator.clipboard.writeText(t);$('box').hidden=true;say('현황표를 복사했습니다.')}catch{$('box').hidden=false;$('box').value=t;$('box').select();say('아래 글을 길게 눌러 복사해 주세요.')}};
 document.addEventListener('click',e=>{if(!e.target.closest('#addw'))$('addm').hidden=true;if(!e.target.closest('#box,#copy'))$('box').hidden=true});
 window.DB={calc,venue,add,refOf,mk};   /* 계산 확인용 */
-function start(){let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}S=s&&Array.isArray(s.vs)?s:{vs:[],cur:null,sel:null};S.vs=S.vs.filter(v=>v&&Array.isArray(v.sp)&&v.sp.length);S.vs.forEach(v=>v.sp.forEach(x=>{if(x.hear===undefined)x.hear='yes'}));all();new ResizeObserver(()=>draw()).observe($('area'))}
+function start(){const fa=new URLSearchParams(location.search).get('from')==='app'||matchMedia('(display-mode: standalone)').matches||navigator.standalone;$('back').hidden=$('back2').hidden=!fa;let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}S=s&&Array.isArray(s.vs)?s:{vs:[],cur:null,sel:null};S.vs=S.vs.filter(v=>v&&Array.isArray(v.sp)&&v.sp.length);S.vs.forEach(v=>v.sp.forEach(x=>{if(x.hear===undefined)x.hear='yes'}));all();new ResizeObserver(()=>draw()).observe($('area'))}
 start();
 }
 </script></body></html>

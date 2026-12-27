@@ -155,16 +155,17 @@ a{color:inherit}
 .urg b{font-size:16px}.urg p{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .kind{font-size:12px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;color:#fff;background:var(--rd)}
 </style>
-<main id="v-note" class="view">
-  <div class="ncol">
-  <div class="sec"><h2>🚨 긴급안건</h2></div>
-  <button class="add" id="urg-open">+ 긴급안건 올리기</button>
-  <div id="urg-list"></div>
-  </div><div class="ncol">
-  <div class="sec"><h2>📢 공지사항</h2></div>
-  <button class="add" id="nt-open" style="background:var(--bl)">+ 새 공지 쓰기</button>
-  <div id="note-list"></div>
+<style>
+.tk{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:10px 0;text-decoration:none;color:var(--ink)}
+.tk em{font-style:normal;font-size:30px;line-height:1}.tk b{display:block;font-size:17px}.tk span{font-size:13px;color:var(--mute)}
+.tk:active{transform:scale(.98)}
+</style>
+<main id="v-tech" class="view">
+  <div class="seg" id="tech-seg"><button class="on" data-m="snd">🔊 음향</button><button data-m="vid">🎬 영상</button></div>
+  <div id="tech-snd">
+    <a class="tk" href="/delay?from=app"><em>📐</em><div><b>딜레이 도면판</b><span>행사장마다 스피커 위치·온도를 넣으면 딜레이 값(ms)을 미리 계산해요. 최종 값은 현장에서 스마트로 확인하세요.</span></div></a>
   </div>
+  <div id="tech-vid" hidden><div class="empty">영상 기술지원은 준비 중이에요</div></div>
 </main>
 
 <style>
@@ -183,8 +184,18 @@ a{color:inherit}
 .file span{font-size:13px;color:var(--mute);white-space:nowrap}
 </style>
 <main id="v-mng" class="view">
-  <div class="seg" id="mng-seg"><button class="on" data-m="car">차량</button><button data-m="eq">장비</button><button data-m="ros">근무표</button><button data-m="file">자료실</button><button data-m="mt">정비일정</button></div>
-  <div id="mng-car"></div><div id="mng-eq" hidden></div><div id="mng-ros" hidden></div><div id="mng-file" hidden></div><div id="mng-mt" hidden></div>
+  <div class="seg" id="mng-seg"><button class="on" data-m="car">차량</button><button data-m="eq">장비</button><button data-m="ros">근무표</button><button data-m="file">자료실</button><button data-m="mt">정비일정</button><button data-m="note">공지</button></div>
+  <div id="mng-car"></div><div id="mng-eq" hidden></div><div id="mng-ros" hidden></div><div id="mng-file" hidden></div><div id="mng-mt" hidden></div><div id="mng-note" hidden>
+  <div class="ncol">
+  <div class="sec"><h2>🚨 긴급안건</h2></div>
+  <button class="add" id="urg-open">+ 긴급안건 올리기</button>
+  <div id="urg-list"></div>
+  </div><div class="ncol">
+  <div class="sec"><h2>📢 공지사항</h2></div>
+  <button class="add" id="nt-open" style="background:var(--bl)">+ 새 공지 쓰기</button>
+  <div id="note-list"></div>
+  </div>
+</div>
 </main>
 <style>
 .lk-main{display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--card);border-radius:16px;padding:16px 18px;margin:14px 0 4px;text-decoration:none}
@@ -245,7 +256,7 @@ a{color:inherit}
   .day{padding:10px}.day h3{font-size:16px}.mini b{font-size:14px}
   .wk-nav{max-width:420px}
   #v-cal>.add{max-width:280px}
-  #v-note.on{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  #mng-note:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
   #v-mng>.seg{max-width:560px}
   #mng-car:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:0 14px;align-items:start}
   #mng-car>.sec,#mng-car>.add,#mng-car>.demo{grid-column:1/-1}
@@ -277,7 +288,7 @@ a{color:inherit}
   <button class="on" data-v="home"><em>🏠</em>홈</button>
   <button data-v="cal"><em>📅</em>일정</button>
   <button data-v="photo"><em>📸</em>사진</button>
-  <button data-v="note"><em>📢</em>공지</button>
+  <button data-v="tech"><em>🛠️</em>기술지원</button>
   <button data-v="mng"><em>🗂️</em>관리</button>
   <button data-v="lnk"><em>🔗</em>노션</button>
 </div></nav>
@@ -722,7 +733,8 @@ function rerender(){renderHome();renderWeek();renderMonth();if(!$('#mng-ros').hi
 // 탭
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));scrollTo(0,0)});
 $('#cal-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#cal-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#cal-w').hidden=b.dataset.m!=='w';$('#cal-m').hidden=b.dataset.m!=='m'};
-$('#mng-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mng-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['car','eq','ros','file','mt'].forEach(k=>$('#mng-'+k).hidden=k!==b.dataset.m);if(b.dataset.m==='ros')renderRos();if(b.dataset.m==='mt')renderMt()};
+$('#tech-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#tech-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['snd','vid'].forEach(k=>$('#tech-'+k).hidden=k!==b.dataset.m)};
+$('#mng-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mng-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['car','eq','ros','file','mt','note'].forEach(k=>$('#mng-'+k).hidden=k!==b.dataset.m);if(b.dataset.m==='ros')renderRos();if(b.dataset.m==='mt')renderMt()};
 $('#wk-prev').onclick=()=>{wkStart=add(wkStart,-1);renderWeek()};$('#wk-next').onclick=()=>{wkStart=add(wkStart,1);renderWeek()};
 $('#month').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){selDay=b.dataset.d;renderMonth();
   // 날짜를 누르면 아래 일정 목록으로 내려가기
@@ -1226,7 +1238,7 @@ $('#mt-ok').onclick=async()=>{const t=$('#mt-n').value.trim(),s=$('#mt-s').value
 $('#mt-del').onclick=()=>delPage($('#mt-del'),'🗑 이 정비 지우기',mtCur,()=>{$('#sh-mt').classList.remove('on');mtRows={};renderMt()});
 
 /* 바로가기 주소: /app#maint-video → 관리 › 정비일정 › 영상정비, #maint-sound → 음향정비 */
-function openFromHash(){const m=/^#maint-(video|sound)$/.exec(location.hash);if(!m)return;
+function openFromHash(){if(location.hash==='#tech'){const tb=document.querySelector('.tabs button[data-v="tech"]');if(tb)tb.click();return}const m=/^#maint-(video|sound)$/.exec(location.hash);if(!m)return;
   mtTeam=m[1]==='video'?'v':'s';const nb=document.querySelector('nav button[data-v="mng"], button[data-v="mng"]');if(nb)nb.click();
   const sb=document.querySelector('#mng-seg button[data-m="mt"]');if(sb)sb.click();renderMt();window.scrollTo(0,0)}
 window.addEventListener('hashchange',openFromHash);setTimeout(openFromHash,0);

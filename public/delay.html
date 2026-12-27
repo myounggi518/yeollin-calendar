@@ -9,7 +9,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Pretendard,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
 button{font-weight:600;min-height:40px;padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);cursor:pointer}
-select,input{min-height:42px;border:1px solid var(--sub);border-radius:8px;background:var(--floor);padding:0 8px;width:100%}
+select,input{font-size:16px;min-height:42px;border:1px solid var(--sub);border-radius:8px;background:var(--floor);padding:0 8px;width:100%}
 .k{background:var(--ink);color:#fff;border-color:var(--ink)}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .sub{color:var(--sub);font-size:13px}
@@ -29,15 +29,15 @@ select,input{min-height:42px;border:1px solid var(--sub);border-radius:8px;backg
 #warns{margin:0;padding:8px 12px 8px 28px;background:#fff4f4;color:var(--red);font-weight:600;font-size:14px;max-height:30dvh;overflow:auto;border-bottom:1px solid var(--line)}#warns li{margin-bottom:4px}
 /* 가운데: 도면 */
 #mid{flex:1;position:relative;display:flex;min-height:120px}
-#area{flex:1;position:relative;overflow:hidden}
-#plan{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none;touch-action:none}
-#plan text{font-size:12px;fill:var(--ink)}#plan .s{fill:var(--sub)}#plan .b{font-weight:700}#hit>*{cursor:grab}
+#area{flex:1;position:relative;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#plan{display:block;width:100%;user-select:none;-webkit-user-select:none}
+#plan text{font-size:12px;fill:var(--ink)}#plan .s{fill:var(--sub)}#plan .b{font-weight:700}#hit>*{cursor:grab;touch-action:none}
 #addw{position:absolute;left:10px;bottom:10px;z-index:2}
 #addb{box-shadow:0 2px 8px #0003}
 #addm{position:absolute;left:0;bottom:46px;background:var(--bg);border:1px solid var(--sub);border-radius:10px;padding:6px;display:grid;gap:4px;width:190px;box-shadow:0 4px 16px #0003}
 #addm button{border:0;text-align:left;min-height:38px}#addm button:hover{background:var(--floor)}
 /* 아래: 입력 시트 */
-#sheet{flex:none;border-top:3px solid var(--ink);background:var(--bg);display:flex;flex-direction:column;max-height:50dvh;padding-bottom:env(safe-area-inset-bottom)}
+#sheet{flex:none;border-top:3px solid var(--ink);background:var(--bg);display:flex;flex-direction:column;max-height:46dvh;padding-bottom:env(safe-area-inset-bottom)}
 #sheet.shut #pan{display:none}
 #sh{display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:48px;border:0;border-radius:0;width:100%;background:var(--bg);text-align:left}
 #sh h2{font-size:17px;margin:0;flex:1}#sh .big{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}#sh em{font-style:normal;color:var(--sub)}
@@ -122,10 +122,10 @@ function calc(v){
   if(s.mount==='stack'&&s.model==='A8'&&s.n>8)w.push('A8 전용 받침은 8통까지입니다.');
   if(['A8','A12'].includes(s.model)&&s.n<3)w.push(`${name(v,s)}: ${s.model} 한두 통은 FL 프리셋을 쓰세요.`)}
  return{o,w,c}}
-let G={};
+let G={};const focus=()=>{G.focus=1};
 function draw(){
  if(!S.vs.length)return;
- const v=V(),r=calc(v),A=$('area'),W=A.clientWidth||340,AH=A.clientHeight||400,L=6,R=110,st=5,s=Math.max(2,Math.min((W-L-R)/v.w,(AH-20)/(v.l+st))),cx=L+v.w*s/2,Y=y=>6+(y+st)*s,X=x=>cx-x*s;G={s,cx,st};
+ const v=V(),r=calc(v),A=$('area'),W=A.clientWidth||340,AH=A.clientHeight||400,L=6,R=96,st=5,s=Math.max(2,(W-L-R)/v.w),cx=L+v.w*s/2,Y=y=>6+(y+st)*s,X=x=>cx-x*s;G={s,cx,st};
  let g=`<rect x="${L}" y="6" width="${v.w*s}" height="${(v.l+st)*s}" fill="var(--floor)" stroke="var(--ink)" stroke-width="2"/><rect x="${X(v.w*.3)}" y="6" width="${v.w*.6*s}" height="${Math.max(4,st*s-8)}" fill="var(--stage)"/><text x="${cx}" y="${6+st*s/2}" text-anchor="middle" class="s">무대</text>`;
  const step=v.l>60?20:v.l>25?10:5;for(let y=step;y<v.l;y+=step)g+=`<line x1="${L}" x2="${L+v.w*s}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${L+4}" y="${Y(y)-3}" class="s">${y}m</text>`;
  const cur=sel(),lab=[],hits=[];
@@ -135,7 +135,7 @@ function draw(){
   lab.push({p,on,x:Math.max(...px(p).map(X)),y:Y(p.y)})});
  if(refOf(v,cur)||cur.type==='main'){const k=mic(v,cur);g+=`<circle cx="${X(k[0])}" cy="${Y(k[1])}" r="7" fill="var(--red)"/><text x="${X(k[0])+10}" y="${Y(k[1])+4}">마이크</text>`;hits.push(`<circle data-m="${cur.id}" cx="${X(k[0])}" cy="${Y(k[1])}" r="20" fill="transparent"/>`)}
  lab.sort((a,b)=>a.y-b.y||v.sp.indexOf(a.p)-v.sp.indexOf(b.p));let py=-9;const lx=L+v.w*s+10;for(const l of lab){const ty=Math.max(l.y+4,py+17);py=ty;g+=`<path d="M${l.x+10} ${l.y}L${lx-3} ${ty-4}" stroke="var(--sub)" fill="none"/><text x="${lx}" y="${ty}" class="${l.on?'b':''}">${esc(name(v,l.p).replace('메인 바깥 LL·RR','LL·RR'))} ${Number.isFinite(r.o[l.p.id])?n1(r.o[l.p.id]):'—'}</text>`}
- const H=Math.max(AH,py+8);$('plan').setAttribute('viewBox',`0 0 ${W} ${H}`);$('gfx').innerHTML=g;if(!drag)$('hit').innerHTML=hits.join('');
+ const H=Math.max(AH-2,(v.l+st)*s+14,py+8);$('plan').setAttribute('viewBox',`0 0 ${W} ${H}`);$('plan').style.height=H+'px';if(G.focus){G.focus=0;A.scrollTop=Math.max(0,Y(cur.y)-AH/2)}$('gfx').innerHTML=g;if(!drag)$('hit').innerHTML=hits.join('');
  const err=Object.keys(bad).length;
  $('rl').innerHTML=v.sp.map(p=>{const rf=refOf(v,p);return`<button type="button" data-p="${p.id}" aria-pressed="${p===cur}"><small>${esc(name(v,p))}</small><b>${Number.isFinite(r.o[p.id])?n1(r.o[p.id]):'—'}</b><i>${rf?esc(name(v,rf))+' 기준':'기준'}</i></button>`}).join('');
  $('note').textContent=`ms · ${nn(v.temp)}℃ · 소리 초속 ${n1(r.c)}m`+(err?' · 빨간 칸 확인':'');
@@ -188,12 +188,12 @@ $('pan').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(b.id==='del'){keep(name(v,{...s,side:''})+'을(를) 뺐습니다.');const gone=v.sp.filter(t=>grp(t)===grp(s)).map(t=>t.id);v.sp=v.sp.filter(t=>!gone.includes(t.id));v.sp.forEach(t=>{if(gone.includes(t.ref))t.ref=''});S.sel=v.sp[0].id;all()}});
 const openSheet=o=>{$('sheet').classList.toggle('shut',!o);$('sh').setAttribute('aria-expanded',o);requestAnimationFrame(draw)};
 $('sh').onclick=()=>openSheet($('sheet').classList.contains('shut'));
-$('rl').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){S.sel=b.dataset.p;panel();openSheet(true)}});
+$('rl').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){S.sel=b.dataset.p;focus();panel();openSheet(true)}});
 $('wbtn').onclick=()=>{$('warns').hidden=!$('warns').hidden;requestAnimationFrame(draw)};
 const ADD=['sub','center','delay','outer','down','front','side'];
 $('addm').innerHTML=ADD.map(t=>`<button type="button" data-t="${t}">＋ ${t==='outer'?'메인 바깥 (LL·RR)':N[t]}</button>`).join('');
 $('addb').onclick=()=>{const h=!$('addm').hidden;$('addm').hidden=h;$('addb').setAttribute('aria-expanded',!h)};
-$('addm').addEventListener('click',e=>{const t=e.target.dataset.t;if(!t)return;const v=V();if(t==='outer'&&v.sp.some(s=>s.type==='outer')){say('메인 바깥은 한 벌만 넣을 수 있습니다.');return}S.sel=add(v,t).id;$('addm').hidden=true;panel();openSheet(true)});
+$('addm').addEventListener('click',e=>{const t=e.target.dataset.t;if(!t)return;const v=V();if(t==='outer'&&v.sp.some(s=>s.type==='outer')){say('메인 바깥은 한 벌만 넣을 수 있습니다.');return}S.sel=add(v,t).id;focus();$('addm').hidden=true;panel();openSheet(true)});
 const plan=$('plan'),pt=e=>{const b=plan.getBoundingClientRect(),vb=plan.viewBox.baseVal,k=vb&&vb.width?Math.max(vb.width/b.width,vb.height/b.height):1,ox=(b.width*k-vb.width)/2,oy=(b.height*k-vb.height)/2;return[(G.cx-((e.clientX-b.left)*k-ox))/G.s,(((e.clientY-b.top)*k-oy)-6)/G.s-G.st]},hf=n=>Math.round(n*2)/2;
 plan.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-i],[data-m]');if(!t)return;const i=t.dataset.i||t.dataset.m;if(t.dataset.i&&S.sel!==i){S.sel=i;panel()}const s=sel(),p=pt(e);drag={m:!!t.dataset.m,p,go:false,sg:!t.dataset.m&&s.lr&&p[0]<0?-1:1};try{plan.setPointerCapture(e.pointerId)}catch{}document.activeElement?.blur?.();draw()});
 plan.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e),s=sel(),v=V();if(!drag.go&&Math.hypot(p[0]-drag.p[0],p[1]-drag.p[1])*G.s<6)return;drag.go=true;const x=Math.max(-v.w/2,Math.min(v.w/2,hf(p[0]))),y=Math.max(-4,Math.min(v.l,hf(p[1])));

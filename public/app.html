@@ -161,11 +161,11 @@ a{color:inherit}
 .tk:active{transform:scale(.98)}
 </style>
 <main id="v-tech" class="view">
-  <div class="seg" id="tech-seg"><button class="on" data-m="snd">🔊 음향</button><button data-m="vid">🎬 영상</button></div>
-  <div id="tech-snd">
-    <a class="tk" href="/delay?from=app"><em>📐</em><div><b>딜레이 도면판</b><span>행사장마다 스피커 위치·온도를 넣으면 딜레이 값(ms)을 미리 계산해요. 최종 값은 현장에서 스마트로 확인하세요.</span></div></a>
-  </div>
-  <div id="tech-vid" hidden><div class="empty">영상 기술지원은 준비 중이에요</div></div>
+  <a class="tk" href="/delay?from=app"><em>📐</em><div><b>딜레이 도면판</b><span>행사장마다 스피커 위치·온도를 넣으면 딜레이 값(ms)을 미리 계산해요. 최종 값은 현장에서 스마트로 확인하세요.</span></div></a>
+  <a class="tk" href="/power?t=single&amp;from=app"><em>🔌</em><div><b>단상 전선 굵기</b><span>일반 전기를 쓸 때 챙길 선과 차단기</span></div></a>
+  <a class="tk" href="/power?t=three&amp;from=app"><em>⚡</em><div><b>3상 전선 굵기</b><span>큰 전기를 쓸 때 챙길 선과 차단기</span></div></a>
+  <a class="tk" href="/power?t=led&amp;from=app"><em>🎬</em><div><b>LED 전광판 전기</b><span>영상 크기로 판 수, 링크, 상 나누기</span></div></a>
+  <a class="tk" href="/power?t=audio&amp;from=app"><em>🔊</em><div><b>음향 전기 사용량</b><span>앰프와 스피커 대수로 총사용량과 메인선</span></div></a>
 </main>
 
 <style>
@@ -733,7 +733,6 @@ function rerender(){renderHome();renderWeek();renderMonth();if(!$('#mng-ros').hi
 // 탭
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));scrollTo(0,0)});
 $('#cal-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#cal-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#cal-w').hidden=b.dataset.m!=='w';$('#cal-m').hidden=b.dataset.m!=='m'};
-$('#tech-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#tech-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['snd','vid'].forEach(k=>$('#tech-'+k).hidden=k!==b.dataset.m)};
 $('#mng-seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mng-seg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));['car','eq','ros','file','mt','note'].forEach(k=>$('#mng-'+k).hidden=k!==b.dataset.m);if(b.dataset.m==='ros')renderRos();if(b.dataset.m==='mt')renderMt()};
 $('#wk-prev').onclick=()=>{wkStart=add(wkStart,-1);renderWeek()};$('#wk-next').onclick=()=>{wkStart=add(wkStart,1);renderWeek()};
 $('#month').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){selDay=b.dataset.d;renderMonth();

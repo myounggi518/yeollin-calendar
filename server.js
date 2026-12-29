@@ -46,6 +46,7 @@ const ROSTER_HTML = fs.readFileSync(path.join(__dirname, 'public', 'roster.html'
 const CLOCK_HTML = fs.readFileSync(path.join(__dirname, 'public', 'clock.html'));
 const GEAR_HTML = fs.readFileSync(path.join(__dirname, 'public', 'gear.html'));
 const DELAY_HTML = fs.readFileSync(path.join(__dirname, 'public', 'delay.html'));
+const POWER_HTML = fs.readFileSync(path.join(__dirname, 'public', 'power.html'));
 const DAYS_HTML = fs.readFileSync(path.join(__dirname, 'public', 'days.html'));
 const ALERT_HTML = fs.readFileSync(path.join(__dirname, 'public', 'alert.html'));
 const FILES_HTML = fs.readFileSync(path.join(__dirname, 'public', 'files.html'));
@@ -842,6 +843,11 @@ async function handle(req, res) {
   if (req.method === 'GET' && ['/delay', '/delay.html'].includes(url.pathname)) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(DELAY_HTML);
+  }
+  // ── 기술지원 › 전선 굵기·전기 계산표 (서버 기능 없음) ──
+  if (req.method === 'GET' && ['/power', '/power.html'].includes(url.pathname)) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    return res.end(POWER_HTML);
   }
   // ── 반출장비 ──
   if (req.method === 'GET' && ['/gear', '/gear.html', '/vgear'].includes(url.pathname)) {

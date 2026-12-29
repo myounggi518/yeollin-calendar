@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>전선 굵기 계산표</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#121212);--card:light-dark(#fff,#1d1d1d);--ink:light-dark(#1c1b19,#f1efeb);--mute:light-dark(#66625b,#a9a49b);--line:light-dark(#dedad2,#35332f);--or:light-dark(#c2410c,#ff8a4c);--yl:light-dark(#fff3a3,#4a4108);--yb:light-dark(#d9b800,#8f7c12)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;line-height:1.45}
+.app{max-width:480px;margin:auto;padding:16px 16px calc(28px + env(safe-area-inset-bottom))}
+h1{font-size:21px;margin:0 0 14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.seg button{flex:1;min-height:58px;border:0;background:none;color:var(--mute);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:-2px}
+h2{font-size:15px;margin:20px 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;min-height:50px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.t{min-width:0}.t small{display:block;font-size:14px;color:var(--mute);line-height:1.35;margin-top:2px}
+.seg small{display:block;font-size:13px;font-weight:500}
+.in{flex:none;display:flex;align-items:center;gap:8px}
+.in input{width:96px;height:44px;border:1.5px solid var(--yb);border-radius:8px;background:var(--yl);color:var(--ink);font:inherit;font-size:19px;font-weight:700;text-align:right;padding:0 10px;font-variant-numeric:tabular-nums}
+.in span{width:30px;color:var(--mute)}
+.row b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{padding:14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.top div span{display:block;font-size:14px;color:var(--mute)}
+.top strong{font-size:32px;line-height:1.2;color:var(--or);font-variant-numeric:tabular-nums}
+.top strong small{font-size:17px}
+.why{grid-column:1/-1;margin:0;font-size:14px}
+.empty{padding:26px 14px;text-align:center;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:10px 6px;text-align:right;border-top:1px solid var(--line);vertical-align:top}th{font-size:13px;font-weight:500;color:var(--mute)}
+th:first-child,td:first-child{text-align:left;padding-left:14px}th:last-child,td:last-child{padding-right:14px}
+td:first-child b{font-size:19px}td small{display:block;font-size:13px;color:var(--mute)}
+.four{display:grid;grid-template-columns:1fr 1fr}.four button:nth-child(even){border-left:1px solid var(--line)}.four button:nth-child(n+3){border-top:1px solid var(--line)}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pick.two{grid-template-columns:1fr 1fr}.pick button{min-height:48px;padding:4px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer}.pick button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}h2 small{font-size:14px;font-weight:500;color:var(--mute)}
+.seg.p{margin-bottom:10px}.seg.p button{min-height:52px}
+.wall{overflow-x:auto;padding:4px 8px 10px;text-align:center}.wall svg{display:inline-block;vertical-align:top}
+.wall text{fill:var(--ink);font-size:12px;font-weight:700}.wall .d{fill:var(--mute);font-weight:500}
+.R{fill:light-dark(#ffd3c7,#74301f)}.S{fill:light-dark(#cfe3ff,#1d4274)}.T{fill:light-dark(#d3edc9,#2a5525)}
+.hint{margin:0;padding:0 14px 12px;font-size:14px;color:var(--mute)}.warn{padding:12px 14px;margin:0;border-bottom:1px solid var(--line);font-size:15px;font-weight:700;color:var(--or)}
+.cap{padding:12px 14px 8px;margin:0;border-top:1px solid var(--line);font-weight:700}
+.note{font-size:14px;color:var(--mute);margin:14px 2px 0}.note p{margin:0 0 6px}
+</style></head><body><main class="app">
+<a id="back" href="/app#tech" hidden style="display:inline-flex;align-items:center;min-height:44px;color:var(--or);font-weight:700;text-decoration:none">‹ 기술지원</a>
+<h1>전선 굵기 계산표</h1>
+<div class="seg four"><button type="button" data-m="1" aria-pressed="true">단상 2선식<small>일반 전기</small></button><button type="button" data-m="3" aria-pressed="false">3상 4선식<small>큰 전기</small></button><button type="button" data-m="9" aria-pressed="false">LED 전광판<small>판과 분배박스</small></button><button type="button" data-m="5" aria-pressed="false">음향 앰프<small>앰프와 스피커</small></button></div>
+<div id="gen">
+<h2>두 칸만 적으세요</h2>
+<div class="box">
+<div class="row"><label class="t" for="kw">쓸 전기의 양<small>장비 소비전력을 모두 더한 값. 1000W가 1kW예요</small></label><div class="in"><input id="kw" inputmode="decimal" autocomplete="off"><span>kW</span></div></div>
+<div class="row"><label class="t" for="len">선의 길이<small>전기를 끌어오는 곳에서 장비까지. 왕복으로 적지 마세요</small></label><div class="in"><input id="len" inputmode="decimal" autocomplete="off"><span>m</span></div></div>
+</div>
+<h2>그대로 두어도 되는 칸</h2>
+<div class="box">
+<div class="row"><label class="t" for="v">전압<small>장비가 쓰는 전압. 단상도 3상도 220이에요</small></label><div class="in"><input id="v" inputmode="decimal" autocomplete="off" value="220"><span>V</span></div></div>
+<div class="row"><label class="t" for="pc">줄어도 되는 전압<small>선이 길면 전기가 약해져요. 3%까지는 괜찮다고 보고 계산해요</small></label><div class="in"><input id="pc" inputmode="decimal" autocomplete="off" value="3"><span>%</span></div></div>
+<div class="row"><label class="t" for="mg">안전 여유<small>실제보다 조금 더 쓴다고 보고 계산해요. 자동으로 들어가요</small></label><div class="in"><input id="mg" inputmode="decimal" autocomplete="off" value="1.25"><span>배</span></div></div>
+</div>
+</div>
+<div id="led" hidden>
+<h2>판을 고르고 영상 크기를 적으세요</h2>
+<div class="seg p"><button type="button" data-p="0" aria-pressed="true">500×1000<small>0.5m는 섞기</small></button><button type="button" data-p="1" aria-pressed="false">500×500<small>이 판만</small></button><button type="button" data-p="2" aria-pressed="false">1000×500<small>가로판 · VA</small></button></div>
+<div class="box">
+<div class="row"><label class="t" for="sw">영상 가로<small>정면에서 본 화면의 너비</small></label><div class="in"><input id="sw" inputmode="decimal" autocomplete="off" value=""><span>m</span></div></div>
+<div class="row"><label class="t" for="sh">영상 세로<small>화면의 높이</small></label><div class="in"><input id="sh" inputmode="decimal" autocomplete="off" value=""><span>m</span></div></div>
+<div class="row"><label class="t" for="pl">메인선 길이<small>전기를 끌어오는 곳에서 메인랙까지</small></label><div class="in"><input id="pl" inputmode="decimal" autocomplete="off" value="50"><span>m</span></div></div>
+</div>
+<h2>판이 바뀌면 고치는 칸</h2>
+<div class="box">
+<div class="row"><label class="t" for="pw">한 장의 소비전력<small>제조사 최대값. 판을 고르면 자동으로 들어가요</small></label><div class="in"><input id="pw" inputmode="decimal" autocomplete="off" value="325"><span>W</span></div></div>
+<div class="row"><label class="t" for="pa">한 장의 전류<small>밝기 60 기준 어림값. 재 본 값이 있으면 고치세요</small></label><div class="in"><input id="pa" inputmode="decimal" autocomplete="off" value="2"><span>A</span></div></div>
+<div class="row"><label class="t" for="pj">파워콘의 한도<small>커넥터에 적힌 A. 2.5sq 링크선 기준</small></label><div class="in"><input id="pj" inputmode="decimal" autocomplete="off" value="16"><span>A</span></div></div>
+</div>
+</div>
+<div id="amp" hidden>
+<h2>1. 앰프를 고르세요 <small>여러 개 가능</small></h2><div class="pick two" id="pa1"></div>
+<h2>2. 파워드 스피커를 고르세요 <small>여러 개 가능</small></h2><div class="pick" id="pa2"></div>
+<div id="cw" hidden><h2>3. 대수를 적으세요</h2><div class="box" id="cnt"></div><h2>4. 메인선 길이를 적으세요</h2><div class="box"><div class="row"><label class="t" for="al">메인선 길이<small>전기를 끌어오는 곳에서 메인랙까지</small></label><div class="in"><input id="al" inputmode="decimal" autocomplete="off" value="50"><span>m</span></div></div></div></div>
+</div>
+<h2 id="oh">이렇게 챙기세요</h2>
+<div class="box" id="out" aria-live="polite"></div>
+<div class="note" id="n5" hidden><p><b>앰프</b>는 랙과 낱개 모두 보통 공연에서 계속 쓰는 양이에요. 소리가 가장 큰 순간에는 잠깐 더 올라가요.</p><p><b>파워드 스피커</b>는 최대 출력의 90%로 계산했어요. PRX725와 PRX715는 자료가 없어 추정한 값이에요.</p><p><b>앰프에 연결하는 스피커</b>는 앰프 사용량에 이미 들어 있어서 따로 고르지 않아요.</p><p>제조사 자료를 220V로 바꾼 참고용 값이에요. 최종 확인은 전기 담당자나 전기공사 업체에 받으세요.</p></div>
+<div class="note" id="n9" hidden><p><b>링크(데이지체인)</b>는 판에서 판으로 전기를 이어 주는 것이에요. 첫 번째 선에 그 줄의 전기가 모두 흘러서 장수를 지켜야 해요.</p><p><b>30A 차단기는 16A 선을 지켜 주지 못해요.</b> 장수를 넘겨도 차단기가 안 떨어지고 선이 먼저 탈 수 있어요.</p><p>전광판 설명서의 최대 연결 장수가 더 적으면 그 수를 따르세요. 누전차단기가 자꾸 떨어지면 박스마다 장수를 줄이세요.</p><p><b>N선(중성선)</b>에도 전기가 많이 흐를 수 있어요. R·S·T와 같은 굵기로 꼭 연결하고, 켠 뒤에 N선의 전류도 재 보세요.</p><p><b>파워콘은 전기를 끈 뒤에 꽂고 빼세요.</b> 켜진 채로 빼면 불꽃이 튀어 상할 수 있어요.</p><p>박스는 한꺼번에 켜지 말고 하나씩 차례로 켜세요. 켜는 순간 전기가 몰려요.</p></div>
+<div class="note"><p><b>sq(스퀘어)</b>는 선의 굵기예요. 숫자가 클수록 굵고 전기를 많이 보낼 수 있어요.</p>
+<p><b>차단기</b>는 전기가 너무 많이 흐르면 스스로 꺼지는 안전 스위치예요. 자꾸 꺼진다고 더 큰 것으로 바꾸면 선이 탈 수 있어요.</p>
+<p><b>선은 풀어서 쓰세요.</b> 말아 두거나 묶어 두면 열이 빠지지 않아 뜨거워져요.</p>
+<p>3상은 220V 장비를 세 선에 고르게 나눠 연결했을 때의 결과예요. 한쪽에 몰리면 그 선이 더 뜨거워져요.</p>
+<p>이동용 고무 케이블을 30℃에서 쓸 때의 기준이에요(35sq부터는 한 가닥짜리 선). 참고용이니, 연결하기 전에 전기 담당자나 전기공사 업체에 확인받으세요.</p></div>
+</main><script>
+const SZ=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300,400,500];
+const AMP={1:[16,25,30,39,51,73,97,138,168,213,258,299,344,392,461,530,634,729],3:[16,20,26,34,47,63,83,138,168,213,258,299,344,392,461,530,634,729]};
+const BR=[15,20,30,40,50,60,75,100,125,150,175,200,225,250,300,350,400,500,600,700];
+function calc(m,kw,L,V,pc,mg){
+  const r=m===3?3:1,k=m===3?17.8:35.6,I=kw*1000/(r*V);
+  if(mg==null)mg=I<=50?1.25:1.1;
+  const Im=Math.round(I*mg*1e6)/1e6,Vp=V,e=Vp*pc/100,A=k*L*Im/(1000*e),br=BR.find(b=>b>=Im);
+  const need=br||Im,i=SZ.findIndex((s,n)=>s>=A&&AMP[m][n]>=need),j=SZ.findIndex(s=>s>=A);
+  const o={I,mg,Im,Vp,e,A,br,i,byAmp:i>=0&&i!==j};
+  if(i>=0){o.s=SZ[i];o.amp=AMP[m][i];o.drop=k*L*I/(1000*o.s);o.after=Vp-o.drop;o.max=e*o.s*1000/(k*Im)}
+  return o}
+const $=id=>document.getElementById(id),num=id=>{const t=$(id).value.trim().replace(/,/g,'');const n=t===''?NaN:Number(t);return n>0&&isFinite(n)?n:NaN};
+const f=(n,d=1)=>n.toLocaleString('ko-KR',{maximumFractionDigits:d});
+let mode=1,own=false;
+let pt=0,half=0;const PS=[["325","2"],["325","2"],["180","1.6"]],SIZE=[[.5,1],[.5,.5],[1,.5]];
+function plan(cols,rows,w,a,j,L,V,dp=.5,dr=1){
+  const A=Math.max(a,w/220),fl=x=>Math.floor(x+1e-9),ch=fl(24/A),c=Math.min(fl(j*.8/A),ch),OUT=4;
+  if(c<1)return null;
+  const t=Math.max(V&&cols>=4?2:1,Math.ceil(cols/c)),q=Math.floor(cols/t),x=cols%t,lines=[];
+  for(let y=0;y<rows;y++)for(let i=0,p=0;i<t;i++){const n=q+(i<x?1:0);lines.push({y,p,n});p+=n}
+  const P=['R','S','T'],tot=[0,0,0];let B=0;
+  lines.forEach(l=>{l.sx=V?l.y*dr:l.p*dp;l.sy=V?l.p*dp:l.y*dr});
+  const spread=(g,k,n)=>{let m=0,z=0;for(let b=0;b<n;b++){const e=g.filter((_,i)=>k[i]===b);if(!e.length)continue;const X=e.map(l=>l.sx),Y=e.map(l=>l.sy),v=Math.max(...X)-Math.min(...X)+.5*(Math.max(...Y)-Math.min(...Y));m=Math.max(m,v);z+=v}return m*1e3+z};
+  const split=g=>{
+    if(V){const nw=()=>[0,1,2].map(()=>({t:0,n:0}));let z=nw(),n=0;const i=g.map(l=>l.y%3),k=g.map((l,m)=>{let e=z[i[m]];if(e.t>=OUT||e.n+l.n>ch){z=nw();n++;e=z[i[m]]}e.t++;e.n+=l.n;return n});return{i,k,n:n+1}}
+    const N=g.length,all=g.reduce((m,l)=>m+l.n,0);
+    for(let n=Math.max(1,Math.ceil(all/(3*ch)));;n++){
+      const I=[],K=[],run=[0,0,0];let ok=true;
+      for(let b=0;b<n&&ok;b++){
+        const u=g.slice(Math.round(N*b/n),Math.round(N*(b+1)/n)),S=[0];u.forEach(l=>S.push(S[S.length-1]+l.n));let best=null;const m=u.length;
+        for(let i=0;i<=m;i++)for(let k=i;k<=m;k++){if(i>OUT||k-i>OUT||m-k>OUT)continue;const v=[S[i],S[k]-S[i],S[m]-S[k]];if(Math.max(...v)>ch)continue;
+          const w=v.map((e,q)=>e+run[q]),z=Math.max(...w)*1e4-Math.min(...w)*10+Math.max(...v)+(i===0)*.5;if(!best||z<best.z)best={z,i,k,v}}
+        if(!best){ok=false;break}
+        best.v.forEach((e,q)=>run[q]+=e);u.forEach((_,i)=>{I.push(i<best.i?0:i<best.k?1:2);K.push(b)})}
+      if(ok)return{i:I,k:K,n}}};
+  let win=null;const Y=[...new Set(lines.map(l=>l.sy))].sort((m,n)=>m-n);
+  const test=(g,bonus)=>{const z=split(g),v=z.n*1e7+(z.n>1?spread(g,z.k,z.n):0)-bonus;if(!win||v<win.v-1e-6)win={v,g,z}};
+  if(!V)test([...lines],1);
+  for(let h=1;h<=Math.min(12,Y.length);h++)test([...lines].sort((m,n)=>Math.floor(Y.indexOf(m.sy)/h)-Math.floor(Y.indexOf(n.sy)/h)||m.sx-n.sx||m.sy-n.sy),0);
+  B=win.z.n;win.g.forEach((l,i)=>{l.i=win.z.i[i];l.h=P[l.i];l.k=win.z.k[i]+1;tot[l.i]+=l.n});
+  const box=Array.from({length:B},(_,b)=>P.map((_,m)=>{const g=lines.filter(l=>l.k===b+1&&l.i===m);return{t:g.length,n:g.reduce((z,l)=>z+l.n,0)}}));
+  const ph=P.map((p,m)=>({p,q:tot[m],t:lines.filter(l=>l.i===m).length,I:tot[m]*A})),n=cols*rows;
+  const at=Array.from({length:B},(_,b)=>{const e=lines.filter(l=>l.k===b+1),X=e.map(l=>l.sx),W=e.map(l=>l.sy);return[Math.min(...X),Math.max(...X)+(V?dr:0),Math.min(...W),Math.max(...W)]});
+  return{A,c,ch,n,lines,ph,box,at,o:calc(3,3*Math.max(...ph.map(h=>h.I))*220/1000,L,220,3),kw:n*w/1000}}
+function edge(d,nx,ny,X,Y,at){
+  if(d.box.length<2)return'';let g='';
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const k=at(i,j);
+    if(i+1<nx&&at(i+1,j)!==k)g+=`M${X(i+1)} ${Y(j)}V${Y(j+1)}`;
+    if(j+1<ny&&at(i,j+1)!==k)g+=`M${X(i)} ${Y(j+1)}H${X(i+1)}`}
+  return`<path d="${g}" fill="none" stroke="var(--card)" stroke-width="7" stroke-linecap="square"/><path d="${g}" fill="none" stroke="var(--or)" stroke-width="3.5" stroke-linecap="square"/>`}
+function wall(d,cols,hs,pw){
+  const u=Math.min(34,Math.max(17,300/(cols*pw/.5))),w=u*pw/.5,W=cols*w,ys=hs.reduce((z,v)=>[...z,z[z.length-1]+v*u/.5],[0]),H=ys[hs.length],m=38,top=20;let g='';
+  for(const l of d.lines){const h=hs[l.y]*u/.5,x1=W-l.p*w,x0=x1-l.n*w,y=top+ys[l.y],cy=y+h/2,cx=(x0+x1)/2;
+    for(let i=0;i<l.n;i++)g+=`<rect class="${l.h}" x="${x0+i*w}" y="${y}" width="${w}" height="${h}" stroke="var(--card)" stroke-width="1"/>`;
+    g+=`<rect x="${x0+.75}" y="${y+.75}" width="${x1-x0-1.5}" height="${h-1.5}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+    const ly=h>30?cy+h*.22:cy,ty=h>30?cy-h*.08:cy+4,e=x0+6,b=x1-7;
+    if(h>30){g+=`<path d="M${b} ${ly}H${e}m5 -4l-5 4l5 4" fill="none" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${b}" cy="${ly}" r="3.5" fill="var(--ink)"/><text x="${cx}" y="${ty}" text-anchor="middle">${l.k}${l.h}</text>`}
+    else{const s=13;g+=`<path d="M${b} ${ly}H${cx+s}M${cx-s} ${ly}H${e}m4 -3l-4 3l4 3" fill="none" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${b}" cy="${ly}" r="3" fill="var(--ink)"/><text x="${cx}" y="${ty}" text-anchor="middle">${l.k}${l.h}</text>`}}
+  const M={};d.lines.forEach(l=>{for(let i=0;i<l.n;i++)M[(cols-1-l.p-i)+'_'+l.y]=l.k});
+  g+=edge(d,cols,hs.length,i=>i*w,j=>top+ys[j],(i,j)=>M[i+'_'+j]);
+  const my=top+H/2;
+  g+=`<text class="d" x="${W/2}" y="13" text-anchor="middle">가로 ${f(cols*pw,2)}m (${cols}장)</text><path d="M${W+34} ${my+8}H${W+8}m6 -5l-6 5l6 5" fill="none" stroke="var(--or)" stroke-width="2"/><text x="${W+21}" y="${my-4}" text-anchor="middle">인입</text>`;
+  return`<svg width="${W+m}" height="${H+top+2}" viewBox="0 0 ${W+m} ${H+top+2}" role="img" aria-label="정면에서 본 전광판. 가로 ${cols}장, 세로 ${hs.length}줄">${g}</svg>`}
+function wallV(d,cols,rows,pw,ph){
+  const u=Math.min(34,Math.max(17,330/(cols*pw/.5))),w=u*pw/.5,h=u*ph/.5,W=cols*w,H=rows*h,top=46;let g='';
+  for(const l of d.lines){const x=l.y*w,y0=top+l.p*h,bh=l.n*h,cx=x+w/2,cy=y0+bh/2;
+    for(let i=0;i<l.n;i++)g+=`<rect class="${l.h}" x="${x}" y="${y0+i*h}" width="${w}" height="${h}" stroke="var(--card)" stroke-width="1"/>`;
+    g+=`<rect x="${x+.75}" y="${y0+.75}" width="${w-1.5}" height="${bh-1.5}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+    if(bh>=50)g+=`<path d="M${cx} ${y0+7}V${cy-9}M${cx} ${cy+8}V${y0+bh-6}m-4 -5l4 5l4 -5" fill="none" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${cx}" cy="${y0+7}" r="3.5" fill="var(--ink)"/><text x="${cx}" y="${cy+4}" text-anchor="middle">${l.k}${l.h}</text>`;
+    else g+=`<circle cx="${x+7}" cy="${y0+8}" r="3" fill="var(--ink)"/><text x="${cx+4}" y="${cy+4}" text-anchor="middle">${l.k}${l.h}</text>`}
+  const M={};d.lines.forEach(l=>{for(let i=0;i<l.n;i++)M[l.y+'_'+(l.p+i)]=l.k});
+  g+=edge(d,cols,rows,i=>i*w,j=>top+j*h,(i,j)=>M[i+'_'+j]);
+  const X=W/2;
+  g+=`<text class="d" x="${X}" y="13" text-anchor="middle">가로 ${f(cols*pw,2)}m (${cols}장)</text><text x="${X-22}" y="35" text-anchor="middle">인입</text><path d="M${X} 21V${top-4}m-5 -6l5 6l5 -6" fill="none" stroke="var(--or)" stroke-width="2"/>`;
+  return`<svg width="${W}" height="${H+top+2}" viewBox="0 0 ${W} ${H+top+2}" role="img" aria-label="정면에서 본 전광판. 가로 ${cols}장, 세로 ${rows}장. 위에서 아래로 링크">${g}</svg>`}
+function drawLed(){
+  const out=$('out'),sw=num('sw'),sh=num('sh'),L=num('pl'),w=num('pw'),a=num('pa'),j=num('pj'),[pw,ph]=SIZE[pt];
+  const msg=t=>{out.innerHTML='<div class="empty">'+t+'</div>'};
+  if(!$('sw').value.trim()||!$('sh').value.trim())return msg('영상의 가로와 세로를 적으면 그림이 나와요');
+  if([sw,sh,L,w,a,j].some(isNaN))return msg('노란 칸에 0보다 큰 숫자를 적어 주세요');
+  if(sw>40||sh>20)return msg('가로 40m, 세로 20m까지 계산해요. 밀리미터가 아니라 미터로 적었는지 확인하세요');
+  const near=(x,p)=>Math.max(1,Math.round(x/p+1e-9)),cols=near(sw,pw),hu=near(sh,.5),mix=pt===0&&hu%2===1,hs=pt===0?Array(hu>>1).fill(1):Array(near(sh,ph)).fill(ph),rows=hs.length+(mix?1:0),V=pt===2,d=V?plan(rows,cols,w,a,j,L,true,ph,pw):plan(cols,rows,w,a,j,L,false,pw,ph);
+  if(!d)return msg('한 장이 쓰는 전기가 파워콘의 한도를 넘어요. 명판을 다시 확인하세요');
+  if(mix)half?hs.push(.5):hs.unshift(.5);
+  const hm=hs.reduce((z,v)=>z+v,0),off=Math.abs(cols*pw-sw)>.001||Math.abs(hm-sh)>.001,big=cols*(rows-1);
+  const row=(x,b,t)=>`<div class="row"><span class="t">${x}<small>${t}</small></span><b>${b}</b></div>`;
+  out.innerHTML=(off?`<p class="warn">이 판으로는 ${f(sw,3)} × ${f(sh,3)}m가 딱 맞지 않아요. 가까운 ${f(cols*pw,2)} × ${f(hm,2)}m로 계산했어요.</p>`:'')
+  +`<div class="top"><div><span>필요한 판</span><strong>${d.n}<small> 장</small></strong></div><div><span>총전력량 (최대)</span><strong>${f(d.kw,2)}<small> kW</small></strong></div><p class="why">${mix?(big?`<b>500×1000 ${big}장 + 500×500 ${cols}장</b>을 섞어요. `:`<b>500×500 ${cols}장</b>만 써요. `):`가로 ${cols}장 × 세로 ${rows}장. `}${V?"위에서 아래로 ":""}파워콘 링크는 한 줄에 <b>${d.c}장까지</b> 하세요.<br><b>밝기 60까지 기준이에요.</b> 더 올리면 ${Math.max(1,Math.round(d.c*.62))}장까지로 줄이세요.</p></div>
+<p class="cap" style="border-top:0">정면에서 본 연결 그림</p>${mix&&big?`<div style="padding:0 14px 6px"><div class="seg"><button type="button" data-h="0" aria-pressed="${!half}" style="min-height:44px;font-size:15px">500×500 맨 위</button><button type="button" data-h="1" aria-pressed="${!!half}" style="min-height:44px;font-size:15px">맨 아래</button></div></div>`:""}<div class="wall" tabindex="0">${V?wallV(d,cols,rows,pw,ph):wall(d,cols,hs,pw)}</div>
+<p class="hint">${d.box.length>1?"<b>주황 선으로 나뉜 한 덩어리가 박스 하나</b>예요. ":""}검은 테두리 하나가 링크 한 줄이에요. ●에 전원을 넣고 화살표 쪽으로 이어요. 같은 색은 같은 상이고, <b>1R은 1번 박스의 R</b>에 꽂으라는 뜻이에요.${d.box.length>8?"":" 박스 번호는 메인랙의 빨간 출력 번호와 같아요."}</p>
+<p class="cap">분배박스에 꽂기</p><table><thead><tr><th>박스</th><th>R</th><th>S</th><th>T</th></tr></thead><tbody>${d.box.map((z,i)=>`<tr><td><b>${i+1}번</b><small>${V?"왼쪽":"오른쪽"}에서 ${d.at[i][0]===d.at[i][1]?f(d.at[i][0]):`${f(d.at[i][0])}~${f(d.at[i][1])}`}m</small>${d.box.length>8?`<small>${Math.floor(i/8)+1}번 랙 ${i%8+1}번</small>`:""}</td>${z.map(e=>`<td>${e.t?`${e.t}구<small>${e.n}장</small>`:'-'}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="hint" style="padding-top:10px">박스를 번호 아래 적힌 자리에 두면 선이 짧아요. 올라가는 높이만큼 선을 더 챙기세요.</p>
+<p class="cap">상마다 합계</p><table><thead><tr><th>상</th><th>판</th><th>링크</th><th>전류</th></tr></thead><tbody>${d.ph.map(x=>`<tr><td><b>${x.p}</b></td><td>${x.q}장</td><td>${x.t}줄</td><td>${f(x.I)}A</td></tr>`).join('')}</tbody></table>`
+  +row('필요한 분배박스',d.box.length+'개',(d.box.length>8?`메인랙 하나에 8개까지라 메인랙이 ${Math.ceil(d.box.length/8)}대 필요해요.`:d.box.length>1?`메인랙 빨간 출력 1~${d.box.length}번에 하나씩 꽂아요.`:"메인랙 빨간 출력 1번에 꽂아요.")+" 박스까지는 6sq 선")
+  +row('박스 한 상에 최대',d.ch+'장','4구가 차단기 하나를 나눠 써요. 4구를 다 써도 넘기지 마세요')
+  +(d.o.s&&d.o.br&&d.o.Im<=250?row('메인선 굵기',d.o.s+' sq 이상',d.o.s>70?'회사 메인선 70sq로는 부족해요. 메인을 나누세요':`여유를 더해 한 선에 ${f(d.o.Im)}A로 계산했어요`):row('메인선','나누기','메인 차단기 250A를 넘어요. 메인을 두 개 이상으로 나누세요'));
+  out.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{half=+b.dataset.h;draw();document.querySelector(`[data-h="${half}"]`).focus({preventScroll:true})});
+  const wl=out.querySelector('.wall');wl.scrollLeft=V?0:wl.scrollWidth;if(wl.scrollWidth>wl.clientWidth+2)wl.insertAdjacentHTML('beforebegin','<p class="hint" style="padding-bottom:4px">그림을 옆으로 밀면 나머지도 보여요</p>')}
+const GEAR=[{n:'4x3500 V-rack',t:'앰프 3대가 든 랙',w:6336,x:14124,r:1},{n:'12000 V-rack',t:'앰프 3대가 든 랙',w:5544,x:12936,r:1},
+{n:'4x3500HD 낱개',t:'앰프 1대',w:2112,x:4708,r:1},{n:'12000HD 낱개',t:'앰프 1대',w:1848,x:4312,r:1},
+{n:'MJF-212',w:490},{n:'MJF-210',w:228},{n:'SRX912',w:756},{n:'PRX725',w:810},{n:'PRX715',w:810},{n:'PRX615',w:540},{n:'PRX612',w:540}];
+GEAR.forEach((g,i)=>{const b=document.createElement('button');b.type='button';b.textContent=g.n;b.setAttribute('aria-pressed','false');$(g.r?'pa1':'pa2').append(b);
+  const r=document.createElement('div');r.className='row';r.hidden=true;r.innerHTML=`<label class="t" for="g${i}">${g.n}<small>${g.t?g.t+' · ':''}한 대 ${f(g.w,0)}W</small></label><div class="in"><input id="g${i}" inputmode="numeric" autocomplete="off"><span>대</span></div>`;$('cnt').append(r);
+  b.onclick=()=>{g.on=!g.on;b.setAttribute('aria-pressed',g.on);r.hidden=!g.on;if(!g.on)$('g'+i).value='';let k=0;[...$('cnt').children].forEach(e=>{if(!e.hidden)e.style.borderTop=k++?'':'0'});$('cw').hidden=!k;draw()};
+  $('g'+i).addEventListener('input',draw)});
+function drawAmp(){
+  const out=$('out'),msg=t=>{out.innerHTML='<div class="empty">'+t+'</div>'},on=GEAR.map((g,i)=>({...g,v:$('g'+i).value.trim()})).filter(g=>g.on);
+  if(!on.length)return msg('쓸 앰프와 스피커를 고르세요');
+  if(on.some(g=>g.v&&(!/^\d+$/.test(g.v)||+g.v>999)))return msg('대수는 0부터 999까지의 숫자로 적어 주세요');
+  const l=on.filter(g=>+g.v>0);if(!l.length)return msg('대수를 적으면 총사용량이 나와요');
+  const W=l.reduce((m,g)=>m+g.w*g.v,0),X=l.reduce((m,g)=>m+(g.x||g.w)*g.v,0),k=w=>f(w/1000,2),A=[0,0,0],M=[0,0,0];
+  l.forEach(g=>{if(g.t&&g.t.includes('랙'))for(let i=0;i<3;i++){A[i]+=g.w*g.v/660;M[i]+=g.x*g.v/660}});
+  l.filter(g=>!(g.t&&g.t.includes('랙'))).sort((a,b)=>b.w-a.w).forEach(g=>{for(let n=0;n<+g.v;n++){const i=A.indexOf(Math.min(...A));A[i]+=g.w/220;M[i]+=(g.x||g.w)/220}});
+  const I=Math.max(...A),J=Math.max(...M),L=num('al'),o=calc(3,I*.66,L,220,3),x=calc(3,J*.66,L,220,3),own=[35,50,70].find(z=>z>=o.s),row=(a,b,t)=>`<div class="row"><span class="t">${a}<small>${t}</small></span><b>${b}</b></div>`;
+  const main=isNaN(L)?row('메인선 굵기','-','메인선 길이를 0보다 큰 숫자로 적어 주세요'):o.s&&o.br&&o.Im<=250?row('메인선 굵기',o.s+' sq 이상',(own?`회사 메인선은 <b style="font-size:inherit">${own}sq</b>를 챙기세요.`:'회사 메인선 70sq로는 부족해요. 메인을 나누세요.')+(X>W&&x.s!==o.s?(x.s&&x.Im<=250?` 클립이 계속 켜지는 공연이면 ${x.s}sq 이상`:' 클립이 계속 켜지는 공연이면 메인을 나누세요'):'')):row('메인선','나누기','메인 차단기 250A를 넘어요. 메인을 두 개 이상으로 나누세요');
+  const z=own||o.s,dv=c=>17.8*L*c/(1000*z),loss=isNaN(L)||!(o.s&&o.br&&o.Im<=250)?'':row('길이로 줄어드는 전압',f(dv(I),2)+' V',`${z}sq로 ${f(L)}m 갈 때예요. 6.6V(3%)까지 괜찮아요.${X>W?` 가장 큰 순간에는 ${f(dv(J),2)}V${dv(J)>6.6?'라서 더 굵은 선이 좋아요':''}`:''}`)+row('메인랙에 도착하는 전압',f(220-dv(I),1)+' V',X>W?`가장 큰 순간에는 ${f(220-dv(J),1)}V`:'220V에 가까울수록 좋아요');
+  out.innerHTML=`<div class="top"><div><span>총사용량</span><strong>${k(W)}<small> kW</small></strong></div><div><span>3상일 때 한 상에</span><strong>${f(I)}<small> A</small></strong></div>${X>W?`<p class="why">소리가 가장 큰 순간에는 잠깐 <b>${k(X)} kW</b>, 한 상에 <b>${f(J)}A</b>까지 올라가요.</p>`:''}</div>${main}${loss}
+<table><thead><tr><th>장비</th><th>대수</th><th>한 대</th><th>사용량</th></tr></thead><tbody>${l.map(g=>`<tr><td>${g.n}</td><td>${+g.v}대</td><td>${f(g.w,0)}W</td><td><b>${k(g.w*g.v)} kW</b></td></tr>`).join('')}<tr><td><b>합계</b></td><td></td><td></td><td><b>${k(W)} kW</b></td></tr></tbody></table><p class="hint" style="padding-top:10px">낱개 앰프와 스피커를 R·S·T에 되도록 고르게 나눠 꽂고, 그중 가장 많이 쓰는 상으로 계산했어요. 한쪽에 몰아 꽂으면 전류가 더 커져요.${on.length>l.length?' 대수를 안 적은 장비는 빠져 있어요.':''}</p>`}
+function draw(){
+  if(mode===5)return drawAmp();
+  if(mode===9)return drawLed();
+  const kw=num('kw'),L=num('len'),V=num('v'),pc=num('pc');
+  if(!own){const I=kw*1000/((mode===3?3:1)*V);$('mg').value=I>50?'1.1':'1.25'}
+  const mg=num('mg'),out=$('out');
+  if([kw,L,V,pc,mg].some(isNaN)||pc>=100||mg<1){
+    const bad=mg<1?'안전 여유는 1 이상으로 적어 주세요':pc>=100?'줄어도 되는 전압은 100보다 작게 적어 주세요':(isNaN(kw)&&!$('kw').value)||(isNaN(L)&&!$('len').value)?'전기의 양과 선의 길이를 적으면 챙길 선이 나와요':'노란 칸에 0보다 큰 숫자를 적어 주세요';
+    out.innerHTML='<div class="empty">'+bad+'</div>';return}
+  if(mode===3&&V>300){out.innerHTML='<div class="empty">380이 아니라 장비가 쓰는 전압인 220을 적어 주세요</div>';return}
+  const o=calc(mode,kw,L,V,pc,mg),p=mode===3?'':'';
+  const row=(a,b,d)=>`<div class="row"><span class="t">${a}<small>${d}</small></span><b>${b}</b></div>`;
+  let h=o.s&&o.br?`<div class="top"><div><span>챙길 선의 굵기</span><strong>${o.s}<small> sq</small></strong></div><div><span>맞는 차단기</span><strong>${o.br}<small> A</small></strong></div><p class="why">${o.byAmp?'이보다 가는 선은 전기가 많이 흐를 때 뜨거워져 위험할 수 있어요. 더 굵은 선은 써도 됩니다.':'선이 길어서 이 굵기가 필요해요. 이보다 가늘면 장비에 전기가 약하게 도착해요. 더 굵은 선은 써도 됩니다.'}</p></div>`
+    :'<div class="empty">선 하나로 쓰기에는 전기가 너무 많거나 거리가 너무 멀어요. 장비를 나눠 여러 선으로 연결하거나 전기공사 업체에 문의하세요.</div>';
+  h+=row('흐르는 전기',f(o.I)+' A','장비를 모두 켰을 때 선에 흐르는 양 (전류)')+row('여유를 더한 전기',f(o.Im)+' A','이 값에 맞춰 선과 차단기를 골라요');
+  if(o.s&&o.br)h+=row('이 선이 견디는 전기',o.amp+' A','이보다 많이 흐르면 선이 뜨거워져요 (허용전류)')+row('오는 동안 줄어드는 전압',f(o.drop,2)+' V',f(o.e)+'V까지 괜찮아요 (전압강하).'+p)+row('장비에 도착하는 전압',f(o.after)+' V','220V에 가까울수록 좋아요')+row('이 선으로 갈 수 있는 거리',f(Math.floor(o.max),0)+' m','같은 양을 쓸 때 가장 멀리 끌 수 있는 길이');
+  out.innerHTML=h}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{PS[pt]=[$('pw').value,$('pa').value];if(pt<2)PS[1-pt]=PS[pt];pt=+b.dataset.p;[$('pw').value,$('pa').value]=PS[pt];document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()});
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=+b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('gen').hidden=mode>4;$('led').hidden=$('n9').hidden=mode!==9;$('amp').hidden=$('n5').hidden=mode!==5;document.querySelector('.note:not([id])').hidden=mode>4;$('oh').textContent=mode===5?'총사용량':'이렇게 챙기세요';$('v').value=220;draw()});
+['kw','len','v','pc','mg'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='mg')own=true;if(id==='mg'&&!$('mg').value){own=true}draw()}));
+$('mg').addEventListener('blur',()=>{if(!$('mg').value){own=false;draw()}});
+['al','sw','sh','pl','pw','pa','pj'].forEach(id=>$(id).addEventListener('input',draw));
+// 한 화면만 열기: 주소 뒤에 ?t=single | three | led | audio (또는 <body data-t="led">). 없으면 탭 네 개가 모두 보임
+const ONE={single:[1,'단상 전선 굵기'],three:[3,'3상 전선 굵기'],led:[9,'LED 전광판 전기'],audio:[5,'음향 전기 사용량']}[new URLSearchParams(location.search).get('t')||document.body.dataset.t];
+if(new URLSearchParams(location.search).get('from')==='app')$('back').hidden=false;
+if(ONE){document.querySelector(`[data-m="${ONE[0]}"]`).click();document.querySelector('.seg.four').hidden=true;document.title=document.querySelector('h1').textContent=ONE[1]}
+draw();
+</script></body></html>

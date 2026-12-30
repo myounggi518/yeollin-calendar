@@ -57,7 +57,9 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
 #viewer .vtop{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff;font-size:13px}
 #viewer .vtop span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #viewer .vtop button{background:rgba(255,255,255,.15);color:#fff;padding:8px 12px;font-size:14px;font-weight:700}
-#viewer .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+#viewer .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+#viewer .stage img{transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#viewer .zhint{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);color:rgba(255,255,255,.7);font-size:12px;pointer-events:none}
 #viewer .stage img,#viewer .stage video{max-width:100%;max-height:100%;object-fit:contain}
 #viewer .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);color:#fff;width:44px;height:64px;font-size:26px}
 #prev{left:6px}#next{right:6px}
@@ -209,7 +211,8 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
   function openViewer(i) {
     cur = i; const it = items[i]; const st = $('stage'); st.textContent = '';
     if (it.t === 'video') { const v = el('video'); v.src = it.url; v.controls = true; v.playsInline = true; st.append(v); }
-    else { const im = el('img'); im.src = it.url; im.alt = it.name; st.append(im); }
+    else { const im = el('img'); im.src = it.url; im.alt = it.name; im.draggable = false; st.append(im); const hint = el('div', 'zhint', '두 손가락으로 벌리거나 두 번 톡톡 누르면 확대돼요'); st.append(hint); setTimeout(() => hint.remove(), 2500); }
+    Z.s = 1; Z.x = 0; Z.y = 0;
     $('vinfo').textContent = `${i + 1}/${items.length} · ${it.by || ''} ${it.at || ''}`;
     $('viewer').hidden = false;
     $('prev').hidden = i === 0; $('next').hidden = i === items.length - 1;
@@ -236,9 +239,61 @@ button,.btn{font:inherit;border:0;border-radius:12px;cursor:pointer}
       return true;
     } catch (e) { status(e.message + ' — 잠시 후 다시 해 주세요.', true); return false; }
   }
-  let sx = null;
-  $('stage').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
-  $('stage').addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (dx > 50) $('prev').onclick(); else if (dx < -50) $('next').onclick(); });
+  // ── 확대: 두 손가락 벌리기 · 두 번 톡톡 · 확대한 채로 끌어서 이동. 확대 안 했을 때만 옆으로 넘기기 ──
+  const Z = { s: 1, x: 0, y: 0 };
+  const zimg = () => $('stage').querySelector('img');
+  const zapply = () => { const im = zimg(); if (im) im.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.s})`; };
+  const zreset = () => { Z.s = 1; Z.x = 0; Z.y = 0; zapply(); };
+  const zclamp = () => { const im = zimg(); if (!im) return; if (Z.s <= 1.02) { zreset(); return; }
+    const w = im.offsetWidth, h = im.offsetHeight, W = w * Z.s, H = h * Z.s;
+    Z.x = Math.min(0, Math.max(w - W, Z.x)); Z.y = Math.min(0, Math.max(h - H, Z.y)); zapply(); };
+  let t0 = null, pinch = null, lastTap = 0, lastTouch = 0;
+  // 이미지의 확대 전 왼쪽 위 화면 위치 (transform 원점 0 0 이라 지금 위치에서 이동량만 빼면 됨)
+  const zbase = (im) => { const r = im.getBoundingClientRect(); return { l: r.left - Z.x, t: r.top - Z.y }; };
+  const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  $('stage').addEventListener('touchstart', (e) => {
+    lastTouch = Date.now();
+    if (e.touches.length === 2) { pinch = { d: dist(e.touches[0], e.touches[1]), s: Z.s, x: Z.x, y: Z.y, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2, cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; t0 = null; return; }
+    const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, zx: Z.x, zy: Z.y, at: Date.now() };
+  }, { passive: true });
+  $('stage').addEventListener('touchmove', (e) => {
+    const im = zimg(); if (!im) return;
+    if (pinch && e.touches.length === 2) {
+      e.preventDefault();
+      const ns = Math.max(1, Math.min(6, pinch.s * dist(e.touches[0], e.touches[1]) / pinch.d));
+      const base = zbase(im);
+      const fx = (pinch.cx - base.l - pinch.x) / pinch.s, fy = (pinch.cy - base.t - pinch.y) / pinch.s;   // 손가락 가운데가 가리키는 그림 위치
+      Z.s = ns; Z.x = pinch.cx - base.l - fx * ns; Z.y = pinch.cy - base.t - fy * ns; zapply();
+      return;
+    }
+    if (t0 && Z.s > 1 && e.touches.length === 1) { e.preventDefault(); const t = e.touches[0]; Z.x = t0.zx + t.clientX - t0.x; Z.y = t0.zy + t.clientY - t0.y; zapply(); }
+  }, { passive: false });
+  $('stage').addEventListener('touchend', (e) => {
+    if (pinch) { if (e.touches.length < 2) { pinch = null; zclamp(); } return; }
+    if (!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y, quick = Date.now() - t0.at < 300; const start = t0; t0 = null;
+    if (Z.s > 1) { zclamp(); }
+    else if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { if (dx > 0) $('prev').onclick(); else $('next').onclick(); return; }
+    // 두 번 톡톡: 2.5배 ↔ 원래대로
+    if (quick && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+      const now = Date.now();
+      if (now - lastTap < 300) {
+        lastTap = 0; const im = zimg(); if (!im) return;
+        if (Z.s > 1) zreset();
+        else { const b0 = zbase(im), l = b0.l, tp = b0.t, ns = 2.5;
+          const fx = start.x - l, fy = start.y - tp; Z.s = ns; Z.x = fx - fx * ns; Z.y = fy - fy * ns; zclamp(); }
+      } else lastTap = now;
+    }
+  });
+  // 컴퓨터: 마우스 휠로 확대, 두 번 클릭으로 확대/원래대로
+  $('stage').addEventListener('wheel', (e) => { const im = zimg(); if (!im) return; e.preventDefault();
+    const b0 = zbase(im), l = b0.l, tp = b0.t;
+    const fx = (e.clientX - l - Z.x) / Z.s, fy = (e.clientY - tp - Z.y) / Z.s, ns = Math.max(1, Math.min(6, Z.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+    Z.s = ns; Z.x = e.clientX - l - fx * ns; Z.y = e.clientY - tp - fy * ns; zclamp(); }, { passive: false });
+  $('stage').addEventListener('dblclick', (e) => { const im = zimg(); if (!im || Date.now() - lastTouch < 1000) return;   // 폰 두 번 톡톡은 위에서 처리
+    if (Z.s > 1) { zreset(); return; }
+    const b0 = zbase(im), fx = e.clientX - b0.l, fy = e.clientY - b0.t;
+    Z.s = 2.5; Z.x = fx - fx * 2.5; Z.y = fy - fy * 2.5; zclamp(); });
 
   // ── 저장(다운로드) ──
   const sheet = { open(t, p) { $('shT').textContent = t; $('shP').textContent = p; $('shBar').firstChild.style.width = '0'; $('shGo').hidden = true; $('shExt').hidden = true; $('shCopy').hidden = true; $('sheet').hidden = false; },

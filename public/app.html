@@ -1131,17 +1131,25 @@ async function load(quiet){
   if(!quiet)setStatus('노션에서 불러오는 중…');
   const a=add(TODAY,-35),b=add(TODAY,70);
   try{const rows=await loadRange(a,b);if(!live){E.length=0}mergeRows(rows,a,b);live=true;if(ONSRV)try{localStorage.setItem('yl-rows',JSON.stringify({a,b,rows}))}catch(_){}
-    for(let d=a;d<=b;d=add(d,28))loadedM.add(d.slice(0,7));
+    for(let d=a.slice(0,7)+'-01';d<=b;){const [y,mo]=d.split('-').map(Number),last=`${d.slice(0,7)}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`;if(d>=a&&last<=b)loadedM.add(d.slice(0,7));d=`${mo===12?y+1:y}-${String(mo===12?1:mo+1).padStart(2,'0')}-01`}
     const d=new Date();setStatus(`🟢 노션 근무 DB(원본) 연결됨 · ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} 불러옴 · 고치면 바로 저장돼요`);rerender()}
   catch(err){live=false;setStatus('⚪ '+why(err)+' · 지금은 12/7 복사본을 보여 줘요')}}
-async function ensureMonth(m){if(!live||loadedM.has(m))return;loadedM.add(m);const [y,mo]=m.split('-').map(Number),a=m+'-01',b=`${m}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`;
+let allV=0;const ALLCAL=/[?&]all=1/.test(location.search);   /* 시험 중: 주소 끝에 ?all=1 일 때만 전부 받기 */
+/* 📅 일정 전부 받기: 서버가 미리 모아 둔 묶음(2010년~) 하나를 받아 폰에 저장. 실패하면 예전처럼 달마다 불러옴 */
+function useAll(j){E.length=0;j.rows.map(fromRow).forEach(e=>E.push(e));E.forEach((x,i)=>x.id=i);allV=j.ver;live=true}
+function warmAll(){try{const j=JSON.parse(localStorage.getItem('yl-all')||'null');if(j&&j.rows&&j.rows.length){useAll(j);live=false;rerender();return true}}catch(_){}return false}
+async function loadAll(){let tok='';try{tok=localStorage.getItem('yl-app-token')||''}catch(_){}
+  const r=await fetch('/api/app/events?v='+allV,{headers:{'x-app-token':tok}});if(!r.ok)throw new Error('묶음 없음');const j=await r.json();
+  if(!j.same){useAll(j);try{localStorage.setItem('yl-all',JSON.stringify(j))}catch(_){try{localStorage.removeItem('yl-all')}catch(__){}}}else live=true;
+  const d=new Date();setStatus(`🟢 노션 근무 DB(원본) 연결됨 · ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} 불러옴 · 고치면 바로 저장돼요`);rerender()}
+async function ensureMonth(m){if(allV||!live||loadedM.has(m))return;loadedM.add(m);const [y,mo]=m.split('-').map(Number),a=m+'-01',b=`${m}-${String(new Date(y,mo,0).getDate()).padStart(2,'0')}`;
   try{setStatus('노션에서 '+mo+'월 일정을 불러오는 중…');mergeRows(await loadRange(a,b),a,b);setStatus('🟢 노션 근무 DB(원본) 연결됨');rerender()}catch(err){loadedM.delete(m);toast(why(err))}}
 placeCal();PC.addEventListener('change',placeCal);$('#pc-ev-open').onclick=()=>$('#ev-open').click();
 rerender();renderNotes();renderMng();
 // 지난번에 본 내용 먼저 보여 주기(서버 모드)
 function warm(){try{const s=JSON.parse(localStorage.getItem('yl-rows')||'null');if(s&&s.rows&&s.rows.length){E.length=0;mergeRows(s.rows,s.a,s.b);rerender();setStatus('📦 지난번 내용을 먼저 보여 줘요 · 노션에서 새로 불러오는 중…')}}catch(_){}
   const real=mcp;mcp=CACHEMCP;const done=[loadN(),loadU(),loadC()];mcp=real;Promise.allSettled(done)}
-(ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;if(ONSRV)warm();load();loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
+(ONSRV?Promise.resolve(SRVMCP):typeof claude!=='undefined'&&claude.use?claude.use('mcp'):Promise.resolve(null)).then(m=>{if(!m){setStatus('⚪ 이 화면에서는 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요');return}mcp=m;if(ONSRV&&ALLCAL){warm();warmAll();loadAll().catch(()=>{allV=0;load()})}else{if(ONSRV)warm();load()}loadN();loadU();loadC();loadQ()}).catch(()=>setStatus('⚪ 노션 연결이 안 돼요 · 12/7 복사본을 보여 줘요'));
 /* 달력 주 시작 전환 */
 function drawWks(){document.querySelectorAll('#cm-wks button').forEach(b=>b.classList.toggle('on',b.dataset.wks===WKS()))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wks]');if(!b)return;try{localStorage.setItem('yl-wkstart',b.dataset.wks)}catch(_){}drawWks();renderMonth();if(typeof renderMt==='function'&&$('#mng-mt')&&!$('#mng-mt').hidden)renderMt()});

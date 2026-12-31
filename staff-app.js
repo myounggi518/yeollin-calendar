@@ -582,6 +582,57 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
   }
 
   // ── 서버 기억(1분): 같은 조회는 노션에 다시 묻지 않음. 누가 저장하면 바로 비움 ──
+
+  // ── 📅 일정 전체 묶음 (열린앱 달력용) ──
+  // 근무 DB 일정 전부(2010년~)를 서버가 미리 모아 두고, 앱은 파일 하나로 받습니다.
+  // 처음 한 번 전부 모으고 → 3분마다 고쳐진 것만 따라 고치고 → 30분마다 다시 전부(지운 일정 정리).
+  const EVENT_DS = nid('272d2f7f-5131-8205-b193-87613435dcf2');
+  const SNAP_FIELDS = new Set(['url', '일정명 / Tasks', '근무자', '장소', '이용 차량', '업무속성', '구분', '출근시간', '설명', '상위 행사']);
+  const slim = (row) => { const o = {}; for (const [k, v] of Object.entries(row)) if (SNAP_FIELDS.has(k) || k.startsWith('date:날짜:')) o[k] = v; return o; };
+  const snap = { rows: null, ver: 0, at: 0, full: 0, busy: null, body: null, gz: null };
+  async function snapQuery(filter) {
+    const out = []; let cursor, n = 0;
+    do {
+      const body = { page_size: 100 }; if (filter) body.filter = filter; if (cursor) body.start_cursor = cursor;
+      const r = await api('POST', `/v1/data_sources/${dash(EVENT_DS)}/query`, body);
+      out.push(...(r.results || [])); cursor = r.has_more ? r.next_cursor : null;
+    } while (cursor && ++n < 300);
+    return out;
+  }
+  function snapPack() {
+    snap.ver = Date.now();
+    snap.body = Buffer.from(JSON.stringify({ ver: snap.ver, rows: [...snap.rows.values()] }));
+    snap.gz = require('zlib').gzipSync(snap.body);
+  }
+  function snapRun(kind) {
+    if (!KEY) return Promise.resolve();
+    if (snap.busy) return snap.busy;
+    const t0 = Date.now();
+    snap.busy = (async () => {
+      if (kind === 'full' || !snap.rows) {
+        const pages = await snapQuery(null);
+        const m = new Map(); for (const pg of pages) { const r = slim(flat(pg)); if (r['date:날짜:start']) m.set(r.url, r); }
+        snap.rows = m; snap.full = t0; snap.at = t0; snapPack();
+        console.log(`📅 일정 묶음: 전부 ${m.size}개 (${Math.round((Date.now() - t0) / 1000)}초)`);
+      } else {
+        const since = new Date(snap.at - 3 * 60 * 1000).toISOString();
+        const pages = await snapQuery({ timestamp: 'last_edited_time', last_edited_time: { on_or_after: since } });
+        let ch = 0;
+        for (const pg of pages) {
+          const r = slim(flat(pg)), old = snap.rows.get(r.url);
+          if (pg.in_trash || pg.archived || !r['date:날짜:start']) { if (old) { snap.rows.delete(r.url); ch++; } continue; }
+          if (!old || JSON.stringify(old) !== JSON.stringify(r)) { snap.rows.set(r.url, r); ch++; }
+        }
+        snap.at = t0; if (ch) snapPack();
+      }
+    })().catch((e) => console.error('📅 일정 묶음 오류:', e.message)).finally(() => { snap.busy = null; });
+    return snap.busy;
+  }
+  if (KEY && process.env.EVENT_SNAP !== 'off') {
+    setTimeout(() => snapRun('full'), 3000).unref?.();
+    setInterval(() => snapRun(Date.now() - snap.full > 30 * 60 * 1000 ? 'full' : 'inc'), 3 * 60 * 1000).unref?.();
+  }
+  const snapSoon = (() => { let t = null; return () => { clearTimeout(t); t = setTimeout(() => snapRun('inc'), 2000); }; })();
   const memo = new Map();
   const TTL = 60 * 1000;
   async function cached(key, fn) {
@@ -605,7 +656,13 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
       else if (tool === 'notion-create-pages') out = await createPages(input);
       else if (tool === 'notion-delete-pages') out = await deletePages(input);
       else throw new AppError('BAD_REQUEST');
-    } finally { if (['notion-update-page', 'notion-create-pages', 'notion-delete-pages'].includes(tool)) memo.clear(); }
+    } finally {
+      if (['notion-update-page', 'notion-create-pages', 'notion-delete-pages'].includes(tool)) {
+        memo.clear();
+        if (tool === 'notion-delete-pages' && snap.rows) { let ch = 0; for (const id of input.page_ids || []) if (snap.rows.delete(pageUrl(id))) ch++; if (ch) snapPack(); }
+        snapSoon();
+      }
+    }
     return out;
   }
   const errOut = (e) => { const code = e instanceof AppError ? e.code : 'NOTION_ERROR'; if (!(e instanceof AppError)) console.error('직원앱 오류:', e); return { code, error: (ERRORS[code] || ERRORS.NOTION_ERROR || [0, '오류'])[1] }; };
@@ -638,6 +695,16 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
       const a = crypto.createHash('sha256').update(String(body.password || '')).digest(), b = crypto.createHash('sha256').update(PASSWORD).digest();
       if (!crypto.timingSafeEqual(a, b)) return sendError(res, 'BAD_PASSWORD');
       return sendJson(res, 200, { token: tokFor() });
+    }
+    if (req.method === 'GET' && p === '/api/app/events') {
+      if (limited(`appev:${ip}`, 30, 60 * 1000)) return sendError(res, 'TOO_MANY');
+      if (!KEY) return sendError(res, 'APP_NO_KEY');
+      if (!authed(req)) return sendError(res, 'AUTH_REQUIRED');
+      if (!snap.body) { snapRun('full'); return sendJson(res, 503, { code: 'NOT_READY', error: '일정을 모으는 중이에요' }); }
+      if (url.searchParams.get('v') === String(snap.ver)) return sendJson(res, 200, { ver: snap.ver, same: true });
+      const gz = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
+      return res.end(gz ? snap.gz : snap.body);
     }
     if (req.method === 'POST' && p === '/api/app/call') {
       if (limited(`app:${ip}`, 240, 60 * 1000)) return sendError(res, 'TOO_MANY');

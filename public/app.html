@@ -146,7 +146,7 @@ a{color:inherit}
   <div class="seg" id="cal-seg"><button class="on" data-m="w">주간</button><button data-m="m" id="cal-mbtn">달력 보기</button></div>
   <div id="cal-w"><div class="week" id="week"></div>
     <div class="wk-nav"><button id="wk-prev">◀ 앞날</button><button id="wk-next">다음날 ▶</button></div></div>
-  <div id="cal-m" hidden><div class="rnav"><button id="cm-prev" aria-label="지난달">◀</button><b id="cm-lbl" style="font-size:18px"></b><button id="cm-next" aria-label="다음 달">▶</button></div><button class="cm-today" id="cm-today" hidden>이번 달로</button><div class="wks" id="cm-wks"><button data-wks="mon">월요일 시작</button><button data-wks="sun">일요일 시작</button></div><div class="cal" id="month"></div><div class="legend" id="legend"></div><div class="sec" id="m-day-sec"><h2 id="m-day"></h2><button class="tocal" id="m-tocal">▲ 달력으로</button></div><div id="m-list"></div></div>
+  <div id="cal-m" hidden><div class="rnav"><button id="cm-prev" aria-label="지난달">◀</button><label class="cm-pick" title="날짜로 찾기"><b id="cm-lbl" style="font-size:18px"></b><small>📅 날짜 찾기 ▾</small><input type="date" id="cm-date" aria-label="날짜로 찾기"></label><button id="cm-next" aria-label="다음 달">▶</button></div><button class="cm-today" id="cm-today" hidden>이번 달로</button><div class="wks" id="cm-wks"><button data-wks="mon">월요일 시작</button><button data-wks="sun">일요일 시작</button></div><div class="cal" id="month"></div><div class="legend" id="legend"></div><div class="sec" id="m-day-sec"><h2 id="m-day"></h2><button class="tocal" id="m-tocal">▲ 달력으로</button></div><div id="m-list"></div></div>
 </main>
 
 <style>
@@ -159,6 +159,8 @@ a{color:inherit}
 .tk{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:10px 0;text-decoration:none;color:var(--ink)}
 .tk em{font-style:normal;font-size:30px;line-height:1}.tk b{display:block;font-size:17px}.tk span{font-size:13px;color:var(--mute)}
 .tk:active{transform:scale(.98)}
+.cm-pick{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.2;cursor:pointer;padding:2px 10px}.cm-pick small{font-size:12px;color:var(--mute);font-weight:700;margin-top:2px}
+.cm-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer;font-size:16px}
 </style>
 <main id="v-tech" class="view">
   <a class="tk" href="/delay?from=app"><em>📐</em><div><b>딜레이 도면판</b><span>행사장마다 스피커 위치·온도를 넣으면 딜레이 값(ms)을 미리 계산해요. 최종 값은 현장에서 스마트로 확인하세요.</span></div></a>
@@ -697,7 +699,7 @@ function monthLayout(cm,nd,pad){const out={};
     for(const {d} of days){const a=out[d]||[];for(let s=0;s<a.length;s++)if(!a[s])a[s]=null;out[d]=a}}
   return out}
 function renderMonth(){
-  const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=wkPad(first);/* 주 시작: 월/일 (설정) */let h=wkHead()+'<div class="blank"></div>'.repeat(pad);
+  const cm=calMon;$('#cm-lbl').textContent=`${cm.slice(0,4)}년 ${+cm.slice(5,7)}월`;$('#cm-today').hidden=cm===TODAY.slice(0,7);$('#cm-date').value=selDay&&selDay.slice(0,7)===cm?selDay:cm+'-01';const nd=new Date(+cm.slice(0,4),+cm.slice(5,7),0).getDate(),first=dt(cm+'-01'),pad=wkPad(first);/* 주 시작: 월/일 (설정) */let h=wkHead()+'<div class="blank"></div>'.repeat(pad);
   const L=monthLayout(cm,nd,pad),MX=PC.matches?9:4;
   for(let i=1;i<=nd;i++){const d=`${cm}-${String(i).padStart(2,'0')}`,off=onDay(d).filter(isOff),cell=L[d]||[];
    const shown=cell.slice(0,MX),hidden=cell.slice(MX).filter(Boolean).length;
@@ -741,6 +743,8 @@ $('#month').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){selDay=
 $('#m-tocal').onclick=()=>$('#cal-m').scrollIntoView({behavior:'smooth',block:'start'});
 function goMonth(step){const [y,m]=calMon.split('-').map(Number),d=new Date(y,m-1+step,1);calMon=step===0?TODAY.slice(0,7):`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
   selDay=calMon===TODAY.slice(0,7)?TODAY:calMon+'-01';renderMonth();ensureMonth(calMon)}
+$('#cm-date').onchange=e=>{const v=e.target.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return;calMon=v.slice(0,7);selDay=v;renderMonth();ensureMonth(calMon);requestAnimationFrame(()=>$('#m-day-sec').scrollIntoView({behavior:'smooth',block:'start'}))};
+$('#cm-date').onclick=e=>{try{e.target.showPicker&&e.target.showPicker()}catch{}};
 $('#cm-prev').onclick=()=>goMonth(-1);$('#cm-next').onclick=()=>goMonth(1);$('#cm-today').onclick=()=>goMonth(0);
 (()=>{let x0=null,y0=0;const el=$('#month');el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
   el.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)goMonth(dx<0?1:-1)},{passive:true})})();

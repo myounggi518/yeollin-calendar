@@ -675,7 +675,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
   const PUB = path.join(__dirname, 'public');
   const read = (f) => { try { return fs.readFileSync(path.join(PUB, f)); } catch { return null; } };
   const APP_HTML = read('app.html'), ICON = read('app-icon.png'), PHOTOS_HTML = read('photos.html');
-  const MANIFEST = JSON.stringify({ name: '열린기획', short_name: '열린기획', start_url: '/app', scope: '/app', display: 'standalone', background_color: '#f4f2ee', theme_color: '#1d1c1a', icons: [{ src: '/app/icon.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] });
+  const MANIFEST = JSON.stringify({ name: '열린기획', short_name: '열린기획', start_url: '/app', scope: '/app', display: 'standalone', background_color: '#f4f2ee', theme_color: '#1d1c1a', icons: [{ src: '/app/icon.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] });
 
   return async function handle(req, res, url, ip) {
     const p = url.pathname;

@@ -2,10 +2,9 @@
 /*
  * 개인 근무일지 엑셀 (근무배치표 → 명기님 양식 「열린기획 근무일지」)
  * 근무배치표(buildRoster 결과)에서 한 직원의 한 달을 꺼내 worklog-template.xlsx 에 채워 돌려줍니다.
- *  - 근무내용(C열): 그날 일정 제목들(뒤에 붙은 근무 인원 이름은 지움)을 " / "로 이음. 휴무면 「휴무」(빨간 글자·왼쪽 정렬). 아직 아무것도 없는 날(앞으로 날짜)은 빈칸
+ *  - 근무내용(C열): 그날 일정의 행사명(+세팅·리허설·철수)만 — 이름·시간·메모·장비 말은 지움 — " / "로 이음. 휴무면 「휴무」(빨간 글자·왼쪽 정렬). 아직 아무것도 없는 날(앞으로 날짜)은 빈칸
  *  - 구조물(A열): 근무배치표 「구조물 체크」 기록이 있는 날 1
- *  - 날짜·출근·퇴근·총시간·합계는 양식의 수식 그대로 (휴무면 00:00, 근무면 10:00~18:00)
- * 폰 미리보기(아이폰 파일 보기 등)는 수식을 다시 계산하지 않아서, 수식 결과값도 함께 넣어 둡니다.
+ *  - 날짜·출근·퇴근·총시간·합계는 숫자로만 넣음 (수식 없음 · 휴무면 00:00, 근무면 10:00~18:00)
  * 바깥 패키지 없이 Node 기본 기능(zlib)만으로 xlsx(zip)를 읽고 씁니다.
  */
 const fs = require('fs');
@@ -43,6 +42,10 @@ function unzip(buf) {
 }
 
 function zip(files) {
+  // 파일 날짜(DOS 형식): 0으로 두면 「1980-00-00」 잘못된 날짜가 되어 엑셀·한셀이 못 여는 일이 있음 → 지금 날짜로
+  const now = new Date(Date.now() + 9 * 3600e3);
+  const dosTime = (now.getUTCHours() << 11) | (now.getUTCMinutes() << 5) | (now.getUTCSeconds() >> 1);
+  const dosDate = ((now.getUTCFullYear() - 1980) << 9) | ((now.getUTCMonth() + 1) << 5) | now.getUTCDate();
   const locals = [], centrals = [];
   let offset = 0;
   for (const f of files) {
@@ -51,11 +54,11 @@ function zip(files) {
     const crc = crc32(f.data);
     const h = Buffer.alloc(30);
     h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(8, 8);
-    h.writeUInt32LE(0, 10); h.writeUInt32LE(crc, 14); h.writeUInt32LE(comp.length, 18); h.writeUInt32LE(f.data.length, 22);
+    h.writeUInt16LE(dosTime, 10); h.writeUInt16LE(dosDate, 12); h.writeUInt32LE(crc, 14); h.writeUInt32LE(comp.length, 18); h.writeUInt32LE(f.data.length, 22);
     h.writeUInt16LE(name.length, 26); h.writeUInt16LE(0, 28);
     const c = Buffer.alloc(46);
     c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10);
-    c.writeUInt32LE(0, 12); c.writeUInt32LE(crc, 16); c.writeUInt32LE(comp.length, 20); c.writeUInt32LE(f.data.length, 24);
+    c.writeUInt16LE(dosTime, 12); c.writeUInt16LE(dosDate, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(comp.length, 20); c.writeUInt32LE(f.data.length, 24);
     c.writeUInt16LE(name.length, 28); c.writeUInt32LE(offset, 42);
     locals.push(h, name, comp); centrals.push(c, name);
     offset += 30 + name.length + comp.length;
@@ -82,16 +85,6 @@ function setValue(xml, ref, value, style = null) {
     return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
   });
 }
-// 수식 칸: 수식은 그대로 두고 계산 결과만 넣음 (빈 글자 결과는 t="str")
-function setResult(xml, ref, value) {
-  return xml.replace(cellRe(ref), (whole, attrs, inner) => {
-    const f = /<f[\s\S]*?(?:\/>|<\/f>)/.exec(inner || '');
-    if (!f) return whole;
-    const s = styleOf(attrs);
-    if (typeof value === 'number') return `<c r="${ref}"${s}>${f[0]}<v>${value}</v></c>`;
-    return `<c r="${ref}"${s} t="str">${f[0]}<v>${esc(value || '')}</v></c>`;
-  });
-}
 function setRowHeight(xml, r, ht) {
   return xml.replace(new RegExp(`<row r="${r}"([^>]*)>`), (_, attrs) => {
     const a = attrs.replace(/\sht="[^"]*"/, '').replace(/\scustomHeight="[^"]*"/, '');
@@ -116,10 +109,16 @@ function isNameWord(w) {
 // 외부 사람(외주·감독) 표시: 「보람감독」「유정외주」「외주세창」 같은 낱말·제목 끝부분
 const OUTSIDE_WORD = /(감독|외주)/;
 const OUTSIDE_TAIL = /(\s+\S{1,4}감독|\s+\S{0,4}외주\S{0,4}|외주\S{0,4})$/;
-function cleanTitle(title) {
-  const orig = String(title || '').trim();
+// 행사명 뒤에 붙는 작업·장비 말(지움). 세팅·리허설·철수는 지우고 기억했다가 맨 뒤에 다시 붙임
+const WORK_WORDS = ['화이트조명', '영상오퍼', '오퍼레이팅', '엘이디', '음향', '영상', '조명', '구조물', '무대', '오퍼', 'LED', '메쉬',
+  '녹음', '임차', '설치', '점검', '정비', '정리', '지원', '운영', '장비', '반송', '상차', '하차', '팀'].sort((a, b) => b.length - a.length);
+const KEEP_WORDS = ['리허설', '세팅', '철수'];
+// 이 말이 들어간 낱말부터 뒤는 메모로 보고 지움(시간·출발·크기·준비물 등)
+const MEMO_RE = /(\d+\s*시|\d+:\d+|오전|오후|출근|출발|도착|복귀|인치|미터|티브이|TV|챙기|끝나고|픽업|\d+(\.\d+)?\s*[*×xX]\s*\d)/;
+const DATE_WORD = /^\d+월(\d+일)?$|^\d+일$/;
+function stripNames(title) {
   const namesRe = new RegExp(`^(?:${NAME_WORDS.join('|')})+(?=\\d)`);   // 「준용9시반」→「9시반」
-  let t = orig.split(/\s+/).filter((w, i) => !isNameWord(w) && !(i > 0 && OUTSIDE_WORD.test(w) && w.length <= 6))
+  let t = title.split(/\s+/).filter((w, i) => !isNameWord(w) && !(i > 0 && OUTSIDE_WORD.test(w) && w.length <= 6))
     .map((w) => w.replace(namesRe, '')).join(' ');
   for (let guard = 0; guard < 30; guard++) {
     const before = t;
@@ -131,10 +130,43 @@ function cleanTitle(title) {
     }
     if (t === before) break;
   }
-  t = t.trim();
-  // 끝 정리하다 지워진 닫는 괄호 되살리기 「청계천의 빛(LED설치」→「청계천의 빛(LED설치)」
-  if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) t += ')';
-  return t || orig;
+  return t.trim();
+}
+function cleanTitle(title) {
+  const orig = String(title || '').trim();
+  let t = stripNames(orig) || orig;
+  // 괄호·쉼표 뒤는 설명 → 지움 「청계천의 빛(LED설치)」→「청계천의 빛」, 「포럼 음향,영상」→「포럼 음향」
+  t = t.split(/[(\[,]/)[0].trim() || t;
+  // 날짜 낱말 지우고, 메모가 시작되는 곳부터 뒤는 지움
+  const words = t.split(/\s+/).filter((w) => !DATE_WORD.test(w));
+  const kept = [];
+  for (const [i, w] of words.entries()) {
+    const m = MEMO_RE.exec(w);
+    if (m) {
+      // 첫 낱말에 붙은 메모만 잘라 냄 「AX사업단세팅오전」→「AX사업단세팅」, 뒤 낱말은 통째로 지움
+      if (i === 0 && m.index > 0) kept.push(w.slice(0, m.index).replace(/[\d.\s]+$/, ''));
+      break;
+    }
+    kept.push(w);
+  }
+  let core = kept.join(' ').trim();
+  const beforeWork = core;
+  // 끝에 붙은 작업·장비 말 지우기 (세팅·리허설·철수는 기억)
+  const keep = [];
+  let spaced = false;   // 세팅 등이 행사명과 띄어 쓰여 있었는지
+  for (let guard = 0; guard < 30; guard++) {
+    const prev = core;
+    core = core.replace(/[/·,.\-+&]+$/, '');
+    if (/\s$/.test(core)) { spaced = true; core = core.trimEnd(); }
+    for (const k of KEEP_WORDS) if (core.endsWith(k) && core.length > k.length) { keep.unshift(k); core = core.slice(0, -k.length); break; }
+    for (const wd of WORK_WORDS) if (core.endsWith(wd) && core.length > wd.length) { core = core.slice(0, -wd.length); break; }
+    if (core === prev) break;
+  }
+  core = core.replace(/[\s/·,.\-+&]+$/, '').trim();
+  // 「영상점검」「영상정리」처럼 작업 말뿐이면 그대로 둠
+  if (!core || WORK_WORDS.includes(core) || KEEP_WORDS.includes(core)) return beforeWork || orig;
+  const k = [...new Set(keep)].join('/');
+  return k ? core + (spaced ? ' ' : '') + k : core;
 }
 
 // 한 직원의 한 달 기록 → [{date, text, off, struct}]
@@ -172,18 +204,21 @@ function buildWorklog(roster, name) {
     if (isOff) offCount++;
     xml = setValue(xml, `A${r}`, d && d.struct ? 1 : null);
     xml = setValue(xml, `C${r}`, d ? d.text : null, isOff ? offStyle : null);
-    xml = setResult(xml, `B${r}`, d ? first + i : '');
-    xml = setResult(xml, `D${r}`, !d ? '' : isOff ? 0 : T_IN);
-    xml = setResult(xml, `E${r}`, !d ? '' : isOff ? 0 : T_OUT);
-    xml = setResult(xml, `F${r}`, !d || isOff ? 0 : T_OUT - T_IN);
+    // 수식 없이 값만 (명기님: 수식 모두 지우기) — 빈 근무내용은 예전 양식 수식처럼 근무(10~18시)로 봄
+    xml = setValue(xml, `B${r}`, d ? first + i : null);
+    xml = setValue(xml, `D${r}`, !d ? null : isOff ? 0 : T_IN);
+    xml = setValue(xml, `E${r}`, !d ? null : isOff ? 0 : T_OUT);
+    xml = setValue(xml, `F${r}`, !d ? null : isOff ? 0 : T_OUT - T_IN);
     // 일정이 여러 개라 글이 길면 줄을 높여 두 줄·세 줄로 보이게
     const len = d ? d.text.length : 0;
     xml = setRowHeight(xml, r, len > 34 ? 45 : len > 16 ? 30 : 18.75);
   }
-  xml = setResult(xml, 'A37', structSum);
-  xml = setResult(xml, 'B37', days.length - offCount);
-  xml = setResult(xml, 'D37', offCount);
+  xml = setValue(xml, 'A37', structSum);
+  xml = setValue(xml, 'B37', days.length - offCount);
+  xml = setValue(xml, 'D37', offCount);
   sheet.data = Buffer.from(xml, 'utf8');
+  // 엑셀·한셀이 잘 열도록 [Content_Types].xml 을 맨 앞에
+  files.sort((a, b) => (b.name === '[Content_Types].xml') - (a.name === '[Content_Types].xml'));
   return zip(files);
 }
 
@@ -191,6 +226,6 @@ function worklogMonthAllowed(month) {
   const idx = (m) => { const [y, mm] = m.split('-').map(Number); return y * 12 + mm - 1; };
   return idx(month) >= idx(WORKLOG_START_MONTH);
 }
-const worklogFileName = (month, name) => `${month.slice(0, 4)}년${Number(month.slice(5))}월_근무일지_${name}.xlsx`;
+const worklogFileName = (month, name) => `${name}_${Number(month.slice(5))}월.xlsx`;   // 예) 정명기_12월.xlsx
 
 module.exports = { cleanTitle, buildWorklog, worklogMonthAllowed, worklogFileName, WORKLOG_START_MONTH, personDays };

@@ -214,7 +214,8 @@ td.d{min-width:96px;max-width:130px}
   const STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   const IN_APP = !STANDALONE && ((ANDROID && /; wv\)/.test(ua)) || (IOS && !/Safari\//.test(ua)) || /Notion/i.test(ua));
   const IN_FRAME = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
-  const xlUrl = (name) => `${location.origin}/api/worklog?month=${encodeURIComponent(month)}&name=${encodeURIComponent(name)}`;
+  // 주소 끝 = 저장될 파일 이름 (예: 정명기_12월.xlsx)
+  const xlUrl = (name) => `${location.origin}/api/worklog/${encodeURIComponent(`${name}_${Number(month.slice(5))}월.xlsx`)}?month=${encodeURIComponent(month)}&name=${encodeURIComponent(name)}`;
   const xlOn = () => !TEST && idx(month) >= idx(WORKLOG_START);
   function downloadXl(name) {
     const web = xlUrl(name);

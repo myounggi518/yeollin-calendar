@@ -1045,7 +1045,8 @@ async function handle(req, res) {
   }
 
   // ── 개인 근무일지 엑셀 받기: /api/worklog?month=2026-12&name=정명기 ──
-  if (req.method === 'GET' && url.pathname === '/api/worklog') {
+  // 주소 끝에 파일 이름을 붙여 둠(/api/worklog/정명기_12월.xlsx) — 폰·엑셀 앱이 이 이름으로 저장하도록
+  if (req.method === 'GET' && (url.pathname === '/api/worklog' || url.pathname.startsWith('/api/worklog/'))) {
     if (limited(`worklog:${ip}`, 20, 60 * 1000)) return sendError(res, 'TOO_MANY');
     if (!NOTION_API_KEY) return sendError(res, 'NOT_CONFIGURED');
     if (AUTH_ENABLED && !verifyToken(req)) return sendError(res, 'AUTH_REQUIRED');
@@ -1061,7 +1062,7 @@ async function handle(req, res) {
       const fname = worklog.worklogFileName(month, name);
       res.writeHead(200, {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="worklog-${month}.xlsx"; filename*=UTF-8''${encodeURIComponent(fname)}`,
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fname)}`,
         'Content-Length': file.length,
         'Cache-Control': 'no-store',
       });

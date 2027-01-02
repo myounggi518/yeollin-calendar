@@ -19,7 +19,7 @@
 - `staff-app.js`의 「📸 사진보관함」 부분, `public/photos.html` — `/app/photos?event=` 행사 사진 올리기(한 장씩 진행·자동 재시도·원본)·보기·한꺼번에 받기(아이폰 공유 저장, 안드로이드 차례 다운로드, PC zip)·지우기(누구나, 노션 휴지통으로). 저장 위치는 그대로 일정의 「행사현장사진」 하위 페이지. 폰 노션 앱에서 올리다 멈춘 빈 칸(빈 embed)을 ⚠️로 알려 줌. 테스트 표(TEST_DATA_SOURCE_ID)는 NOTION_WRITE_KEY로 처리
 - `photo-box.js` — 「행사현장사진」 하위 페이지를 「📸 사진보관함」으로 바꾸고 맨 위에 보관함 화면(/app/photos)을 넣음. 없는 일정엔 새로 만듦(2분마다). `PHOTO_BOX=all|test|off`(기본 all=모든 일정, 12/21 명기님 확인 후 적용). 예전 이름도 모든 모듈이 알아봄
 - 열린앱 「📸 사진」 탭(`public/app.html` 끝부분) — 행사별 앨범 목록(`/api/app/photos/albums`, photo-box.js의 albums), 앨범 → `/app/photos?event=&from=app`. 새 사진이 늘면 5분 모아 전 직원 노션 댓글 멘션(`server.js` notifyPhotos, 밤 10시~아침 8시는 아침에, `PHOTO_NOTIFY=off`로 끔)
-- `worklog.js`, `worklog-template.xlsx` — 근무배치표(`/roster`) 「📥 근무일지 엑셀」 이름 버튼 → `/api/worklog?month=&name=` 개인 근무일지 엑셀(명기님 양식). 2026-12부터. 구조물 칸은 「구조물 체크」 기록. 수식 결과값도 함께 넣음(폰 미리보기용). 바깥 패키지 없이 zlib로 xlsx를 씀
+- `worklog.js`, `worklog-template.xlsx` — 근무배치표(`/roster`) 「📥 근무일지 엑셀」 이름 버튼 → `/api/worklog/<이름_N월.xlsx>?month=&name=` 개인 근무일지 엑셀(명기님 양식). 2026-12부터. 구조물 칸은 「구조물 체크」 기록. 수식 없음(값만). 바깥 패키지 없이 zlib로 xlsx를 씀
 - `public/delay.html` — `/delay` 딜레이 도면판(서버 기능 없음, 저장은 각 기기 localStorage `delay-board-v1`). 열린앱 「🛠️ 기술지원 › 🔊 음향」에서 `/delay?from=app`로 열림(‹ 버튼 → `/app#tech`). 노션 메인 관리 구역 「🛠️ 기술지원」 페이지(443d2f7f513181fe85dbd8eaef2f8db0)에도 임베드
 - `public/power.html` — `/power` 전선 굵기·전기 계산표(서버 기능 없음, 명기님이 준 파일 그대로 — 계산식·숫자 고치지 말 것). `?t=single|three|led|audio`로 한 화면만, `&from=app`이면 「‹ 기술지원」 버튼. 열린앱 기술지원 탭 카드 4개에서 연결
 - `guard.js` — 메인페이지 지킴이(10분마다): 메인으로 빠져나온 근무 일정(원래 근무 DB id였던 것만)을 근무 DB로 되돌리고 그 일정에 명기님 멘션 댓글. 상태 `/api/guard/status`, 끄기 `MAIN_GUARD=off`
@@ -78,3 +78,6 @@
 
 ### 2026-12-29 · 노션전용 대화 → 모든 대화
 - 열린앱 「🛠️ 기술지원」 탭: 음향/영상 나누기 버튼과 「영상 준비 중」 화면을 없애고 카드 목록 하나로. 딜레이 도면판 아래에 단상 전선 굵기 · 3상 전선 굵기 · LED 전광판 전기 · 음향 전기 사용량 카드(`/power?t=…&from=app`). `public/power.html`은 명기님이 준 power-calc.html 그대로.
+
+### 2027-01-02 · 노션전용 대화 → 모든 대화
+- 근무일지 엑셀 손봄(명기님 결정): ① 근무내용은 「행사명 + 세팅·리허설·철수」만 — `worklog.js` cleanTitle()이 이름·시간·메모(괄호·쉼표 뒤, 오전/오후/○시/출발/인치/미터/×크기 등)·장비 말(음향·영상·조명·구조물·무대·LED·메쉬·임차 등)을 지움. 예) 「AX사업단세팅오전 12시명기…」→「AX사업단세팅」, 「청계천의 빛(LED설치) 명기덕수상연」→「청계천의 빛」. 작업 말뿐인 제목(영상점검 등)은 그대로. ② 파일 이름 짧게 고정 「정명기_12월.xlsx」(주소 끝에도 붙임). ③ 수식 모두 지우고 값만(양식에도 수식 없음). ④ 엑셀·한셀 앱에서 잘 안 열리던 문제: zip 파일 날짜가 0(1980-00-00, 잘못된 날짜)이던 것을 고치고 [Content_Types].xml을 맨 앞에 둠.

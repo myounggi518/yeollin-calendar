@@ -187,7 +187,7 @@ function drawLed(){
   const wl=out.querySelector('.wall');wl.scrollLeft=V?0:wl.scrollWidth;if(wl.scrollWidth>wl.clientWidth+2)wl.insertAdjacentHTML('beforebegin','<p class="hint" style="padding-bottom:4px">그림을 옆으로 밀면 나머지도 보여요</p>')}
 const GEAR=[{n:'4x3500 V-rack',t:'앰프 3대가 든 랙',w:6336,x:14124,r:1},{n:'12000 V-rack',t:'앰프 3대가 든 랙',w:5544,x:12936,r:1},
 {n:'4x3500HD 낱개',t:'앰프 1대',w:2112,x:4708,r:1},{n:'12000HD 낱개',t:'앰프 1대',w:1848,x:4312,r:1},
-{n:'MJF-212',w:490},{n:'MJF-210',w:228},{n:'SRX912',w:756},{n:'PRX725',w:810},{n:'PRX715',w:810},{n:'PRX615',w:540},{n:'PRX612',w:540}];
+{n:'MJF-212',w:490},{n:'MJF-210',w:228},{n:'SRX912',w:756},{n:'SRX922',w:990},{n:'PRX725',w:810},{n:'PRX715',w:810},{n:'PRX615',w:540},{n:'PRX612',w:540}];
 GEAR.forEach((g,i)=>{const b=document.createElement('button');b.type='button';b.textContent=g.n;b.setAttribute('aria-pressed','false');$(g.r?'pa1':'pa2').append(b);
   const r=document.createElement('div');r.className='row';r.hidden=true;r.innerHTML=`<label class="t" for="g${i}">${g.n}<small>${g.t?g.t+' · ':''}한 대 ${f(g.w,0)}W</small></label><div class="in"><input id="g${i}" inputmode="numeric" autocomplete="off"><span>대</span></div>`;$('cnt').append(r);
   b.onclick=()=>{g.on=!g.on;b.setAttribute('aria-pressed',g.on);r.hidden=!g.on;if(!g.on)$('g'+i).value='';let k=0;[...$('cnt').children].forEach(e=>{if(!e.hidden)e.style.borderTop=k++?'':'0'});$('cw').hidden=!k;draw()};

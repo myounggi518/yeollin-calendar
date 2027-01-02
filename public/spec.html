@@ -22,7 +22,9 @@ dialog::backdrop{background:#0009}
 .hd{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 8px 10px 18px;background:var(--card);border-bottom:1px solid var(--line)}
 .hd h3{margin:0;font-size:22px;line-height:1.2}.hd p{margin:2px 0 0;font-size:14px;color:var(--mute)}
 #x{flex:none;width:48px;height:48px;border:0;background:none;color:var(--ink);font:inherit;font-size:24px;cursor:pointer}
-dl{margin:0;padding:0 18px calc(18px + env(safe-area-inset-bottom))}
+dl{margin:0;padding:0 18px 8px}
+.ft{position:sticky;bottom:0;padding:10px 18px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+#man{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:16px;font-weight:700;text-decoration:none}
 dl div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 dl div:last-child{border-bottom:0}
 dt{font-size:14px;color:var(--mute);line-height:1.6}dd{margin:0;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -30,11 +32,11 @@ dd span{display:block}dd .no{color:var(--mute);font-weight:500}
 .note{font-size:14px;color:var(--mute);margin:20px 2px 0}.note p{margin:0 0 4px}
 </style></head><body><main class="app">
 <a id="back" href="/app#tech" hidden>‹ 기술지원</a>
-<h1>스피커 스펙</h1><p class="sub">장비명을 누르면 스펙이 보여요</p>
+<h1>스피커 스펙</h1><p class="sub">장비명을 누르면 스펙과 한글 안내서가 보여요</p>
 <div id="list"></div>
 <div class="note"><p>크기는 가로 × 높이 × 깊이(mm)예요.</p><p>최대음압은 모델마다 재는 방법이 조금 달라요.</p></div>
 </main>
-<dialog id="dlg" aria-labelledby="nm"><div class="hd"><div><h3 id="nm"></h3><p id="fn"></p></div><button id="x" type="button" aria-label="닫기">✕</button></div><dl id="dl"></dl></dialog>
+<dialog id="dlg" aria-labelledby="nm"><div class="hd"><div><h3 id="nm"></h3><p id="fn"></p></div><button id="x" type="button" aria-label="닫기">✕</button></div><dl id="dl"></dl><div class="ft"><a id="man" target="_blank" rel="noopener">📖 한글 안내서 · 원본 PDF</a></div></dialog>
 <script>{
 // 값 고치는 곳. 줄을 나누려면 배열로, 모르는 값은 빼 두면 「확인 필요」로 보임.
 // n 버튼 이름, f 정식 이름, s 크기(가로×높이×깊이), w 무게, u 유닛, z 임피던스, p 허용입력, a 내장 앰프, l 최대음압, h 주파수, c 지향각, k 커넥터
@@ -70,10 +72,41 @@ SUB:[
 {n:'EON510',f:'JBL EON510',s:'313 × 490 × 262',w:7.7,u:['저음 10인치 × 1','고음 1인치 × 1'],a:['280W','순간 최대 560W'],l:'121dB',h:'58Hz ~ 18.5kHz',c:'100° × 60°',k:['입력 55 × 2','입력 XLR·55 겸용 × 1','출력 XLR']},
 {n:'CX8',f:'HK Audio Contour X CX 8',s:'255 × 430 × 275',w:10.4,u:['저음 8인치 × 1','고음 1인치 × 1'],z:'8Ω',p:['300W','프로그램 600W'],l:'127dB',h:'65Hz ~ 20kHz',c:['80° × 60°','혼을 돌릴 수 있음'],k:'NL4 × 4'},
 {n:'SRX712',f:'JBL SRX712M',s:'546 × 349 × 260',w:15,u:['저음 12인치 × 1','고음 3인치 × 1'],p:['800W','프로그램 1600W','순간 최대 3200W'],l:'131dB',h:'70Hz ~ 20kHz',c:'90° × 50°',z:['패시브 8Ω','바이앰프 저음 8Ω','바이앰프 고음 8Ω'],k:'NL4 × 2'}]};
+// 한글 안내서: 노션 「📖 매뉴얼」 표의 페이지 번호. 장비가 늘면 여기도 한 줄 추가 (없으면 버튼이 안 보임)
+const M={
+'V25-Ⅱ':'449d2f7f513181469805de5b5eb98f8a',
+'A12':'449d2f7f513181fe9518cb8216b95abc',
+'4889':'449d2f7f513181639ed5cd5738810981',
+'A8':'449d2f7f5131813b80fbd597a09e3422',
+'V20':'449d2f7f5131813d8000eb42ab994057',
+'SRX922':'449d2f7f51318173910bc530613b771d',
+'PRX725':'449d2f7f513181c1842ad4d6343351e0',
+'PRX625':'449d2f7f5131811fa739d6e681138a5b',
+'PRX ONE':'449d2f7f513181e79650d5e8660cc5fd',
+'4880':'449d2f7f51318164b387c17017d41889',
+'G28':'449d2f7f513181bda1f5e81906a4a080',
+'B28':'449d2f7f5131815d8687eaa0e41ea032',
+'B18':'449d2f7f513181a99f7bd3c03e92b0e4',
+'S28':'449d2f7f513181eeaa90d4e8ad063c4c',
+'S25':'449d2f7f513181a49297fc86a5bfa612',
+'PRX-918XLF':'449d2f7f5131817a9830e6621b7a7d30',
+'VTX M20':'449d2f7f513181d395b7cc340d41b019',
+'MJF-212':'449d2f7f513181898656e2ccb28c5dea',
+'MJF-210':'449d2f7f513181638d3cf3a1976e9205',
+'PRX612':'449d2f7f51318193b85fd7141f4547be',
+'PRX615':'449d2f7f513181888d18f4ccbff485f5',
+'PRX715':'449d2f7f5131811ea768e4fc156f87e2',
+'EON712':'449d2f7f51318106ae05c0a19100b4f7',
+'EON710':'449d2f7f513181c5b1bcf66d28c74ead',
+'SRX912':'449d2f7f5131814b8e33f5fada7d3728',
+'EON510':'449d2f7f5131811f9a99c4edc54d29f9',
+'CX8':'449d2f7f51318107b396f749c6d9b5d8',
+'SRX712':'449d2f7f513181bc82f0eacff01fc705'};
 const $=i=>document.getElementById(i),g=$('dlg'),all=Object.values(D).flat();
 $('list').innerHTML=Object.entries(D).map(([t,a])=>`<h2>${t}</h2><div class="pick">${a.map(m=>`<button type="button" data-i="${all.indexOf(m)}"${m.n.length>9?' class="long"':''}>${m.n}</button>`).join('')}</div>`).join('');
 const val=v=>v==null||v===''?'<span class="no">확인 필요</span>':[].concat(v).map(x=>`<span>${x}</span>`).join('');
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=all[b.dataset.i],act='a' in m;
+$('man').parentNode.hidden=!M[m.n];$('man').href='https://www.notion.so/'+M[m.n];
 $('nm').textContent=m.n;$('fn').textContent=m.f;
 $('dl').innerHTML=[['크기',m.s&&m.s+' mm'],['무게',Array.isArray(m.w)?m.w:m.w&&m.w+'kg'],['유닛',m.u],['앰프',act?'내장 (파워드)':'외부 앰프 필요'],...(act?[['내장 출력',m.a]]:[['임피던스',m.z],['허용입력',m.p]]),['최대음압',m.l],['주파수',m.h],['지향각',m.c],['커넥터',m.k]].map(([k,v])=>`<div><dt>${k}</dt><dd>${val(v)}</dd></div>`).join('');
 g.showModal();g.scrollTop=0};

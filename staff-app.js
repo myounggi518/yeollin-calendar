@@ -27,6 +27,7 @@ module.exports = function staffApp({ notionRequest, AppError, readJson, sendJson
     '1e0d0f4f-4a33-4a59-9a31-144766e25980', 'ec4896e7-3c00-433f-8f37-84b78ff3973b', // 영상장비 이슈 기록 5곳
     '44c61b30-32af-4b01-9d8d-dde11145c0f6', 'afcddb55-3334-4c4e-a7c0-fcad95fbe89c', 'f45104b2-1082-47de-9d76-16cedfa75cc9',
     '424d2f7f-5131-8191-b822-000bf86fdc30', '424d2f7f-5131-81a8-b089-000b5418da90', // 음향·영상 정비 일정
+    '449d2f7f-5131-818d-9020-000be1b77917', // 💡 음향 아이디어 (정비일정현황 › 정비계획표 › 아이디어 메모판)
   ].map(nid));
   const NOTICE_DS = nid('41bd2f7f-5131-8169-86ef-000bdd8a6bb2');
   // 읽기만 하는 장비 분야 페이지(연도별 수량표)

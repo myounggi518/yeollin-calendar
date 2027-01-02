@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>스피커 스펙</title>
+<meta name="claude:search" content="회사 스피커 28종을 TOP, SUB, 모니터로 나눈 버튼 화면입니다. 장비명을 누르면 크기, 무게, 유닛, 임피던스, 허용입력, 최대음압, 주파수, 지향각, 커넥터가 아래에서 올라오는 창에 보입니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f0,#121212);--card:light-dark(#fff,#1d1d1d);--ink:light-dark(#1c1b19,#f1efeb);--mute:light-dark(#66625b,#a9a49b);--line:light-dark(#dedad2,#35332f);--or:light-dark(#c2410c,#ff8a4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;line-height:1.45}
+.app{max-width:480px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+#back{display:inline-flex;align-items:center;min-height:44px;color:var(--or);font-weight:700;text-decoration:none}
+h1{font-size:21px;margin:0}.sub{margin:2px 0 0;font-size:15px;color:var(--mute)}
+h2{font-size:17px;margin:22px 0 8px}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pick button{min-height:54px;padding:4px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+.pick button.long{font-size:14px;letter-spacing:-.02em}
+.pick button:active{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+dialog{width:100%;max-width:480px;max-height:92dvh;margin:auto auto 0;padding:0;border:0;border-radius:18px 18px 0 0;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#0009}
+.hd{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 8px 10px 18px;background:var(--card);border-bottom:1px solid var(--line)}
+.hd h3{margin:0;font-size:22px;line-height:1.2}.hd p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+#x{flex:none;width:48px;height:48px;border:0;background:none;color:var(--ink);font:inherit;font-size:24px;cursor:pointer}
+dl{margin:0;padding:0 18px calc(18px + env(safe-area-inset-bottom))}
+dl div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+dl div:last-child{border-bottom:0}
+dt{font-size:14px;color:var(--mute);line-height:1.6}dd{margin:0;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+dd span{display:block}dd .no{color:var(--mute);font-weight:500}
+.note{font-size:14px;color:var(--mute);margin:20px 2px 0}.note p{margin:0 0 4px}
+</style></head><body><main class="app">
+<a id="back" href="/app#tech" hidden>‹ 기술지원</a>
+<h1>스피커 스펙</h1><p class="sub">장비명을 누르면 스펙이 보여요</p>
+<div id="list"></div>
+<div class="note"><p>크기는 가로 × 높이 × 깊이(mm)예요.</p><p>최대음압은 모델마다 재는 방법이 조금 달라요.</p></div>
+</main>
+<dialog id="dlg" aria-labelledby="nm"><div class="hd"><div><h3 id="nm"></h3><p id="fn"></p></div><button id="x" type="button" aria-label="닫기">✕</button></div><dl id="dl"></dl></dialog>
+<script>{
+// 값 고치는 곳. 줄을 나누려면 배열로, 모르는 값은 빼 두면 「확인 필요」로 보임.
+// n 버튼 이름, f 정식 이름, s 크기(가로×높이×깊이), w 무게, u 유닛, z 임피던스, p 허용입력, a 내장 앰프, l 최대음압, h 주파수, c 지향각, k 커넥터
+const OMNI=['무지향','카디오이드 배치 가능'],H=(d)=>['수평 '+d+'°','수직은 통 수와 각도에 따라'];
+const D={TOP:[
+{n:'V25-Ⅱ',f:'JBL VTX V25-II',s:'1223 × 414 × 614',w:82.6,u:['저음 15인치 × 2','중음 8인치 × 4','고음 D2 × 3'],z:['저음 8Ω × 2','중음 8Ω','고음 8Ω'],p:['저음 2000W × 2','중음 1400W','고음 600W'],l:['저음 141dB','중음 140.5dB','고음 149.5dB'],h:'35Hz ~ 18kHz',c:H(90),k:'NL8 × 2'},
+{n:'A12',f:'JBL VTX A12',s:'1118 × 330 × 495',w:60.8,u:['저음 12인치 × 2','중음 5.5인치 × 4','고음 2인치 × 3'],z:['저음 8Ω × 2','중음 8Ω','고음 8Ω'],p:['저음 800W × 2','중음 400W','고음 150W'],l:'146dB',h:'46Hz ~ 19kHz',c:H(90),k:'NL8 × 2'},
+{n:'4889',f:'JBL VERTEC VT4889',u:['저음 15인치 × 2','중음 8인치 × 4','고음 3인치 × 3'],h:'40Hz ~ 18kHz',s:'1213 × 489 × 546',w:72.6,z:['저음 8Ω × 2','중음 8Ω','고음 16Ω'],p:['저음 1000W × 2','중음 1400W','고음 225W'],l:'146dB',c:H(90),k:'NL8 × 2'},
+{n:'A8',f:'JBL VTX A8',s:'761 × 227 × 375',w:29.5,u:['저음 8인치 × 2','중음 3인치 × 4','고음 2인치 × 2'],z:['저음 8Ω','중고음 8Ω'],l:'139dB',h:'50Hz ~ 19kHz',c:H(110),p:['저음 600W','중고음 390W'],k:'NL4 × 2'},
+{n:'V20',f:'JBL VTX V20',s:'911 × 280 × 402',w:40,u:['저음 10인치 × 2','중음 5인치 × 4','고음 D2 × 3'],z:['저음 8Ω × 2','중음 8Ω','고음 8Ω'],l:'139dB',h:'60Hz ~ 20kHz',c:H(105),p:['저음 600W × 2','중음 550W','고음 315W'],k:'NL8 × 2'},
+{n:'SRX922',f:'JBL SRX922',s:'440 × 944 × 505',w:45.5,u:['저음 12인치 × 2','중음 6.5인치 × 1','고음 1.5인치 × 1'],a:['1100W','순간 최대 1600W'],l:'138dB',h:'40Hz ~ 17.5kHz',c:'90° × 60°',k:['XLR 입력, 출력','네트워크 이더콘 × 2','전원 트루원, 링크 출력']},
+{n:'PRX725',f:'JBL PRX725',s:'445 × 1070 × 538',w:37.2,u:['저음 15인치 × 2','고음 1.5인치 × 1'],a:'1500W',l:'139dB',c:'90° × 50°',k:['입력 XLR·55 겸용 × 2','입력 RCA','출력 XLR × 1'],h:'42Hz ~ 18.5kHz'},
+{n:'PRX625',f:'JBL PRX625',s:'424 × 1053 × 413',w:27.2,u:['저음 15인치 × 2','고음 1.5인치 × 1'],a:'1500W',l:'139dB',h:'40Hz ~ 19.5kHz',c:'90° × 50°',k:['입력 XLR, 55','링크 출력 있음']},
+{n:'PRX ONE',f:'JBL PRX ONE',s:'482 × 850 × 647',w:25.7,u:['저음 12인치 × 1','고음 기둥 12개'],a:['1000W','순간 최대 2000W'],l:'130dB',h:'40Hz ~ 20kHz',c:'130° × 30°',k:['7채널 믹서 내장','출력 XLR']}],
+SUB:[
+{n:'4880',f:'JBL VERTEC VT4880',s:'1229 × 493 × 860',w:71,u:'18인치 × 2',z:'8Ω × 2',p:['순간 최대 4800W','권장 앰프 1200~2400W'],l:'138dB',h:'26Hz ~ 80Hz',k:'NL4 × 2',c:'제조사 표기 없음'},
+{n:'G28',f:'JBL VTX G28',w:92.5,u:'18인치 × 2',z:'8Ω × 2',l:'140dB',h:'22Hz ~ 80Hz',c:OMNI,s:'1211 × 493 × 1211',p:'2000W × 2',k:['NL4 × 2','NL8 × 2']},
+{n:'B28',f:'JBL VTX B28',s:'1324 × 508 × 750',w:87,u:'18인치 × 2',h:'25Hz ~ 80Hz',c:OMNI,z:'4Ω',p:'2600W',l:'141dB',k:'NL4 × 2 (앞 1, 뒤 1)'},
+{n:'B18',f:'JBL VTX B18',u:'18인치 × 1',l:'135dB',h:'28Hz ~ 80Hz',c:OMNI,s:'761 × 552 × 737',w:68,z:'8Ω',p:'1300W',k:'NL4 × 4 (앞 2, 뒤 2)'},
+{n:'S28',f:'JBL VTX S28',w:83,u:'18인치 × 2',z:'8Ω × 2',l:'139dB',h:'29Hz ~ 90Hz',c:OMNI,k:'NL4 (앞면에도 있음)',s:'1222 × 493 × 926',p:'2000W × 2'},
+{n:'S25',f:'JBL VTX S25',s:'909 × 566 × 630',w:61.8,u:'15인치 × 2',z:'8Ω × 2',l:'139dB',h:'26Hz ~ 100Hz',c:OMNI,p:'2000W × 2',k:'NL4 (앞면에도 있음)'},
+{n:'PRX-918XLF',f:'JBL PRX918XLF',s:'591 × 693 × 654',w:40.7,u:'18인치 × 1',a:['1000W','순간 최대 2000W'],l:'134dB',h:'30Hz ~ 110Hz',c:'무지향',k:['입력 XLR·55 겸용 × 2','출력 XLR × 2']}],
+모니터:[
+{n:'VTX M20',f:'JBL VTX M20',w:23,u:['저음 10인치 × 2','고음 D2 × 1'],z:['패시브 4Ω','바이앰프 저음 4Ω','바이앰프 고음 8Ω'],p:['패시브 1250W','바이앰프 저음 1250W','바이앰프 고음 100W'],l:'136dB',h:'55Hz ~ 19.5kHz',c:'60° × 60°',s:'575 × 343 × 515',k:'NL4 × 4'},
+{n:'MJF-212',f:'Meyer Sound MJF-212A',s:'688 × 409 × 584',w:49,u:['저음 12인치 × 2','고음 4인치 × 1'],a:['1275W','순간 최대 2550W'],l:'139dB',c:'50° × 50°',h:'55Hz ~ 18kHz',k:['XLR 입력, 링크 출력','전원 파워콘, 링크 출력']},
+{n:'MJF-210',f:'Meyer Sound MJF-210',s:'589 × 353 × 531',w:30.4,u:['저음 10인치 × 2','고음 4인치 × 1'],a:'순간 최대 1950W',l:'134dB',h:'55Hz ~ 18kHz',c:'50° × 70°',k:['XLR 입력, 링크 출력','전원 파워콘, 링크 출력']},
+{n:'PRX612',f:'JBL PRX612M',s:'353 × 592 × 340',w:15.6,u:['저음 12인치 × 1','고음 1.5인치 × 1'],a:'1000W',l:'134dB',h:'50Hz ~ 19.5kHz',c:'90° × 50°',k:['입력 XLR, 55','링크 출력 있음']},
+{n:'PRX615',f:'JBL PRX615M',s:'429 × 660 × 414',w:19.7,u:['저음 15인치 × 1','고음 1.5인치 × 1'],a:'1000W',l:'135dB',h:'45Hz ~ 19kHz',c:'90° × 50°',k:['입력 XLR, 55','링크 출력 있음']},
+{n:'PRX715',f:'JBL PRX715',s:'445 × 714 × 359',w:21.6,u:['저음 15인치 × 1','고음 1.5인치 × 1'],a:'1500W',l:'136dB',h:'43Hz ~ 19.5kHz',c:'90° × 50°',k:['입력 XLR·55 겸용 × 2','입력 RCA','링크 출력 XLR']},
+{n:'EON712',f:'JBL EON712',s:'382 × 669 × 324',w:14.5,u:['저음 12인치 × 1','고음 1인치 × 1'],a:['650W','순간 최대 1300W'],l:'127dB',h:'50Hz ~ 20kHz',c:'100° × 60°',k:['입력 XLR·55 겸용 × 2','출력 XLR × 1']},
+{n:'EON710',f:'JBL EON710',s:'332 × 587 × 300',w:11.9,u:['저음 10인치 × 1','고음 1인치 × 1'],a:['650W','순간 최대 1300W'],l:'125dB',h:'52Hz ~ 20kHz',c:'110° × 60°',k:['입력 XLR·55 겸용 × 2','출력 XLR × 1']},
+{n:'SRX912',f:'JBL SRX912M',s:'380 × 585 × 341',w:20.6,u:['저음 12인치 × 1','고음 1.5인치 × 1'],a:['600W','순간 최대 880W'],l:'133dB',h:'50Hz ~ 20kHz',c:'90° × 60°',k:['XLR 입력, 출력','네트워크 이더콘 × 2','전원 트루원, 링크 출력']},
+{n:'EON510',f:'JBL EON510',s:'313 × 490 × 262',w:7.7,u:['저음 10인치 × 1','고음 1인치 × 1'],a:['280W','순간 최대 560W'],l:'121dB',h:'58Hz ~ 18.5kHz',c:'100° × 60°',k:['입력 55 × 2','입력 XLR·55 겸용 × 1','출력 XLR']},
+{n:'CX8',f:'HK Audio Contour X CX 8',s:'255 × 430 × 275',w:10.4,u:['저음 8인치 × 1','고음 1인치 × 1'],z:'8Ω',p:['300W','프로그램 600W'],l:'127dB',h:'65Hz ~ 20kHz',c:['80° × 60°','혼을 돌릴 수 있음'],k:'NL4 × 4'},
+{n:'SRX712',f:'JBL SRX712M',s:'546 × 349 × 260',w:15,u:['저음 12인치 × 1','고음 3인치 × 1'],p:['800W','프로그램 1600W','순간 최대 3200W'],l:'131dB',h:'70Hz ~ 20kHz',c:'90° × 50°',z:['패시브 8Ω','바이앰프 저음 8Ω','바이앰프 고음 8Ω'],k:'NL4 × 2'}]};
+const $=i=>document.getElementById(i),g=$('dlg'),all=Object.values(D).flat();
+$('list').innerHTML=Object.entries(D).map(([t,a])=>`<h2>${t}</h2><div class="pick">${a.map(m=>`<button type="button" data-i="${all.indexOf(m)}"${m.n.length>9?' class="long"':''}>${m.n}</button>`).join('')}</div>`).join('');
+const val=v=>v==null||v===''?'<span class="no">확인 필요</span>':[].concat(v).map(x=>`<span>${x}</span>`).join('');
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=all[b.dataset.i],act='a' in m;
+$('nm').textContent=m.n;$('fn').textContent=m.f;
+$('dl').innerHTML=[['크기',m.s&&m.s+' mm'],['무게',Array.isArray(m.w)?m.w:m.w&&m.w+'kg'],['유닛',m.u],['앰프',act?'내장 (파워드)':'외부 앰프 필요'],...(act?[['내장 출력',m.a]]:[['임피던스',m.z],['허용입력',m.p]]),['최대음압',m.l],['주파수',m.h],['지향각',m.c],['커넥터',m.k]].map(([k,v])=>`<div><dt>${k}</dt><dd>${val(v)}</dd></div>`).join('');
+g.showModal();g.scrollTop=0};
+$('x').onclick=()=>g.close();g.onclick=e=>{if(e.target===g)g.close()};
+if(new URLSearchParams(location.search).get('from')==='app')$('back').hidden=false;
+}</script></body></html>

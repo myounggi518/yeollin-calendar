@@ -2,7 +2,7 @@
 /*
  * 개인 근무일지 엑셀 (근무배치표 → 명기님 양식 「열린기획 근무일지」)
  * 근무배치표(buildRoster 결과)에서 한 직원의 한 달을 꺼내 worklog-template.xlsx 에 채워 돌려줍니다.
- *  - 근무내용(C열): 그날 일정 제목들을 " / "로 이음. 휴무면 「휴무」(빨간 글자·왼쪽 정렬). 아직 아무것도 없는 날(앞으로 날짜)은 빈칸
+ *  - 근무내용(C열): 그날 일정 제목들(뒤에 붙은 근무 인원 이름은 지움)을 " / "로 이음. 휴무면 「휴무」(빨간 글자·왼쪽 정렬). 아직 아무것도 없는 날(앞으로 날짜)은 빈칸
  *  - 구조물(A열): 근무배치표 「구조물 체크」 기록이 있는 날 1
  *  - 날짜·출근·퇴근·총시간·합계는 양식의 수식 그대로 (휴무면 00:00, 근무면 10:00~18:00)
  * 폰 미리보기(아이폰 파일 보기 등)는 수식을 다시 계산하지 않아서, 수식 결과값도 함께 넣어 둡니다.
@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const { STAFF } = require('./roster');
 
 const WORKLOG_START_MONTH = '2026-12';   // 이 달부터 엑셀 받기 가능 (명기님 결정: 이번 달부터)
 const TEMPLATE = fs.readFileSync(path.join(__dirname, 'worklog-template.xlsx'));
@@ -98,6 +99,44 @@ function setRowHeight(xml, r, ht) {
   });
 }
 
+// ── 일정 제목에서 근무 인원 이름 지우기 (명기님 요청: 행사명만 적기) ──
+// 예) 「프린지2026 명기인기덕수상연」→「프린지2026」, 「KBS열린마당양실장인기」→「KBS열린마당」,
+//     「통일학교 한마당 영범 세팅덕수 광헌」→「통일학교 한마당 세팅」
+// 직원 이름·별칭(roster.js STAFF) + 아래 말. 제목 끝에 붙은 이름과, 이름만으로 된 낱말을 지움
+// 외부 사람(「○○감독」「○○외주」「외주○○」)도 행사명 뒤에 붙어 있으면 지움 (명기님: 행사 이름만 남기기)
+const EXTRA_WORDS = ['전직원', '알바', '준하', '보람', '님'];
+const NAME_WORDS = [...new Set([...STAFF.flatMap((x) => x.aliases), ...EXTRA_WORDS])].sort((a, b) => b.length - a.length);
+const PUNCT = /[\s,.·/()\[\]\-+&~]+/g;
+function isNameWord(w) {
+  let r = w.replace(PUNCT, '');
+  if (!r) return false;
+  for (const n of NAME_WORDS) r = r.split(n).join('');
+  return !r.replace(/\d*명/g, '').length;   // 「알바2명」 같은 것도 이름 낱말로 봄
+}
+// 외부 사람(외주·감독) 표시: 「보람감독」「유정외주」「외주세창」 같은 낱말·제목 끝부분
+const OUTSIDE_WORD = /(감독|외주)/;
+const OUTSIDE_TAIL = /(\s+\S{1,4}감독|\s+\S{0,4}외주\S{0,4}|외주\S{0,4})$/;
+function cleanTitle(title) {
+  const orig = String(title || '').trim();
+  const namesRe = new RegExp(`^(?:${NAME_WORDS.join('|')})+(?=\\d)`);   // 「준용9시반」→「9시반」
+  let t = orig.split(/\s+/).filter((w, i) => !isNameWord(w) && !(i > 0 && OUTSIDE_WORD.test(w) && w.length <= 6))
+    .map((w) => w.replace(namesRe, '')).join(' ');
+  for (let guard = 0; guard < 30; guard++) {
+    const before = t;
+    t = t.replace(/[\s,.·/()\[\]\-+&~]+$/, '');
+    const o = OUTSIDE_TAIL.exec(t);
+    if (o && t.length - o[0].length >= 2) t = t.slice(0, -o[0].length);
+    for (const n of NAME_WORDS) {
+      if (t.endsWith(n) && t.length - n.length >= 2) { t = t.slice(0, -n.length); break; }
+    }
+    if (t === before) break;
+  }
+  t = t.trim();
+  // 끝 정리하다 지워진 닫는 괄호 되살리기 「청계천의 빛(LED설치」→「청계천의 빛(LED설치)」
+  if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) t += ')';
+  return t || orig;
+}
+
 // 한 직원의 한 달 기록 → [{date, text, off, struct}]
 function personDays(roster, name) {
   const s = roster.staff.find((x) => x.name === name);
@@ -105,7 +144,7 @@ function personDays(roster, name) {
   const sd = new Set(s.structDays || []);
   return roster.days.map((d) => {
     const c = s.cells[d];
-    const titles = c ? [...new Set(c.work.map((w) => w.title.trim()).filter(Boolean))] : [];
+    const titles = c ? [...new Set(c.work.map((w) => cleanTitle(w.title)).filter(Boolean))] : [];
     const off = !!(c && c.off) && !titles.length;
     return { date: d, text: titles.length ? titles.join(' / ') : off ? '휴무' : '', off, struct: sd.has(d) };
   });
@@ -154,4 +193,4 @@ function worklogMonthAllowed(month) {
 }
 const worklogFileName = (month, name) => `${month.slice(0, 4)}년${Number(month.slice(5))}월_근무일지_${name}.xlsx`;
 
-module.exports = { buildWorklog, worklogMonthAllowed, worklogFileName, WORKLOG_START_MONTH, personDays };
+module.exports = { cleanTitle, buildWorklog, worklogMonthAllowed, worklogFileName, WORKLOG_START_MONTH, personDays };

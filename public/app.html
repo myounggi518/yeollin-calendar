@@ -1061,7 +1061,7 @@ function renderRos(){const el=$('#mng-ros');if(!el)return;const [y,m]=rMon.split
      return `<tr><td class="nm">${esc(RNAME[n]||n)}</td>${tds}<td class="cnt">근무 ${wk}<br><span style="color:#fff;background:#e03131;border-radius:4px;padding:0 4px">휴무 ${off}</span></td></tr>`}).join('')}
   </tbody></table></div>
   <div class="sec"><h2 style="font-size:17px">지난 기록 (보관)</h2></div>
-  ${[['2026년 (10월까지)','40dd2f7f513181158f43c7ecdb27e4fe'],['2025년','40dd2f7f5131813798b7ccc6433d9d8e'],['2024년','40dd2f7f513181f7a5b5eba626e1e661'],['2023년','40dd2f7f513181d08395f6c179ec5a0c']].map(x=>`<a class="file" href="${N+x[1]}" target="_blank" rel="noopener"><b>📦 ${x[0]} 월간근무배치표</b><span>노션에서 열기</span></a>`).join('')}`;
+  ${[['2026년','40dd2f7f513181158f43c7ecdb27e4fe'],['2025년','40dd2f7f5131813798b7ccc6433d9d8e'],['2024년','40dd2f7f513181f7a5b5eba626e1e661'],['2023년','40dd2f7f513181d08395f6c179ec5a0c']].map(x=>`<a class="file" href="${N+x[1]}" target="_blank" rel="noopener"><b>📦 ${x[0]} 월간근무배치표</b><span>노션에서 열기</span></a>`).join('')}`;
   const sc=el.querySelector('.rwrap'),t=el.querySelector('th.tdy');if(sc&&t)sc.scrollLeft=Math.max(0,t.offsetLeft-120)}
 document.addEventListener('click',e=>{let b;
   if(e.target.closest('#r-prev')||e.target.closest('#r-next')){const [y,m]=rMon.split('-').map(Number),d=new Date(y,m-1+(e.target.closest('#r-next')?1:-1),1);rMon=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;renderRos();ensureMonth(rMon)}

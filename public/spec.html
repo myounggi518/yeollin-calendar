@@ -13,9 +13,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Vari
 h1{font-size:21px;margin:0}.sub{margin:2px 0 0;font-size:15px;color:var(--mute)}
 h2{font-size:17px;margin:22px 0 8px}
 .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.pick button{min-height:54px;padding:4px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
-.pick button.long{font-size:14px;letter-spacing:-.02em}
-.pick button:active{background:var(--ink);color:var(--bg)}
+.pick :is(button,a){display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:54px;padding:4px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+.pick .long{font-size:14px;letter-spacing:-.02em}
+.pick :is(button,a):active{background:var(--ink);color:var(--bg)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 dialog{width:100%;max-width:480px;max-height:92dvh;margin:auto auto 0;padding:0;border:0;border-radius:18px 18px 0 0;background:var(--card);color:var(--ink);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0009}
@@ -32,9 +32,9 @@ dd span{display:block}dd .no{color:var(--mute);font-weight:500}
 .note{font-size:14px;color:var(--mute);margin:20px 2px 0}.note p{margin:0 0 4px}
 </style></head><body><main class="app">
 <a id="back" href="/app#tech" hidden>‹ 기술지원</a>
-<h1>스피커 스펙</h1><p class="sub">장비명을 누르면 스펙과 한글 안내서가 보여요</p>
+<h1 id="h">스피커 스펙</h1><p class="sub" id="sb">장비명을 누르면 스펙과 한글 안내서가 보여요</p>
 <div id="list"></div>
-<div class="note"><p>크기는 가로 × 높이 × 깊이(mm)예요.</p><p>최대음압은 모델마다 재는 방법이 조금 달라요.</p></div>
+<div class="note" id="nt"><p>크기는 가로 × 높이 × 깊이(mm)예요.</p><p>최대음압은 모델마다 재는 방법이 조금 달라요.</p></div>
 </main>
 <dialog id="dlg" aria-labelledby="nm"><div class="hd"><div><h3 id="nm"></h3><p id="fn"></p></div><button id="x" type="button" aria-label="닫기">✕</button></div><dl id="dl"></dl><div class="ft"><a id="man" target="_blank" rel="noopener">📖 한글 안내서 · 원본 PDF</a></div></dialog>
 <script>{
@@ -111,5 +111,37 @@ $('nm').textContent=m.n;$('fn').textContent=m.f;
 $('dl').innerHTML=[['크기',m.s&&m.s+' mm'],['무게',Array.isArray(m.w)?m.w:m.w&&m.w+'kg'],['유닛',m.u],['앰프',act?'내장 (파워드)':'외부 앰프 필요'],...(act?[['내장 출력',m.a]]:[['임피던스',m.z],['허용입력',m.p]]),['최대음압',m.l],['주파수',m.h],['지향각',m.c],['커넥터',m.k]].map(([k,v])=>`<div><dt>${k}</dt><dd>${val(v)}</dd></div>`).join('');
 g.showModal();g.scrollTop=0};
 $('x').onclick=()=>g.close();g.onclick=e=>{if(e.target===g)g.close()};
-if(new URLSearchParams(location.search).get('from')==='app')$('back').hidden=false;
+// 장비 매뉴얼(/spec?v=man): 스펙 없이 노션 안내서로 바로 연결. 이름·순서는 노션 재고표 「콘솔」 기준
+const MAN={'콘솔 · 스테이지박스':[
+['VI7000','449d2f7f513181779b57d5f1a4692012'],
+['VI3000','449d2f7f51318116a605cc5bb0e1d2ef'],
+['VI1','449d2f7f513181a78e22ca485a5e3aaa'],
+['LOCAL 랙','449d2f7f5131811a8e58cd73ff328811'],
+['STAGE 박스','449d2f7f513181f99c70edf0a53e0529'],
+['M32','449d2f7f513181999964c1d6ef357270'],
+['M32R','449d2f7f513181f7b115e1daf141fc86'],
+['DL16','449d2f7f51318103a391d9145670c6e6'],
+['RIVAGE PM5','449d2f7f5131811fae54df93a33c1b51'],
+['DSP-RX','449d2f7f51318105ac24d0f3d8ba87d5'],
+['R pio 6432','449d2f7f5131816baeb5ec1ce79b2fe2'],
+['Rio3224','449d2f7f513181b1b178de2765e82960'],
+['Rio1608','449d2f7f513181c59db0e96eb024e7b5']],
+'소형 믹서':[
+['MG06X','449d2f7f5131819cbec8e5af1c4b3b66'],
+['Notepad-5','449d2f7f513181f3a82eef3693d7bd3b'],
+['Notepad-12FX','449d2f7f5131812b852fc8adb74a78ac'],
+['MPM12','449d2f7f513181148ee6dc0ce2a23057'],
+['GB2R','449d2f7f513181bfbfecf009b2240481']],
+'퍼스널 믹서':[
+['A640','449d2f7f51318195b7ffe0010f233781'],
+['D800','449d2f7f5131813d8fbde53653b9da3d'],
+['D800-Dante','449d2f7f51318181955ddc10d0487eef']],
+'무선':[
+['AD4Q','449d2f7f513181359dc1ea66c21ac301'],
+['PSM1000','449d2f7f513181d0b742df834235385b'],
+['PSM900','449d2f7f513181c48428df89ec3291d4']]};
+const Q=new URLSearchParams(location.search);
+if(Q.get('v')==='man'){document.title=$('h').textContent='장비 매뉴얼';$('sb').textContent='장비명을 누르면 한글 안내서와 원본 PDF가 열려요';$('nt').innerHTML='<p>스피커 안내서는 「스피커 스펙」에 있어요.</p>';
+$('list').innerHTML=Object.entries(MAN).map(([t,a])=>`<h2>${t}</h2><div class="pick">${a.map(([n,i])=>`<a target="_blank" rel="noopener" href="https://www.notion.so/${i}"${n.length>9?' class="long"':''}>${n}</a>`).join('')}</div>`).join('')}
+if(Q.get('from')==='app')$('back').hidden=false;
 }</script></body></html>

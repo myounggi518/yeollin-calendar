@@ -665,7 +665,9 @@ function renderHome(){
   $('#today-lbl').textContent=lbl(TODAY)+(ONSRV?'':' · 직원앱 시안');
   $('#h-today').textContent='오늘 근무 '+lbl(TODAY);$('#h-tom').textContent='내일 근무 '+lbl(add(TODAY,1));
   $('#today').innerHTML=dayBlock(TODAY);$('#tom').innerHTML=dayBlock(add(TODAY,1));
-  $('#home-notes').innerHTML=(URG.length?URG.slice(0,3).map(urgRow).join(''):'')+sortN().slice(0,2).map(noteRow).join('');
+  /* 공지는 올린 지 7일까지만 홈에 (📌 고정은 계속). 없으면 「최신 공지 없음」 */
+  const fresh=sortN().filter(n=>n.pin||(n.d&&n.d>add(TODAY,-7))).slice(0,2);
+  $('#home-notes').innerHTML=(URG.length?URG.slice(0,3).map(urgRow).join(''):'')+(fresh.length?fresh.map(noteRow).join(''):'<div class="empty" style="padding:14px">최신 공지 없음 · 지난 공지는 관리 › 공지에서 볼 수 있어요</div>');
 }
 const sortN=()=>[...NOTES].sort((a,b)=>(b.pin-a.pin)||(b.d>a.d?1:b.d<a.d?-1:0));
 const noteRow=n=>`<button class="note-row" data-nt="${n.id}"><b>${n.pin?'<span class="pin">📌 </span>':''}${esc(n.t)}</b><span>${n.d?lbl(n.d):''} · ${esc(n.k)}${n.w?' · '+esc(n.w):''}</span></button>`;

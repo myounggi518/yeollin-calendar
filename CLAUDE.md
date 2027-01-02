@@ -22,6 +22,7 @@
 - `worklog.js`, `worklog-template.xlsx` — 근무배치표(`/roster`) 「📥 근무일지 엑셀」 이름 버튼 → `/api/worklog/<이름_N월.xlsx>?month=&name=` 개인 근무일지 엑셀(명기님 양식). 2026-12부터. 구조물 칸은 「구조물 체크」 기록. 수식 없음(값만). 바깥 패키지 없이 zlib로 xlsx를 씀
 - `public/delay.html` — `/delay` 딜레이 도면판(서버 기능 없음, 저장은 각 기기 localStorage `delay-board-v1`). 열린앱 「🛠️ 기술지원 › 🔊 음향」에서 `/delay?from=app`로 열림(‹ 버튼 → `/app#tech`). 노션 메인 관리 구역 「🛠️ 기술지원」 페이지(443d2f7f513181fe85dbd8eaef2f8db0)에도 임베드
 - `public/power.html` — `/power` 전선 굵기·전기 계산표(서버 기능 없음, 명기님이 준 파일 그대로 — 계산식·숫자 고치지 말 것). `?t=single|three|led|audio`로 한 화면만, `&from=app`이면 「‹ 기술지원」 버튼. 열린앱 기술지원 탭 카드 4개에서 연결
+- `holidays.js` — `/api/holidays` 대한민국 공휴일(@hyunbinseo/holidays-kr 최신판을 jsdelivr에서 하루 한 번 받음, 끄기 `HOLIDAYS=off`). 열린앱 일정 달력이 앱 안 기본 자료(2018~2027, `HOL`)에 합쳐 씀 — 새해 자료가 올라오면 저절로 표시. 토요일 파랑·공휴일 빨강+이름(일정 › 달력 보기만)
 - `guard.js` — 메인페이지 지킴이(10분마다): 메인으로 빠져나온 근무 일정(원래 근무 DB id였던 것만)을 근무 DB로 되돌리고 그 일정에 명기님 멘션 댓글. 상태 `/api/guard/status`, 끄기 `MAIN_GUARD=off`
 
 ## 장기행사(기간 행사) 구조 — 꼭 지킬 것

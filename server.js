@@ -647,6 +647,7 @@ function readJson(req, limit = 8 * 1024) {
   });
 }
 
+const holidaysApi = require('./holidays')({ sendJson });
 const staffApp = require('./staff-app')({ notionRequest, AppError, readJson, sendJson, sendError, limited, ERRORS, onPhotoChange: (id) => photoBox.touch(id) });
 
 async function handle(req, res) {
@@ -662,6 +663,7 @@ async function handle(req, res) {
 
   // ── 직원앱 ──
   // 열린앱 「📸 사진」 앨범 목록 (행사별, 최근 순)
+  if (req.method === 'GET' && url.pathname === '/api/holidays') return holidaysApi(req, res);
   if (req.method === 'GET' && url.pathname === '/api/app/photos/albums') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ ready: photoBox.status().backfilled, items: photoBox.albumList({ test: url.searchParams.get('test') === '1' }) }));
